@@ -1,7 +1,7 @@
 [project]
 name = "verso"
 version = "0.1.0"
-description = "Source-grounded art provenance workbench, cross-source consistency checks, and research assistant (MOSAIC)"
+description = "Art provenance workbench, data pipeline, and graph-backed research assistant"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.12,<3.14"
