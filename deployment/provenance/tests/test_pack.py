@@ -5,8 +5,8 @@ import yaml
 
 from tests import _paths
 
-from okg.substrate.concord.packs import generate_modules, parse_pack  # noqa: E402
-from okg.substrate.concord.packs.compile import ConcordGeneralCompiler, validate_checks  # noqa: E402
+from provenance_packs import generate_modules, parse_pack  # noqa: E402
+from provenance_packs.compile import ConcordGeneralCompiler, validate_checks  # noqa: E402
 
 ROOT = _paths.ROOT
 
@@ -62,3 +62,41 @@ def test_every_attribute_a_plugin_reads_is_in_its_slice():
             given |= set(group.get("attrs", []))
         assert importlib.import_module(f"provenance_checks.{name}")
         assert wanted <= given, (check.key, sorted(wanted - given))
+
+
+def test_run_pack_checks_evaluates_deterministic_plugins_end_to_end():
+    from okg.substrate.library.sources.document_versions import DocumentValue, DocumentVersion
+    from provenance_packs import ItemFacts, extract
+    from provenance_packs.compile import run_pack_checks
+
+    p = pack()
+    versions = [
+        DocumentVersion(
+            entity="munich:100", family="wikidata:Q1:100", version="v1",
+            issued_at="2026-01-01T00:00:00Z", doc_kind="stated_number", title="Q1",
+            values=(DocumentValue(key="item", name="stated_number", payload={
+                "qid": "Q1", "number_verbatim": "100", "object_type": "painting",
+                "title": "Portrait", "creator_name": '["Rembrandt"]',
+                "heights_cm": '["60"]', "widths_cm": '["80"]',
+            }),),
+        ),
+        DocumentVersion(
+            entity="munich:100", family="card:5", version="v1",
+            issued_at="2026-01-01T00:00:00Z", doc_kind="property_card", title="Card 5",
+            values=(DocumentValue(key="item", name="property_card", payload={
+                "naid": "5", "series": "Munich accession cards", "match_kind": "exact",
+                "object_kind": "sculpture", "height_cm": "150", "width_cm": "120",
+                "card_text": "Author: Rembrandt " + "x" * 200,
+            }),),
+        ),
+    ]
+    found = extract(p, versions, {})
+    helper = ItemFacts("provenance", p, found.items, found.versions)
+    results = run_pack_checks(p, [(helper.item_id(i), i) for i in found.items], options=options())
+    by_check = {r["check"]: r["outcome"] for r in results}
+    assert by_check == {
+        "number-has-card": "pass",
+        "number-object-kind": "finding",
+        "number-size": "finding",
+        "number-artist": "pass",
+    }

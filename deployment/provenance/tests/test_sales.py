@@ -10,7 +10,7 @@ import yaml
 from tests import _paths
 from tests.test_records import world, write
 
-from okg.substrate.concord.packs import extract, parse_pack  # noqa: E402
+from provenance_packs import extract, parse_pack  # noqa: E402
 from provenance_sources import records as rec, sale_records as S  # noqa: E402
 import export_places as P  # noqa: E402
 import export_records as X  # noqa: E402

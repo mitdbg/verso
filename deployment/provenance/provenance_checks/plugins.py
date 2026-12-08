@@ -1,6 +1,6 @@
 """The plugin registry the deployment names. Each plugin has its own module, so an edit
 re-runs only the checks that use it."""
-from okg.substrate.concord.packs.compile import CheckPlugin
+from provenance_packs.compile import CheckPlugin
 
 from .artist_seen import artist_seen
 from .card_found import card_found

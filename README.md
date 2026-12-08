@@ -23,6 +23,7 @@ verso/
 │   │   ├── source_registry.yaml            # Source catalog and reuse tiers
 │   │   ├── packs/wartime_provenance.yaml   # Extraction and check pack
 │   │   ├── pack_modules/wartime_provenance/schema.yaml  # Compiled ontology schema
+│   │   ├── provenance_packs/               # Local pack parser, item extractor, AKMON fact emitter, check runner
 │   │   ├── provenance_sources/             # Source adapters and parsers
 │   │   ├── provenance_checks/              # Cross-source check plugins
 │   │   ├── reference/                      # Place gazetteer and ALIU 1945-46 index
@@ -60,6 +61,9 @@ For frontend hot reload, run `cd frontend && pnpm run dev` in a second terminal 
 # Backend and NARA parser tests
 uv run pytest -q
 
+# Provenance ingestion, pack, check, and exporter tests (requires git submodules)
+cd deployment/provenance && uv sync --group dev && uv run pytest -q && cd ../..
+
 # Frontend checks and unit tests
 cd frontend
 pnpm run typecheck
@@ -70,15 +74,13 @@ pnpm run build
 
 ## Full pipeline and AKMON
 
-Clone with submodules if you need the AKMON substrate:
+Clone with submodules so `deployment/provenance/` resolves against public `mitdbg/akmon`:
 
 ```bash
 git clone --recurse-submodules https://github.com/mitdbg/verso.git
 ```
 
-The ingestion pipeline, source list, and export commands are documented in [deployment/provenance/README.md](deployment/provenance/README.md).
-
-`akmon/` tracks public `mitdbg/akmon` (`v0.6.0`), which provides the core graph engine, document-version ingestion, and MCP server. `deployment/provenance/pyproject.toml` currently pins the Concord pack runtime while it is being upstreamed into `mitdbg/akmon`. The web app (`services/verso/`, `frontend/`), demo builder, and NARA harvester (`deployment/mosaic/`) run without it.
+The ingestion pipeline, source list, and export commands are documented in [deployment/provenance/README.md](deployment/provenance/README.md). The web app (`services/verso/`, `frontend/`), demo builder, and NARA harvester (`deployment/mosaic/`) run standalone without installing `akmon/`.
 
 ## Optional: Ask (MCP)
 

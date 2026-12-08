@@ -11,8 +11,8 @@ import yaml
 from tests import _paths
 from tests.test_records import world, write
 
-from okg.substrate.concord.packs import extract, parse_pack  # noqa: E402
-from okg.substrate.library.sources.document_versions import FORMAT_TEXT_STORE, DocumentVersionFacts  # noqa: E402
+from provenance_packs import extract, parse_pack  # noqa: E402
+from okg.substrate.library.sources.document_versions import DocumentVersionFacts  # noqa: E402
 from provenance_sources import err_records as E, owner_index, records as rec, wikidata_source as S, wikidata_sources as W  # noqa: E402
 
 FP = "http://commons.wikimedia.org/wiki/Special:FilePath/"
@@ -201,7 +201,7 @@ def test_words_are_kept_as_written(tmp_path):
 
 def test_streamed_facts_equal_one_helper_holding_every_version(tmp_path):
     versions, _ = read(held(tmp_path))
-    helper = DocumentVersionFacts("provenance", format_version=FORMAT_TEXT_STORE)
+    helper = DocumentVersionFacts("provenance")
     for v in versions:
         helper.add(v)
     streamed = list(S.facts("provenance", iter(versions)))

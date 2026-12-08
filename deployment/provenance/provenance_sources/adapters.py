@@ -12,11 +12,11 @@ from typing import Any
 
 import yaml
 
-from okg.substrate.concord.packs import ItemFacts, ItemSource, PackSource, extract, parse_pack  # noqa: F401
-from okg.substrate.concord.packs.compile import ConcordGeneralCompiler
+from provenance_packs import ItemFacts, ItemSource, PackSource, extract, parse_pack  # noqa: F401
+from provenance_packs.compile import ConcordGeneralCompiler
 from okg.substrate.library.sources.base import SourceRun
 from okg.substrate.library.sources.content_hash_probe import ContentHashProbe
-from okg.substrate.library.sources.document_versions import FORMAT_TEXT_STORE, DocumentVersionFacts
+from okg.substrate.library.sources.document_versions import DocumentVersionFacts
 
 from . import records as rec
 
@@ -91,7 +91,7 @@ class ProvenanceRecords:
         reading = rec.read_all(*self.paths)
         self.counts = reading.counts
         rec.save_snapshot(reading, self.snapshot)
-        helper = DocumentVersionFacts(self.deployment, format_version=FORMAT_TEXT_STORE)
+        helper = DocumentVersionFacts(self.deployment)
         for version in reading.versions:
             helper.add(version)
         return _token(SourceRun(facts=list(helper.facts()), completed_scope=True, next_cursor={},

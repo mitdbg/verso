@@ -19,7 +19,7 @@ from tests import _paths
 from tests.test_records import world
 import tests.test_export_records as E
 
-from okg.substrate.concord.packs import extract, parse_pack  # noqa: E402
+from provenance_packs import extract, parse_pack  # noqa: E402
 from okg.substrate.library.sources.document_versions import DocumentVersionFacts  # noqa: E402
 from provenance_sources import loss_match, museum_open_data as M, museum_source as S, owner_index, ownership, records as rec  # noqa: E402
 import export_findings as F  # noqa: E402
