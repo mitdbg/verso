@@ -29,6 +29,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from . import findings as PF
+from . import network as NET
 from . import placemap as PM
 from . import reader as RD
 from . import workbench as W
@@ -328,6 +329,18 @@ def create_app(
         if found is None:
             raise HTTPException(404, "No record with this identifier.")
         return found
+
+    @app.get("/api/atlas/provenance/network")
+    def provenance_network(
+        y0: Optional[int] = Query(None, ge=1000, le=3000),
+        y1: Optional[int] = Query(None, ge=1000, le=3000),
+        layer: Optional[str] = Query(None, max_length=40),
+        kind: Optional[str] = Query(None, max_length=40),
+        limit: int = Query(100, ge=1, le=500),
+    ) -> dict[str, Any]:
+        if place_store is None or record_store is None or not place_store.available() or not record_store.available():
+            raise HTTPException(404, "The provenance map is not loaded on this server.")
+        return NET.build_place_network(place_store, record_store, y0=y0, y1=y1, layer=layer, kind=kind, limit=limit)
 
     # -- works on the map (works.py & workfilter.py) ----------------------------------
 

@@ -1466,6 +1466,116 @@ classes:
       transient: 'false'
       okg_title_from: candidate_no
       okg_searchable_text_fields: candidate_no
+  WprovErrCard:
+    description: One ERR Jeu de Paume database card (Claims Conference and USHMM),
+      promoted from the parsed HTML card page. Preserves collection, owner, intake,
+      transfer, depot, and repatriation fields alongside the database disclaimer.
+    attributes:
+      card_id:
+        description: ERR Jeu de Paume card identifier.
+        required: true
+      inventory_number:
+        description: ERR inventory code (e.g., R 123, Ma-B 45).
+      title:
+        description: Object title as listed on the card.
+      artist:
+        description: Artist name as listed on the card.
+      medium:
+        description: Medium or object type as listed.
+      measurements:
+        description: Measurements verbatim.
+      owners:
+        description: JSON list of listed owners or former holders.
+      owner_ids:
+        description: JSON list of ERR database owner IDs.
+      collections:
+        description: JSON list of collection names (e.g., Rothschild, Schloss).
+      collection_ids:
+        description: JSON list of ERR database collection IDs.
+      intake_place:
+        description: Place where the ERR took the object in (e.g., Jeu de Paume).
+      intake_date:
+        description: Date of intake as written.
+      transfers:
+        description: JSON list of {place, date} wartime transfer stops.
+      repatriations:
+        description: JSON list of {to, value, date} repatriation records.
+      munich_no:
+        description: Munich Central Collecting Point number if listed.
+      linz_no:
+        description: Linz / Sonderauftrag number if listed.
+      aussee_no:
+        description: Alt Aussee depot number if listed.
+      restituted:
+        description: Restitution status field verbatim.
+      restitution_date:
+        description: Restitution date verbatim.
+      slated_for_destruction:
+        description: Whether card notes slated for destruction.
+      provenance_comments:
+        description: Provenance and comments verbatim.
+      archival_sources:
+        description: Archival sources cited on the card.
+      url:
+        description: Source URL of the card page.
+      terms:
+        description: Reuse terms note.
+        required: true
+      disclaimer:
+        description: Database accuracy/ownership disclaimer.
+        required: true
+      pack:
+        description: The pack whose term this item is an instance of.
+        required: true
+      term:
+        description: The term.
+        required: true
+      entity:
+        description: The entity of the document version the item was found in.
+        required: true
+      family:
+        description: The family of that document version.
+        required: true
+      version:
+        description: That document version.
+        required: true
+      valid_from:
+        description: 'When the item came into force: its document version''s issue
+          time (UTC).'
+        required: true
+      valid_to:
+        description: 'When it stopped: the next version of the family''s issue time;
+          empty while current.'
+      source_kind:
+        description: block (read from a block of the version's text) or value (a named
+          value the version states).
+        required: true
+      source_key:
+        description: The key of that block or value.
+        required: true
+      identity_digest:
+        description: SHA-256 of the item's identity-key values (canonical JSON).
+        required: true
+      history_digest:
+        description: SHA-256 of its history-key values, shared with the same item
+          in other versions.
+        required: true
+      history_link:
+        description: 'How the item was linked to the previous version: identity (a
+          repeat), history, new or ambiguous.'
+        required: true
+      span_offset:
+        description: Where the item's text starts in the block (characters).
+        range: integer
+      span_length:
+        description: How long the item's text is (characters); 0 and the block length
+          when the whole block.
+        range: integer
+    annotations:
+      archetype: artifact
+      transient: 'false'
+      okg_title_from: card_id
+      okg_searchable_text_fields: card_id
   EdgeNarrowings:
     description: The edges the wartime_provenance pack's terms declare.
     annotations:
@@ -2223,3 +2333,50 @@ classes:
           cardinality: at_most_one_target
           src_subtypes: WprovLossCandidate
           dst_subtypes: WprovLossCandidate
+      compliance_assessment_about_wprov_err_card:
+        description: An assessment is about the err_card it decided.
+        annotations:
+          edge_archetype: about
+          cardinality: at_most_one_target
+          src_subtypes: ComplianceAssessment
+          dst_subtypes: WprovErrCard
+      compliance_assessment_read_wprov_err_card:
+        description: An assessment's decision read this err_card.
+        annotations:
+          edge_archetype: read
+          src_subtypes: ComplianceAssessment
+          dst_subtypes: WprovErrCard
+      compliance_assessment_rests_on_wprov_err_card:
+        description: An assessment's outcome rests on this err_card.
+        annotations:
+          edge_archetype: rests_on
+          src_subtypes: ComplianceAssessment
+          dst_subtypes: WprovErrCard
+      compliance_slice_read_wprov_err_card:
+        description: A slice a group plugin read holds this err_card.
+        annotations:
+          edge_archetype: read
+          src_subtypes: ComplianceSlice
+          dst_subtypes: WprovErrCard
+      wprov_err_card_found_in_document_version:
+        description: A err_card is found in one document version.
+        annotations:
+          edge_archetype: found_in
+          optional_when_subtypes_missing: 'true'
+          src_subtypes: WprovErrCard
+          dst_subtypes: DocumentVersion
+      wprov_err_card_same_item_as_wprov_err_card:
+        description: A err_card is the same item as one in the previous version.
+        annotations:
+          edge_archetype: same_item_as
+          cardinality: at_most_one_target
+          src_subtypes: WprovErrCard
+          dst_subtypes: WprovErrCard
+      wprov_err_card_restates_wprov_err_card:
+        description: A err_card repeats an item of the previous version with another
+          value.
+        annotations:
+          edge_archetype: restates
+          cardinality: at_most_one_target
+          src_subtypes: WprovErrCard
+          dst_subtypes: WprovErrCard

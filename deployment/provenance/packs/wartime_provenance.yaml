@@ -330,6 +330,37 @@ terms:
   - {name: parse_confidence, type: string, required: true, description: "The entry's parse confidence."}
   - {name: claim_label, type: string, required: true, description: "What the entry is worth."}
   - {name: pattern, type: string, required: true, description: "The reader and version that read it."}
+- name: err_card
+  definition: >-
+    One ERR Jeu de Paume database card (Claims Conference and USHMM), promoted from the
+    parsed HTML card page. Preserves collection, owner, intake, transfer, depot, and
+    repatriation fields alongside the database disclaimer.
+  attributes:
+  - {name: card_id, type: string, required: true, description: "ERR Jeu de Paume card identifier."}
+  - {name: inventory_number, type: string, description: "ERR inventory code (e.g., R 123, Ma-B 45)."}
+  - {name: title, type: string, description: "Object title as listed on the card."}
+  - {name: artist, type: string, description: "Artist name as listed on the card."}
+  - {name: medium, type: string, description: "Medium or object type as listed."}
+  - {name: measurements, type: string, description: "Measurements verbatim."}
+  - {name: owners, type: string, description: "JSON list of listed owners or former holders."}
+  - {name: owner_ids, type: string, description: "JSON list of ERR database owner IDs."}
+  - {name: collections, type: string, description: "JSON list of collection names (e.g., Rothschild, Schloss)."}
+  - {name: collection_ids, type: string, description: "JSON list of ERR database collection IDs."}
+  - {name: intake_place, type: string, description: "Place where the ERR took the object in (e.g., Jeu de Paume)."}
+  - {name: intake_date, type: string, description: "Date of intake as written."}
+  - {name: transfers, type: string, description: "JSON list of {place, date} wartime transfer stops."}
+  - {name: repatriations, type: string, description: "JSON list of {to, value, date} repatriation records."}
+  - {name: munich_no, type: string, description: "Munich Central Collecting Point number if listed."}
+  - {name: linz_no, type: string, description: "Linz / Sonderauftrag number if listed."}
+  - {name: aussee_no, type: string, description: "Alt Aussee depot number if listed."}
+  - {name: restituted, type: string, description: "Restitution status field verbatim."}
+  - {name: restitution_date, type: string, description: "Restitution date verbatim."}
+  - {name: slated_for_destruction, type: string, description: "Whether card notes slated for destruction."}
+  - {name: provenance_comments, type: string, description: "Provenance and comments verbatim."}
+  - {name: archival_sources, type: string, description: "Archival sources cited on the card."}
+  - {name: url, type: string, description: "Source URL of the card page."}
+  - {name: terms, type: string, required: true, description: "Reuse terms note."}
+  - {name: disclaimer, type: string, required: true, description: "Database accuracy/ownership disclaimer."}
 extraction_specs:
 - {term: stated_number, extractor: structured, identity_key: [qid, number_verbatim], version: "1"}
 - {term: property_card, extractor: structured, identity_key: [naid], version: "1"}
@@ -347,6 +378,7 @@ extraction_specs:
 - {term: portal_step, extractor: structured, identity_key: [step_no], version: "1"}
 - {term: loss_match_record, extractor: structured, identity_key: [ref], version: "1"}
 - {term: loss_candidate, extractor: structured, identity_key: [candidate_no], version: "1"}
+- {term: err_card, extractor: structured, identity_key: [card_id], version: "1"}
 checks:
 - key: number-has-card
   version: "3"

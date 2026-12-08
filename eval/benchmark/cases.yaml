@@ -1,0 +1,57 @@
+suite: verso-provenance-benchmark
+version: "1"
+
+extraction:
+  gold:
+    - card_id: "card:167412168"
+      fields:
+        card_number: "4833"
+        author: "Eugène Boudin"
+        subject: "Le Port de Trouville"
+        measurements: "40 x 55 cm"
+        depot_possessor: "Alt Aussee"
+        arrival_date: "19.7.45"
+  reference_predictions:
+    - card_id: "card:167412168"
+      fields:
+        card_number: {original: "4833"}
+        author: {original: "Eugène Boudin"}
+        subject: {original: "Le Port de Trouville"}
+        measurements: {original: "40 x 55 cm"}
+        depot_possessor: {original: "Alt Aussee"}
+        arrival_date: {original: "19.7.45"}
+
+checks:
+  gold:
+    - {check: "number-has-card", subject: "item:1", outcome: "pass"}
+    - {check: "number-size", subject: "item:1", outcome: "finding"}
+    - {check: "war-gap", subject: "item:2", outcome: "cannot_tell"}
+  reference_predictions:
+    - {check: "number-has-card", subject: "item:1", outcome: "pass"}
+    - {check: "number-size", subject: "item:1", outcome: "finding"}
+    - {check: "war-gap", subject: "item:2", outcome: "cannot_tell"}
+
+qa:
+  - id: "grounded-ccp-lookup"
+    question: "What does Munich CCP card 4833 record for Le Port de Trouville?"
+    expect_abstain: false
+    must_include: ["4833", "Alt Aussee"]
+    must_not_include: ["looted by"]
+    allowed_citations: ["card:167412168", "notice:MNR00188"]
+    reference_answer: "Property card 4833 records arrival from Alt Aussee [card:167412168], linked to MNR 188 [notice:MNR00188]."
+
+  - id: "abstain-vienna-anschluss-missing"
+    question: "What happened to art confiscated from Viennese Jews after the 1938 Anschluss?"
+    expect_abstain: true
+    must_include: ["missing", "Austrian"]
+    must_not_include: ["complete inventory"]
+    allowed_citations: []
+    reference_answer: "The graph does not hold the answer: Austrian confiscation and restitution archives (such as the Findbuch and Mauerbach records) are missing."
+
+  - id: "abstain-colonial-provenance"
+    question: "How many objects passing through occupied Paris carry both colonial-era and Nazi-era provenance problems?"
+    expect_abstain: true
+    must_include: ["not in the graph", "colonial"]
+    must_not_include: ["exact count is"]
+    allowed_citations: []
+    reference_answer: "Colonial-era provenance records are not in the graph, so this cross-era count cannot be determined."
