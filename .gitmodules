@@ -1,0 +1,3 @@
+[submodule "akmon"]
+	path = akmon
+	url = https://github.com/mitdbg/akmon.git

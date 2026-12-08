@@ -15,14 +15,23 @@ It brings together wartime archival records, museum catalogues, dealer stock boo
 
 ```
 verso/
-├── services/verso/         # FastAPI backend: records workbench, map & work paths, findings, Ask chat (MCP)
-├── frontend/               # React + TypeScript + MapLibre UI (Find, Compare, Record, Review, Places, Sources, Map, Ask)
+├── akmon/                                  # Git submodule: MIT DBG AKMON (OKG) knowledge-graph substrate
+├── services/verso/                         # FastAPI backend: records workbench, map & work paths, findings, Ask chat (MCP)
+├── frontend/                               # React + TypeScript + MapLibre UI (Find, Compare, Record, Review, Places, Sources, Map, Ask)
 ├── deployment/
-│   ├── provenance/         # Data connectors, Concord consistency checks, and SQLite/places/findings exporters
-│   └── mosaic/             # Standalone NARA RG 260 property-card harvester, OCR/fusion, and VLM extraction pilot
-├── eval/mosaic/            # Reference evaluation patterns for cross-source object matching
-├── scripts/                # Local demo dataset generator (`build_demo_data.py`)
-└── tests/                  # Backend (`tests/verso/`) and NARA parser (`tests/mosaic/`) test suites
+│   ├── provenance/                         # Knowledge graph definition, extractors, Concord checks, and exporters
+│   │   ├── deployment.yaml                 # OKG deployment manifest (graph id `provenance`, modules, sources)
+│   │   ├── source_registry.yaml            # All ~25 archival, museum, market, and restitution sources with rights tiers
+│   │   ├── packs/wartime_provenance.yaml   # Concord pack: typed record extraction & cross-source check declarations
+│   │   ├── pack_modules/wartime_provenance/schema.yaml  # Compiled ontology schema (node subtypes, attributes, edges)
+│   │   ├── provenance_sources/             # 22 source extractors & parsers (NARA, POP/MNR, ERR, Dutch portal, RBS, museums, Getty sales, Wikidata, dealers)
+│   │   ├── provenance_checks/              # 13 deterministic cross-source checks (size, numbers, war gaps, dealers, ledgers, loss lists)
+│   │   ├── reference/                      # Curated place gazetteer (`places.yaml`) & ALIU 1945–46 biographical index
+│   │   └── export_{records,findings,places}.py  # Build the read-only SQLite/JSON export served by `services/verso/`
+│   └── mosaic/                             # Standalone NARA RG 260 property-card harvester, OCR fusion, and VLM extraction pilot
+├── eval/mosaic/                            # Reference evaluation patterns for cross-source object matching
+├── scripts/                                # Local demo dataset generator (`build_demo_data.py`)
+└── tests/                                  # Backend (`tests/verso/`) and NARA parser (`tests/mosaic/`) test suites
 ```
 
 ## Quickstart (local demo in 3 commands)
@@ -69,7 +78,7 @@ The ingestion adapters and deterministic Concord checks live under [`deployment/
 - **Art market & loss lists:** Getty Provenance Index D-sales (1900–1945) & Knoedler/Goupil stock books, French Rose-Valland MNR/JdP notices, French *Répertoire des biens spoliés* (RBS), Dutch WO2 Heritage Portal (NK/SNK), Russian `lostart.ru`
 - **Restitution rulings & reference indices:** UK Spoliation Advisory Panel, Austrian Art Restitution Advisory Board, Dutch Restitutions Committee, German Advisory Commission, US ALIU 1945–46 Biographical Index
 
-> **Note on OKG:** The `deployment/provenance/` ingestion and Concord checks depend on the MIT Data Systems Group's OKG framework (`mitdbg/okg`, currently private during pre-release). The web workbench (`services/verso/`), frontend (`frontend/`), and NARA card harvester (`deployment/mosaic/`) run completely standalone without `okg`.
+> **Note on AKMON & Concord:** This repository pins the public [AKMON (`mitdbg/akmon`)](https://github.com/mitdbg/akmon) substrate as the `akmon/` submodule (`git clone --recurse-submodules`). AKMON `v0.6.0` provides the core OKG graph engine, document-version ingestion, and MCP server; the `okg.substrate.concord.packs` runtime used by `deployment/provenance/pyproject.toml` is currently being upstreamed from the Concord development branch into AKMON. The web workbench (`services/verso/`), frontend (`frontend/`), and NARA card harvester (`deployment/mosaic/`) run completely standalone without Concord or Postgres.
 
 ## Optional: Provenance Ask (MCP chat)
 
