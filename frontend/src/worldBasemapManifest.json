@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "dataset": "OpenFreeMap planet (OpenMapTiles schema)",
+  "tilejson": "https://tiles.openfreemap.org/planet",
+  "tilejsonVersion": "3.0.0",
+  "sourceVersion": "20261004_113936_pt",
+  "sourceTemplate": "https://tiles.openfreemap.org/planet/20261004_113936_pt/{z}/{x}/{y}.pbf",
+  "sourceZoom": 3,
+  "sourceTiles": 64,
+  "sourceTileBytes": 18220913,
+  "requestedBbox": [
+    -180,
+    -85,
+    180,
+    85
+  ],
+  "attribution": "© OpenMapTiles © OpenStreetMap contributors; Natural Earth (public domain) at low zoom",
+  "license": "ODbL 1.0",
+  "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "asset": "/tiles/world-8eca004cf206c93c.pmtiles",
+  "sha256": "8eca004cf206c93c209f165da7feb26f13cfb7041b916ddc871e922f36f74de9",
+  "bytes": 603503,
+  "format": "PMTiles v3, gzip MVT",
+  "sourceLayers": [
+    "water",
+    "coastline",
+    "rivers"
+  ],
+  "features": {
+    "water": 447,
+    "coastline": 428,
+    "rivers": 359
+  },
+  "minzoom": 0,
+  "maxzoom": 4,
+  "tolerance": 4,
+  "bounds": [
+    -180,
+    -85.051129,
+    180,
+    85.051129
+  ],
+  "tiles": 308,
+  "tilesPerZoom": {
+    "0": 1,
+    "1": 4,
+    "2": 16,
+    "3": 60,
+    "4": 227
+  },
+  "largestTileGzipBytes": 41588,
+  "tooling": {
+    "@maplibre/geojson-vt": "6.1.1",
+    "@maplibre/vt-pbf": "4.3.2",
+    "@mapbox/vector-tile": "2.0.5"
+  }
+}

@@ -1,0 +1,25 @@
+[project]
+name = "verso"
+version = "0.1.0"
+description = "Source-grounded art provenance workbench, cross-source consistency checks, and research assistant (MOSAIC)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "langgraph>=1.0",
+    "mcp>=1.9",
+    "numpy>=1.26",
+    "pyyaml>=6.0",
+    "uvicorn[standard]>=0.34",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3,<9",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

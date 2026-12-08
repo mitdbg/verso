@@ -1,0 +1,547 @@
+# Wartime provenance checks (PACT provenance-deployment).
+#
+# Every approved check is deterministic: a plugin in provenance_checks decides, and no model
+# is asked. A number with no engine kind is kept as text (height_cm, width_cm): a `number`
+# attribute cannot be read by a check. Verbatim values stay beside cleaned ones: *_verbatim is
+# what the source says, and the plain attribute is what the reader made of it.
+pack: wartime_provenance
+version: "12"
+type_prefix: wprov
+title: Do wartime records and later records agree about a painting?
+rules:
+- key: stated-number
+  kind: consistency
+  statement: >-
+    An item that states a Munich Central Collecting Point number should agree with the
+    property card under that number, where one is read: its kind of object, artist and size
+    should fit. How many numbers have a card is a coverage count, which cannot fail.
+  status: approved
+  about: [stated_number, property_card]
+- key: ownership-history
+  kind: consistency
+  statement: >-
+    A museum's ownership history of a painting made before 1933 should account for 1933 to
+    1945, and two holders should not hold a painting at once.
+  status: approved
+  about: [museum_painting, ownership_event]
+- key: ledger-agreement
+  kind: consistency
+  statement: >-
+    A museum's statement about a dealer should fit the dealer's own ledger entry for the
+    work: its dates and its price.
+  status: approved
+  about: [museum_painting, ownership_event, ledger_entry]
+- key: notice-number
+  kind: consistency
+  statement: >-
+    A Munich number read from a French MNR notice should agree with the number Wikidata states
+    for that MNR record. Where one side has no number, nothing can be said.
+  status: approved
+  about: [french_notice, notice_number, mnr_statement]
+- key: dealer-lead
+  kind: consistency
+  statement: >-
+    An ownership record that names a dealer or agent on the 1945-46 US Art Looting Investigation
+    Unit list is a lead for a researcher to read. It is not evidence of wrongdoing or looting.
+  status: approved
+  about: [ownership_record, dealer_mention]
+- key: loss-lead
+  kind: consistency
+  statement: >-
+    An MNR notice or a museum record that plausibly matches an entry of the French loss list, on
+    artist and title and on size where both state one, is a lead for a person to read. An entry is
+    a claim by whoever reported the loss, and a match says nothing about who owned the work.
+  status: draft
+  about: [loss_match_record, loss_candidate]
+terms:
+- name: stated_number
+  definition: One Wikidata item stating one Munich number. Its entity is the base number.
+  attributes:
+  - {name: qid, type: string, required: true, description: "The Wikidata item."}
+  - {name: number_verbatim, type: string, required: true, description: "The number as stated (P10760)."}
+  - {name: object_type, type: string, description: "painting when any instance-of value is painting, else the first."}
+  - {name: object_types, type: string, description: "JSON list of every instance-of value."}
+  - {name: title, type: string, required: true, description: "A label of the item."}
+  - {name: titles_verbatim, type: string, description: "JSON list of every label read."}
+  - {name: creator_qids, type: string, description: "JSON list of every named creator; anonymous is left out."}
+  - {name: creator_name, type: string, description: "JSON list of those creators' labels."}
+  - {name: heights_cm, type: string, description: "JSON list of every height, converted to centimetres."}
+  - {name: widths_cm, type: string, description: "JSON list of every width, converted to centimetres."}
+  - {name: sizes_verbatim, type: string, description: "JSON of each stated amount and its Wikidata unit."}
+  - {name: other_ids, type: string, description: "JSON object of other wartime numbers the item states (jdp, mnr)."}
+  - {name: image_path, type: string, description: "Reduced copy, relative to the images folder; absent when none is held."}
+  - {name: image_licence, type: string, description: "The Commons licence of that file."}
+- name: property_card
+  definition: One National Archives property card under a Munich number.
+  attributes:
+  - {name: naid, type: string, required: true, description: "National Archives identifier."}
+  - {name: series, type: string, required: true, description: "The card series."}
+  - {name: card_number_verbatim, type: string, description: "The card number as catalogued."}
+  - {name: match_kind, type: string, required: true, description: "exact; range when the card covers a span of numbers; range_unsure when that span is written wrongly."}
+  - {name: sub_number, type: string, description: "The sub-number the card gives, such as 8 in 272/8 Hohenfurth 4/13."}
+  - {name: sub_basis, type: string, description: "stated, or depot_tail when only the depot number suggests it; depot_tail is too weak to decide anything."}
+  - {name: depot_name, type: string, description: "The depot on the card."}
+  - {name: object_kind, type: string, description: "Cleaned classification: painting, drawing and so on; absent when the card has none."}
+  - {name: classification_verbatim, type: string, description: "The classification as catalogued."}
+  - {name: subject_verbatim, type: string, description: "The subject as catalogued."}
+  - {name: height_cm, type: string, description: "Larger or first side read from the card text, in text."}
+  - {name: width_cm, type: string, description: "The other side."}
+  - {name: size_verbatim, type: string, description: "The text the size was read from."}
+  - {name: card_text, type: string, description: "The National Archives' machine reading of the card front, cut to 1500 characters. It has errors."}
+  - {name: image_paths, type: string, description: "JSON list of reduced copies held, relative to the images folder."}
+  - {name: image_licence, type: string, description: "The rights known for those copies."}
+- name: museum_painting
+  definition: One museum painting made before 1946. Its entity is the museum's object.
+  attributes:
+  - {name: object_id, type: string, required: true, description: "The museum's object id."}
+  - {name: institution, type: string, required: true, description: "The museum."}
+  - {name: accession_number, type: string, description: "The accession number."}
+  - {name: title, type: string, required: true, description: "The title."}
+  - {name: artist_names, type: string, description: "JSON list of artist names."}
+  - {name: height_cm, type: string, description: "Height in text."}
+  - {name: width_cm, type: string, description: "Width in text."}
+  - {name: dimensions_verbatim, type: string, description: "Dimensions as the museum gives them."}
+  - {name: made_year, type: integer, description: "The latest year the museum gives for making it."}
+  - {name: acquisition_year, type: integer, description: "The year the museum acquired it."}
+  - {name: provenance_verbatim, type: string, description: "The provenance text, cut to 4000 characters."}
+  - {name: size_basis, type: string, description: "How height_cm and width_cm were read: cm stated, converted from a stated unit, or no unit stated. SMK, Rijksmuseum and Joconde only."}
+  - {name: made_verbatim, type: string, description: "The making date as the source gives it. SMK, Rijksmuseum and Joconde only."}
+  - {name: acquisition_verbatim, type: string, description: "The acquisition date or credit line as the source gives it. SMK, Rijksmuseum and Joconde only."}
+  - {name: image_path, type: string, description: "Reduced copy, relative to the images folder; absent when none is held."}
+  - {name: image_licence, type: string, description: "The rights the museum states for that image."}
+- name: ownership_event
+  definition: One step of a museum's ownership history.
+  attributes:
+  - {name: sequence, type: integer, required: true, description: "Its place in the history."}
+  - {name: event_type, type: string, description: "sale, inheritance, gift and so on."}
+  - {name: party_name, type: string, description: "The party named."}
+  - {name: party_role, type: string, description: "owner, dealer and so on."}
+  - {name: start_year, type: integer, description: "First year of the event's date."}
+  - {name: end_year, type: integer, description: "Last year of the event's date."}
+  - {name: stored_years, type: string, description: "The years the parsed record stored, when a cleaning replaced them."}
+  - {name: date_rule, type: string, description: "The cleaning that replaced them."}
+  - {name: date_qualifier, type: string, description: "exact, by, after and so on."}
+  - {name: place_text, type: string, description: "The place as written."}
+  - {name: uncertain, type: boolean, description: "True when the museum marks the step uncertain."}
+  - {name: names_dealer, type: boolean, description: "True when the step names Knoedler or Goupil."}
+  - {name: text_verbatim, type: string, required: true, description: "The museum's words."}
+- name: ledger_entry
+  definition: One dealer stock book entry a museum cites by number, and whose artist agrees.
+  attributes:
+  - {name: entry_key, type: string, required: true, description: "The Getty Provenance Index record."}
+  - {name: dealer, type: string, required: true, description: "The dealer."}
+  - {name: title, type: string, description: "The entry's title."}
+  - {name: cited_text, type: string, description: "The museum's citation."}
+  - {name: entry_year, type: integer, description: "The year the entry was made."}
+  - {name: sale_year, type: integer, description: "The year the entry says it was sold."}
+  - {name: price_amount, type: string, description: "Sale price, in text."}
+  - {name: price_currency, type: string, description: "Its currency."}
+  - {name: purchase_amount, type: string, description: "Purchase price, in text."}
+  - {name: purchase_currency, type: string, description: "Its currency."}
+  - {name: page_image_url, type: string, description: "The ledger page."}
+- name: french_notice
+  definition: One notice of the French Rose-Valland base, an MNR work or a Jeu de Paume work.
+  attributes:
+  - {name: ref, type: string, required: true, description: "The notice's reference, such as MNR00001."}
+  - {name: collection, type: string, required: true, description: "mnr or jdp."}
+  - {name: title, type: string, required: true, description: "The title."}
+  - {name: artist_verbatim, type: string, description: "The author as the notice gives it."}
+  - {name: inventory_number, type: string, description: "The inventory number, such as MNR 1."}
+  - {name: dimensions_verbatim, type: string, description: "The dimensions as the notice gives them."}
+  - {name: provenance_verbatim, type: string, description: "The notice's history text, cut to 4000 characters."}
+- name: notice_number
+  definition: >-
+    A number read from a notice: from a line that labels it a Munich depot number, or from text
+    near the word Munich. An extraction, not a fact: it can be a Linz, dealer, sale or convoy number.
+  attributes:
+  - {name: number, type: string, required: true, description: "The number read, without spaces."}
+  - {name: sentence_verbatim, type: string, required: true, description: "The sentence or labelled line it was read from."}
+  - {name: found_in, type: string, required: true, description: "The notice field holding the sentence."}
+  - {name: names_depot, type: boolean, required: true, description: "True when the text ties this number to the Munich Central Collecting Point."}
+  - {name: pattern, type: string, required: true, description: "The reader and version that read it."}
+- name: mnr_statement
+  definition: One Wikidata item stating a Munich number for an MNR record.
+  attributes:
+  - {name: qid, type: string, required: true, description: "The Wikidata item."}
+  - {name: ref, type: string, required: true, description: "The notice's reference."}
+  - {name: number_verbatim, type: string, required: true, description: "The Munich number as stated."}
+- name: photo_link
+  definition: >-
+    A Munich photo whose back a model reader read, blind, as the number a Wikidata item states.
+    It agrees with one blind model reader and no person checked it. It is not an automatic match.
+  attributes:
+  - {name: qid, type: string, required: true, description: "The Wikidata item."}
+  - {name: number_verbatim, type: string, required: true, description: "The number the item states."}
+  - {name: label, type: string, required: true, description: "What the link is worth, on every link."}
+  - {name: front_path, type: string, description: "The photo's front, relative to the images folder; absent when not held."}
+  - {name: back_path, type: string, description: "The photo's back, relative to the images folder; absent when not held."}
+  - {name: image_licence, type: string, description: "The rights known for those copies."}
+  - {name: match_score, type: string, required: true, description: "The image similarity that proposed the pair, in text."}
+  - {name: score_group, type: string, required: true, description: "above or below the score cut of the sample it came from."}
+  - {name: read_numbers, type: string, required: true, description: "JSON list of the numbers the reader read from the back."}
+  - {name: reader_sample, type: string, required: true, description: "The sample the reader was given."}
+- name: ownership_record
+  definition: >-
+    One record's ownership text, as a subject for reading. A museum painting, a French notice, a
+    Knoedler stock book entry, or a property card, each in its own entity.
+  attributes:
+  - {name: record_kind, type: string, required: true, description: "museum, notice, ledger or card."}
+  - {name: ref, type: string, required: true, description: "The record's reference in its own source."}
+  - {name: has_text, type: boolean, required: true, description: "True when the record has ownership text to read."}
+  - {name: text_chars, type: string, required: true, description: "How many characters were read, in text."}
+- name: dealer_mention
+  definition: >-
+    A sentence that names an entry of the reviewed ALIU list. An extraction: the same name can be
+    another person. A lead for a researcher, never evidence of wrongdoing or looting.
+  attributes:
+  - {name: mention_no, type: string, required: true, description: "Its place in the record's mentions."}
+  - {name: name_id, type: string, required: true, description: "The list entry."}
+  - {name: listed_name, type: string, required: true, description: "The name as the list gives it."}
+  - {name: role, type: string, required: true, description: "What the report calls this entry."}
+  - {name: citation, type: string, required: true, description: "Where the report lists it."}
+  - {name: matched_text, type: string, required: true, description: "The words that matched."}
+  - {name: basis, type: string, required: true, description: "forename, initial, city or firm; surname_only is weak and decides nothing."}
+  - {name: sentence_verbatim, type: string, required: true, description: "The sentence it was read from."}
+  - {name: found_in, type: string, required: true, description: "The field or step holding the sentence."}
+  - {name: year, type: integer, description: "The year, when one is stated."}
+  - {name: year_basis, type: string, description: "sentence, step date, ledger date or record."}
+  - {name: period, type: string, required: true, description: "before 1933, 1933-1945, after 1945 or unknown."}
+  - {name: uncertain_entry, type: boolean, required: true, description: "True when the list marks this entry's identity as doubtful."}
+  - {name: persecuted, type: boolean, required: true, description: "True when the report records this person or firm as Jewish, a refugee, or persecuted."}
+  - {name: pattern, type: string, required: true, description: "The reader and version that read it."}
+- name: loss_entry
+  definition: >-
+    One row of the Répertoire des biens spoliés, read from the machine reading of its print. A claim
+    by whoever reported the loss. It says nothing about who owned the work. A field is filled only
+    from the row's own lines, and the original lines are kept.
+  attributes:
+  - {name: ref, type: string, required: true, description: "Volume, PDF page and number."}
+  - {name: volume, type: string, required: true, description: "The volume's file name."}
+  - {name: volume_title, type: string, required: true, description: "The volume, in words."}
+  - {name: pdf_page, type: string, required: true, description: "The page of the PDF file."}
+  - {name: printed_page, type: string, description: "The printed page, when read from the page's foot."}
+  - {name: number, type: string, required: true, description: "The row's number or span, as printed."}
+  - {name: file_number, type: string, description: "The O.B.I.P. or other file number."}
+  - {name: photo_mark, type: boolean, description: "True when the row carries the star mark."}
+  - {name: category, type: string, required: true, description: "painting_or_drawing, tapestry, sculpture, furniture, object, book or jewel, read from the volume and page heading."}
+  - {name: raw_text, type: string, required: true, description: "The row's original lines, or the shared lines of a page read column by column."}
+  - {name: raw_cut, type: boolean, required: true, description: "True when the lines were cut at the length kept."}
+  - {name: artist_verbatim, type: string, description: "The artist the row itself states, with any qualifier."}
+  - {name: artist_basis, type: string, description: "stated, ditto, blank (the column is empty) or school; absent outside art."}
+  - {name: artist_carried, type: string, description: "The artist of the row above, for a ditto or blank row. Never a statement of this row."}
+  - {name: artist_qualifier, type: string, description: "attribué à, d'après and the like."}
+  - {name: school_verbatim, type: string, description: "A school in the artist column."}
+  - {name: title_verbatim, type: string, description: "The description as printed, with its noise."}
+  - {name: size_verbatim, type: string, description: "The size as printed."}
+  - {name: size_first_cm, type: string, description: "First side in centimetres, in text."}
+  - {name: size_second_cm, type: string, description: "Second side."}
+  - {name: reporter_verbatim, type: string, description: "Who reported the loss, as printed. Not an owner."}
+  - {name: reporter_ditto, type: boolean, description: "True when the row writes Idem. The name above is not filled in."}
+  - {name: parse_confidence, type: string, required: true, description: "high, medium or low. See rbs_entries.py."}
+  - {name: parse_note, type: string, description: "Why the confidence is below high."}
+  - {name: repeat_of, type: string, description: "The volume this annotated copy repeats."}
+  - {name: source_page, type: string, required: true, description: "The ministry's page for the list."}
+  - {name: source_file, type: string, required: true, description: "The PDF file."}
+  - {name: licence, type: string, required: true, description: "The licence, as the ministry states it."}
+  - {name: claim_label, type: string, required: true, description: "What the row is worth, on every row."}
+  - {name: pattern, type: string, required: true, description: "The reader and version that read it."}
+- name: portal_record
+  definition: >-
+    One record of the Dutch WO2 portal's official bulk feed. The portal states no terms on reuse,
+    and every row says so. A record says what the portal holds, not who owned a work.
+  attributes:
+  - {name: record_id, type: string, required: true, description: "The feed's identifier."}
+  - {name: set_name, type: string, description: "The feed's set."}
+  - {name: collection, type: string, description: "The portal's name for the collection."}
+  - {name: record_uri, type: string, description: "The portal's address for the record."}
+  - {name: object_uri, type: string, description: "The portal's address for the object."}
+  - {name: object_number, type: string, description: "The object's number."}
+  - {name: title, type: string, description: "The title, in Dutch when given."}
+  - {name: description_verbatim, type: string, description: "The description, cut at 1,000 characters."}
+  - {name: creator_names, type: string, description: "JSON list of named creators. Unknown and anonymous are left out."}
+  - {name: creator_roles, type: string, description: "JSON list of the creators' roles."}
+  - {name: object_name, type: string, description: "The kind of object."}
+  - {name: material, type: string, description: "JSON list of materials."}
+  - {name: height_cm, type: string, description: "Height in centimetres, in text."}
+  - {name: width_cm, type: string, description: "Width in centimetres, in text."}
+  - {name: size_verbatim, type: string, description: "The size as stated."}
+  - {name: restitution_state, type: string, description: "The portal's current restitution status, one word or two."}
+  - {name: declarations, type: string, description: "JSON list of SNK declarations: number, status, name, place, date, source."}
+  - {name: steps, type: string, required: true, description: "How many timeline rows the record has, in text."}
+  - {name: datestamp, type: string, description: "When the feed last changed the record."}
+  - {name: feed, type: string, required: true, description: "The feed's address."}
+  - {name: terms, type: string, required: true, description: "What the portal says on reuse, on every row."}
+  - {name: pattern, type: string, required: true, description: "The reader and version that read it."}
+- name: portal_step
+  definition: >-
+    One row of a Dutch portal record's timeline: a reconstruction by the portal, or a status. A
+    row that points to a restitution case keeps its name, date and link, and no text from it.
+  attributes:
+  - {name: step_no, type: string, required: true, description: "Its place in the feed."}
+  - {name: record_id, type: string, required: true, description: "The record it belongs to."}
+  - {name: feed, type: string, required: true, description: "The feed's address."}
+  - {name: terms, type: string, required: true, description: "What the portal says on reuse, on every row."}
+  - {name: sort_order, type: string, description: "The portal's order."}
+  - {name: step_type, type: string, description: "herkomstreconstructie, restitutionStatus, restitutionCase or rijksbeheer."}
+  - {name: header, type: string, description: "The portal's heading."}
+  - {name: party_verbatim, type: string, description: "The holder named, as the portal writes it."}
+  - {name: role, type: string, description: "Collection, dealer, auction and the like."}
+  - {name: place, type: string, description: "The place named."}
+  - {name: value_verbatim, type: string, description: "The row's value."}
+  - {name: date_verbatim, type: string, description: "The date as written."}
+  - {name: start_verbatim, type: string, description: "The start as written."}
+  - {name: end_verbatim, type: string, description: "The end as written."}
+  - {name: archive_source, type: string, description: "The archive reference the portal cites."}
+  - {name: link, type: string, description: "A link the row gives."}
+  - {name: notes_verbatim, type: string, description: "The row's notes, cut at 1,000 characters."}
+- name: loss_match_record
+  definition: One MNR notice or museum painting, as a subject of the loss-list check.
+  attributes:
+  - {name: ref, type: string, required: true, description: "The record's reference."}
+  - {name: record_kind, type: string, required: true, description: "notice or museum."}
+  - {name: can_check, type: boolean, required: true, description: "True when the record has a named artist and title words."}
+  - {name: why_not, type: string, description: "Why it cannot be checked."}
+  - {name: held_before_war, type: boolean, required: true, description: "True when a museum acquired it before 1939, so it was not compared."}
+  - {name: artist_read, type: string, required: true, description: "JSON list of the artists read."}
+  - {name: title_read, type: string, description: "The title read."}
+  - {name: size_read, type: string, description: "The size as the record states it."}
+  - {name: candidates_found, type: string, required: true, description: "How many entries met the rule, in text."}
+  - {name: pattern, type: string, required: true, description: "The reader and version that read it."}
+- name: loss_candidate
+  definition: >-
+    An entry of the French loss list that plausibly matches a record. A lead for a person to read.
+    The entry is a claim by whoever reported the loss. A match says nothing about ownership.
+  attributes:
+  - {name: candidate_no, type: string, required: true, description: "Its rank, the strongest first."}
+  - {name: entry_ref, type: string, required: true, description: "The entry."}
+  - {name: volume, type: string, required: true, description: "Its volume."}
+  - {name: pdf_page, type: string, required: true, description: "Its PDF page."}
+  - {name: number, type: string, required: true, description: "Its number."}
+  - {name: file_number, type: string, description: "Its file number."}
+  - {name: artist_listed, type: string, required: true, description: "The artist on the entry, stated or carried."}
+  - {name: artist_basis_entry, type: string, description: "How the entry gives the artist."}
+  - {name: artist_agreement, type: string, required: true, description: "exact, or one_letter."}
+  - {name: title_listed, type: string, required: true, description: "The entry's description."}
+  - {name: size_listed, type: string, description: "The entry's size."}
+  - {name: size_agreement, type: string, required: true, description: "agrees or not_compared."}
+  - {name: reporter_listed, type: string, description: "Who reported it, as printed."}
+  - {name: shared_words, type: string, required: true, description: "JSON list of the title words in common."}
+  - {name: distinct_words, type: string, required: true, description: "How many of them are not common subject words."}
+  - {name: parse_confidence, type: string, required: true, description: "The entry's parse confidence."}
+  - {name: claim_label, type: string, required: true, description: "What the entry is worth."}
+  - {name: pattern, type: string, required: true, description: "The reader and version that read it."}
+extraction_specs:
+- {term: stated_number, extractor: structured, identity_key: [qid, number_verbatim], version: "1"}
+- {term: property_card, extractor: structured, identity_key: [naid], version: "1"}
+- {term: museum_painting, extractor: structured, identity_key: [object_id], version: "1"}
+- {term: ownership_event, extractor: structured, identity_key: [sequence], version: "1"}
+- {term: ledger_entry, extractor: structured, identity_key: [entry_key], version: "1"}
+- {term: french_notice, extractor: structured, identity_key: [ref], version: "1"}
+- {term: notice_number, extractor: structured, identity_key: [number], version: "1"}
+- {term: mnr_statement, extractor: structured, identity_key: [qid, number_verbatim], version: "1"}
+- {term: photo_link, extractor: structured, identity_key: [qid, number_verbatim], version: "1"}
+- {term: ownership_record, extractor: structured, identity_key: [ref], version: "1"}
+- {term: dealer_mention, extractor: structured, identity_key: [mention_no], version: "1"}
+- {term: loss_entry, extractor: structured, identity_key: [ref], version: "1"}
+- {term: portal_record, extractor: structured, identity_key: [record_id], version: "1"}
+- {term: portal_step, extractor: structured, identity_key: [step_no], version: "1"}
+- {term: loss_match_record, extractor: structured, identity_key: [ref], version: "1"}
+- {term: loss_candidate, extractor: structured, identity_key: [candidate_no], version: "1"}
+checks:
+- key: number-has-card
+  version: "3"
+  status: approved
+  tests: stated-number
+  subject: stated_number
+  spec:
+    slice:
+      attrs: [number_verbatim]
+      groups:
+      - {name: cards, term: property_card, by: [], attrs: [match_kind, sub_number, sub_basis]}
+    plugin: {name: card_found, version: "2"}
+    decide:
+    - {when: {equals: {plugin.card: found}}, outcome: pass, reason: a card holds this number}
+    - {when: {equals: {plugin.card: in_a_range}}, outcome: pass, reason: a card covers this number in a range}
+    - {otherwise: true, outcome: cannot_tell, reason: "no card read, and unread cards remain"}
+- key: number-object-kind
+  version: "4"
+  status: approved
+  tests: stated-number
+  subject: stated_number
+  spec:
+    slice:
+      attrs: [number_verbatim, object_type]
+      groups:
+      - {name: cards, term: property_card, by: [], attrs: [object_kind, card_text, match_kind, sub_number, sub_basis]}
+    plugin: {name: object_kind, version: "4"}
+    decide:
+    - {when: {equals: {plugin.kind_fit: differs}}, outcome: finding, reason: the card is another kind of object}
+    - {when: {equals: {plugin.kind_fit: fits}}, outcome: pass, reason: a card is the same kind of object}
+    - {otherwise: true, outcome: cannot_tell, reason: the kind could not be compared}
+- key: number-size
+  version: "6"
+  status: approved
+  tests: stated-number
+  subject: stated_number
+  spec:
+    slice:
+      attrs: [number_verbatim, heights_cm, widths_cm, sizes_verbatim]
+      groups:
+      - {name: cards, term: property_card, by: [], attrs: [height_cm, width_cm, size_verbatim, match_kind, sub_number, sub_basis]}
+    plugin: {name: size_fit, version: "6", settings: {tolerance_cm: "5", tolerance_share: "0.1"}}
+    decide:
+    - {when: {equals: {plugin.size_fit: differs}}, outcome: finding, reason: the sizes disagree beyond the tolerance}
+    - {when: {equals: {plugin.size_fit: fits}}, outcome: pass, reason: a card's size fits}
+    - {when: {equals: {plugin.size_fit: refused}}, outcome: cannot_tell, reason: "the item's size was refused: another unit, or under 4 cm"}
+    - {otherwise: true, outcome: cannot_tell, reason: the sizes could not be compared}
+- key: number-artist
+  version: "4"
+  status: approved
+  tests: stated-number
+  subject: stated_number
+  spec:
+    slice:
+      attrs: [number_verbatim, creator_name]
+      groups:
+      - {name: cards, term: property_card, by: [], attrs: [card_text, match_kind, sub_number, sub_basis]}
+    plugin: {name: artist_seen, version: "4", settings: {min_ratio: "0.7"}}
+    decide:
+    - {when: {equals: {plugin.artist: absent}}, outcome: finding, reason: the artist's name is not in the card text}
+    - {when: {equals: {plugin.artist: seen}}, outcome: pass, reason: the artist's name is in a card's text}
+    - {otherwise: true, outcome: cannot_tell, reason: the artist could not be compared}
+- key: war-gap
+  version: "8"
+  status: approved
+  tests: ownership-history
+  subject: museum_painting
+  spec:
+    slice:
+      attrs: [made_year, acquisition_year]
+      groups:
+      - {name: events, term: ownership_event, by: [], attrs: [sequence, event_type, start_year, end_year, date_qualifier, uncertain, party_name, party_role, text_verbatim]}
+    plugin: {name: war_gap, version: "8", settings: {first_year: "1933", last_year: "1945", max_break: "5"}}
+    decide:
+    - {when: {equals: {plugin.war_gap: open}}, outcome: finding, reason: the history leaves a break in 1933 to 1945}
+    - {when: {equals: {plugin.war_gap: spanned}}, outcome: pass, reason: dated steps span 1933 to 1945}
+    - {when: {equals: {plugin.war_gap: seized}}, outcome: cannot_tell, reason: a step records confiscation in the window}
+    - {when: {equals: {plugin.war_gap: out_of_scope}}, outcome: cannot_tell, reason: "out of scope: made from 1933 on, or acquired by 1945, or no making date"}
+    - {when: {equals: {plugin.war_gap: undated}}, outcome: cannot_tell, reason: an undated step may fill the gap}
+    - {when: {equals: {plugin.war_gap: held_over}}, outcome: cannot_tell, reason: the last named holder may have kept it}
+    - {when: {equals: {plugin.war_gap: unread}}, outcome: cannot_tell, reason: a step beside the break could not be read}
+    - {when: {equals: {plugin.war_gap: no_prewar_record}}, outcome: cannot_tell, reason: no dated step before the war}
+    - {otherwise: true, outcome: cannot_tell, reason: no result}
+# Draft: the museum records hold life dates where a span of ownership would be, so this check
+# read 13 of 13 findings wrongly. It needs a reader for spans of ownership first.
+- key: overlapping-holders
+  version: "1"
+  status: draft
+  tests: ownership-history
+  subject: museum_painting
+  spec:
+    slice:
+      attrs: [title]
+      groups:
+      - {name: events, term: ownership_event, by: [],
+         attrs: [sequence, party_name, party_role, start_year, end_year, date_qualifier, uncertain]}
+    plugin: {name: holders, version: "1", settings: {min_years: "3"}}
+    decide:
+    - {when: {equals: {plugin.holders: overlap}}, outcome: finding, reason: two owners overlap}
+    - {when: {equals: {plugin.holders: clear}}, outcome: pass, reason: no two dated owners overlap}
+    - {otherwise: true, outcome: cannot_tell, reason: no result}
+- key: ledger-dates
+  version: "3"
+  status: approved
+  tests: ledger-agreement
+  subject: ledger_entry
+  spec:
+    slice:
+      attrs: [entry_year, sale_year]
+      groups:
+      - {name: events, term: ownership_event, by: [],
+         attrs: [sequence, names_dealer, start_year, end_year, date_qualifier]}
+    plugin: {name: ledger_dates, version: "3", settings: {slack_years: "2"}}
+    decide:
+    - {when: {equals: {plugin.dates: outside}}, outcome: finding, reason: the museum dates the dealer outside the ledger}
+    - {when: {equals: {plugin.dates: inside}}, outcome: pass, reason: the dates fit}
+    - {otherwise: true, outcome: cannot_tell, reason: no dated dealer step}
+- key: ledger-price
+  version: "2"
+  status: approved
+  tests: ledger-agreement
+  subject: ledger_entry
+  spec:
+    slice:
+      attrs: [price_amount, price_currency, purchase_amount, purchase_currency]
+      groups:
+      - {name: events, term: ownership_event, by: [], attrs: [sequence, names_dealer, text_verbatim]}
+    plugin: {name: ledger_price, version: "2", settings: {max_ratio: "1.5"}}
+    decide:
+    - {when: {equals: {plugin.price: differs}}, outcome: finding, reason: no ledger price fits the museum's}
+    - {when: {equals: {plugin.price: fits}}, outcome: pass, reason: a ledger price fits}
+    - {otherwise: true, outcome: cannot_tell, reason: no price to compare}
+- key: mnr-number-agrees
+  version: "1"
+  status: approved
+  tests: notice-number
+  subject: french_notice
+  spec:
+    subject: {where: {collection: mnr}}
+    slice:
+      attrs: [ref]
+      groups:
+      - {name: numbers, term: notice_number, by: [], attrs: [number, names_depot]}
+      - {name: stated, term: mnr_statement, by: [], attrs: [number_verbatim]}
+    plugin: {name: mnr_number, version: "1"}
+    decide:
+    - {when: {equals: {plugin.number: agrees}}, outcome: pass, reason: a number read from the notice fits the one Wikidata states}
+    - {when: {equals: {plugin.number: disagrees}}, outcome: finding, reason: the number read as the notice's depot number is not the one Wikidata states}
+    - {when: {equals: {plugin.number: several}}, outcome: cannot_tell, reason: several numbers read as depot numbers and none fits}
+    - {otherwise: true, outcome: cannot_tell, reason: "one side has no number, or the number read is not tied to the depot"}
+- key: dealer-named
+  version: "1"
+  status: approved
+  tests: dealer-lead
+  subject: ownership_record
+  spec:
+    slice:
+      attrs: [record_kind, has_text]
+      groups:
+      - {name: mentions, term: dealer_mention, by: [], attrs: [name_id, basis, matched_text, period, persecuted]}
+    plugin: {name: dealer_named, version: "2"}
+    decide:
+    - {when: {equals: {plugin.dealer: named}}, outcome: finding, reason: "This record names someone on the 1945-46 US Art Looting Investigation Unit list. This is a lead for a researcher, not evidence of wrongdoing or looting."}
+    - {when: {equals: {plugin.dealer: not_named}}, outcome: pass, reason: "No listed name was found with supporting context. This does not clear the record."}
+    - {otherwise: true, outcome: cannot_tell, reason: "This record has no ownership text to read."}
+# Draft: off by default until someone approves it. The PR states its measured precision.
+- key: loss-list-match
+  version: "1"
+  status: draft
+  tests: loss-lead
+  subject: loss_match_record
+  spec:
+    slice:
+      attrs: [record_kind, can_check, held_before_war]
+      groups:
+      - {name: candidates, term: loss_candidate, by: [], attrs: [candidate_no, artist_listed, artist_basis_entry, title_listed, reporter_listed, volume, pdf_page, number]}
+    plugin: {name: loss_list_match, version: "1"}
+    decide:
+    - {when: {equals: {plugin.loss: possible_match}}, outcome: finding, reason: "A French loss-list entry may describe this work. This is a lead for a person to read. The entry is a claim by whoever reported the loss, and a match says nothing about who owned the work."}
+    - {when: {equals: {plugin.loss: no_match}}, outcome: pass, reason: "No entry of the French loss list was matched on artist and title; a work in a museum before 1939 is not compared. This does not clear the record."}
+    - {otherwise: true, outcome: cannot_tell, reason: "This record has no named artist or no title words to compare."}
+# A model question, drafted and never compiled until someone approves it and a budget.
+- key: same-work-by-reading
+  version: "1"
+  status: draft
+  tests: stated-number
+  subject: property_card
+  spec:
+    slice:
+      attrs: [card_text]
+    questions:
+    - {id: q1, version: "1", prompt_version: p1, labels: [painting, not_painting, unclear],
+       reads: [subject.card_text],
+       template: "Does this property card describe a painting? Card: {subject.card_text}"}
+    decide:
+    - {when: {equals: {answers.q1: not_painting}}, outcome: finding, reason: read as another kind of object}
+    - {when: {equals: {answers.q1: painting}}, outcome: pass, reason: read as a painting}
+    - {otherwise: true, outcome: cannot_tell, reason: unclear}

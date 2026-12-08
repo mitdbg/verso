@@ -1,0 +1,25 @@
+# Optional OKG/Concord ingestion pipeline environment (separate from the standalone Verso workbench).
+[project]
+name = "provenance-deployment"
+version = "0.1.0"
+description = "OKG deployment that checks wartime and later records of paintings with Concord"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "okg",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+# mitdbg/okg branch claude/concord-onto-dev, the only place Concord exists.
+okg = { git = "https://github.com/mitdbg/okg.git", rev = "5ea4366ea42a419fc4d2039fd756f7e8a3f2aefa" }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

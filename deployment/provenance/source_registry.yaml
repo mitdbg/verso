@@ -1,0 +1,98 @@
+# Sources of the provenance deployment (PACT provenance-deployment).
+#
+# `okg deployment up provenance` runs these three, complete-set, then publishes.
+#
+# records: the document versions read from ${PROVENANCE_DATA_ROOT}.
+# pack:    the wartime_provenance pack itself, validated by the check compiler.
+# items:   the pack's items, extracted from the snapshot the records source wrote.
+# owners:  the owner index: every name in the records, one version per normalised name.
+# museums: the museums' open data, one version per record, written page by page; apart from records and its snapshot.
+# wikidata: the Wikidata painting lists, Commons licences, Goupil stock books and ERR cards and albums,
+#           one version per record, streamed; apart from the records source and its snapshot.
+
+sources:
+
+  records:
+    module: provenance_sources.adapters
+    class: ProvenanceRecords
+    ownership_id: provenance.records
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [entity, version]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      data_root: ${PROVENANCE_DATA_ROOT}
+      creator_labels: ${PROVENANCE_CREATOR_LABELS}
+      size_units: ${PROVENANCE_SIZE_UNITS}
+      snapshot: ${PROVENANCE_SNAPSHOT}
+
+  museums:
+    module: provenance_sources.museum_source
+    class: ProvenanceMuseums
+    ownership_id: provenance.museums
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [entity, version]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      data_root: ${PROVENANCE_DATA_ROOT}
+
+  pack:
+    module: provenance_sources.adapters
+    class: ProvenancePack
+    ownership_id: provenance.pack
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [pack, part]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      pack_path: ${manifest_dir}/packs/wartime_provenance.yaml
+
+  items:
+    module: provenance_sources.adapters
+    class: ProvenanceItems
+    ownership_id: provenance.items
+    predecessor_source: records
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [entity, version]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      snapshot: ${PROVENANCE_SNAPSHOT}
+      pack_path: ${manifest_dir}/packs/wartime_provenance.yaml
+
+  owners:
+    module: provenance_sources.owner_source
+    class: ProvenanceOwners
+    ownership_id: provenance.owners
+    predecessor_source: records
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [entity, version]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      data_root: ${PROVENANCE_DATA_ROOT}
+      snapshot: ${PROVENANCE_SNAPSHOT}
+
+  wikidata:
+    module: provenance_sources.wikidata_source
+    class: ProvenanceWikidata
+    ownership_id: provenance.wikidata
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [entity, version]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      data_root: ${PROVENANCE_DATA_ROOT}

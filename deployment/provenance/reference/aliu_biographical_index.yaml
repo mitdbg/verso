@@ -1,0 +1,4623 @@
+# Dealers and agents named in the Art Looting Investigation Unit's Final Report.
+#
+# Source: Office of Strategic Services, Art Looting Investigation Unit, Final Report, 1 May 1946,
+# Part V, "Biographical Index of Individuals Involved in Art Looting", pages 17 to 170. National
+# Archives microfilm M1782 roll 1 and M1944 roll 22. A US government work.
+#
+# Read from: page images at http://docproj.loyola.edu/oss1/ (through the Wayback Machine), for the
+# heading, contents and notes; and the transcription of the index at
+# https://www.openartdata.org/p/red-flag-names-from-art-looting.html, which credits lootedart.com,
+# for the entries. No entry comes from any other source.
+#
+# The report's own note: "The length of each entry does not necessarily reflect the degree of
+# implication of the individual in looting." Of entries resting on Schenker shipping papers it says
+# "no degree of implication may be established from these entries." So those are kept here with
+# match: false and give no result. Some entries describe people who were themselves persecuted.
+# Being on this list is a lead for a researcher, never evidence of wrongdoing or looting.
+#
+# Selection: the index has 1,102 distinct entries in the transcription. This file keeps the 468 the
+# report describes as dealing, or acting as an agent or buyer, after reading each candidate. It leaves
+# out officials, scholars, shippers and collectors who only sold their own works. Spellings beyond
+# the report's, such as Hildebrand for Hildebrandt, are in variants, and one name is corrected: the
+# transcription's Seira is Skira, as its own Caillier entry says.
+#
+# Fields: id; name as the transcription heads it; surname; forenames; cities; firms, forms that count
+# on their own; variants, other spellings that count on their own; role; described, the entry's
+# opening words; section and pages, the citation, a page range because the transcription has no
+# page numbers; uncertain, why identity is doubtful; match: false and held_back, why it gives no
+# result; city_counts: false, a city or an initial beside the surname does not count; persecuted:
+# true, the entry itself calls this person or firm Jewish, a refugee, or persecuted; persecuted_note,
+# what the same entry says of wartime dealing or handling of looted art, for the mark in Atlas.
+# Nine entries that say "Jewish" or "refugee" of someone else carry no flag: Lange (successor to a
+# Jewish dealer), Benier, Cailleux (his wife), Dubourg, Buitenweg, Jansen, Mak, Wiedt and Buchholz.
+source: ALIU Final Report, 1 May 1946, Part V, Biographical Index of Individuals Involved in Art Looting
+entries:
+- id: aliu-0001
+  name: "Abels, Hermann"
+  surname: "Abels"
+  forenames: ["Hermann"]
+  cities: ["Cologne"]
+  role: "dealer"
+  described: ", Hermann. Cologne, Komoedienstrasse 26. Dealers. Specialists in 16th to 19th century painting and graphic arts. Active in Paris. In touch with Wuester, who was advised o"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0005
+  name: "Angerer, Josef (Sepp)"
+  surname: "Angerer"
+  forenames: ["Josef"]
+  cities: ["Berchtesgaden"]
+  role: "agent or buyer"
+  described: "Berchtesgaden. After Hofer, Goering's most important buyer. Ardent Nazi, known to have had Gestapo connections. Member of firm of Quantmeyer & Eicke. Active throughout Eu"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0006
+  name: "Apfelstaedt, Dr Hans Joachim"
+  surname: "Apfelstaedt"
+  forenames: ["Hans", "Joachim"]
+  cities: ["Cologne", "Dusseldorf"]
+  role: "agent or buyer"
+  described: "Dusseldorf. Karltor 1 - Cologne. Official purchasing agent for Dusseldorf and for Dusseldorf-Koln-Aachen-Bonn Gauleitung, for which he was active in France. Head of commi"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0010
+  name: "Bachstitz, Kurt Walter"
+  surname: "Bachstitz"
+  forenames: ["Kurt", "Walter"]
+  cities: ["Berlin", "Munich", "Basle", "Hague"]
+  firms: ["Bachstitz Gallery"]
+  role: "dealer"
+  described: "Basle The Hague, Surinamestr 11 (former). Jewish dealer, active formerly in Berlin, Munich and Amsterdam. Brother-in-law of Hofer, and his former employer. Although on ba"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  persecuted: true
+- id: aliu-0013
+  name: "Bammann, Hans"
+  surname: "Bammann"
+  forenames: ["Hans"]
+  cities: ["Dusseldorf"]
+  role: "dealer"
+  described: "Dusseldorf, Blumenstrasse 11. Dealer, drafted into the army in 1942 and transferred to the ERR in Paris in December 1943 at the request of Lohse and Wuester. Believed to"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0033
+  name: "Berger, Dr Erik B"
+  surname: "Berger"
+  forenames: ["Erik", "B"]
+  cities: ["Wurzburg"]
+  role: "agent or buyer"
+  described: "Wurzburg. Agent for Walter Paech in Germany. In touch with Haberstock, Hildebrandt and Wolfgang Gurlitt. In custody of US Military Government, Wurzburg."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0037
+  name: "Bierbach, Lars (alias Ernst)"
+  surname: "Bierbach"
+  forenames: ["Lars"]
+  variants: ["Ernst Bierbach"]
+  role: "agent or buyer"
+  described: "In Sweden. Former film magnate, who acted as intermediary in sales of works of art to Goebbels. Visited Paris in this connection in 1940. In touch with Dr Ott of the Prop"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0044
+  name: "Boedecker, Alfred"
+  surname: "Boedecker"
+  forenames: ["Alfred"]
+  cities: ["Frankfurt"]
+  role: "dealer"
+  described: "Frankfurt am Main. Dealer. Travelled in France and Switzerland. Reported associated with Neupert. In touch with Lohse. Involved in an exchange with the ERR."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0045
+  name: "Boehler, Julius Jr"
+  surname: "Boehler"
+  forenames: ["Julius"]
+  cities: ["Munich"]
+  role: "agent or buyer"
+  described: "Munich, Briennerstrasse 12. Grandson of the late Julius Boehler of Munich; son of Julius Boehler Sr of Lucerne. Partner of Sauermann. Close contact of Haberstock. Strong"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0047
+  name: "Boehmer, Bernhard"
+  surname: "Boehmer"
+  forenames: ["Bernhard"]
+  variants: ["Bernhard A. Boehmer"]
+  role: "dealer"
+  described: "Guestrow, Mecklenberg, Haus Beidberg. Former assistant to the sculptor Barlach, turned dealer. Active as buyer for Goebbels in Holland and Paris. Client of Petrides and A"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0055
+  name: "Bornheim, Walter"
+  surname: "Bornheim"
+  forenames: ["Walter"]
+  cities: ["Munich"]
+  firms: ["Galerie für Alte Kunst"]
+  role: "dealer"
+  described: "Munich, 18 Grosestrasse, Graefelfing. Art dealer. Proprietor of the Galerio fur Alte Kunst, Munich. One of Goering's most important buyers in France."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0056
+  name: "Brabender"
+  surname: "Brabender"
+  cities: ["Cologne"]
+  role: "dealer"
+  described: "Cologne. Dealer who sold to Bornheim for the Goering collection. His wife was a restorer of sculpture."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "no forename in the entry"
+- id: aliu-0067
+  name: "Bruschwiller, Eugen"
+  surname: "Bruschwiller"
+  forenames: ["Eugen"]
+  cities: ["Munich"]
+  role: "agent or buyer"
+  described: "Munich, Lenbachplatz 1. Early Party member, close personal friend of Hitler and Heinrich Hoffmann. Became an important buyer for Linz in 1943 through the personal influen"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0069
+  name: "Buemming, Karl W"
+  surname: "Buemming"
+  forenames: ["Karl", "W"]
+  cities: ["Darmstadt"]
+  role: "dealer"
+  described: "Erbach (Odenwald). Bookseller and antique dealer in Darmstadt. Chief representative in Germany for Fischer. An important intermediary in Hofer-Fischer exchanges, as well"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0087
+  name: "Deusch, Dr Werner R"
+  surname: "Deusch"
+  forenames: ["Werner", "R"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Dealer, in contact with art market in Paris, Switzerland and Sweden. An editor of the art magazine Die Weltkunst."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0090
+  name: "Dietrich, Frau Maria Almas"
+  surname: "Dietrich"
+  forenames: ["Maria", "Almas"]
+  cities: ["Munich"]
+  variants: ["Maria Almas-Dietrich", "Maria Almas Dietrich", "Maria Almas", "Almas-Dietrich", "Almas Dietrich", "Frau Almas", "Maria Dietrich"]
+  role: "dealer"
+  described: "Munich, Gustav Freytagstr 5. Art dealer; personal friend of Hitler, and for a time his principal buyer of works of art. One of the most important purchasing agents for Li"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0093
+  name: "Dorotheum"
+  surname: "Dorotheum"
+  cities: ["Vienna"]
+  firms: ["Dorotheum"]
+  role: "auction house or auctioneer"
+  described: "Vienna, Dorotheergasse 17. Most important Austrian auction house. Directed by Dr Herbst, who was an active buyer in all occupied countries."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0095
+  name: "Drost, Prof Dr Wilhelm"
+  surname: "Drost"
+  forenames: ["Wilhelm"]
+  cities: ["Danzig"]
+  role: "agent or buyer"
+  described: "Danzig. Director of Danzig Museum. Active as buyer in Holland."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0110
+  name: "Fahrbach, Georg"
+  surname: "Fahrbach"
+  forenames: ["Georg"]
+  cities: ["Cologne"]
+  role: "dealer"
+  described: "Cologne, Neumarkt. Dealer, reported active in France as buyer of antique furniture for City of Cologne, in amount over twenty million francs."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0113
+  name: "Fellner, Galerie"
+  surname: "Fellner"
+  forenames: ["Galerie"]
+  cities: ["Linz"]
+  firms: ["Fellner, Galerie", "Galerie Fellner", "Fellner Gallery"]
+  role: "gallery"
+  described: "Linz. Active in France. Shipped through Schenker Co. In touch with Welz."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0133
+  name: "Gerstenberger, Galerie"
+  surname: "Gerstenberger"
+  forenames: ["Galerie"]
+  cities: ["Chemnitz", "Linz"]
+  firms: ["Gerstenberger, Galerie", "Galerie Gerstenberger", "Gerstenberger Gallery"]
+  role: "gallery"
+  described: "Chemnitz, Rossmarkt 11. Dealers. Sold to Linz. Headed by Grosshennig."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0136
+  name: "Giese Gallery"
+  surname: "Giese Gallery"
+  cities: ["Zurich"]
+  firms: ["Giese Gallery"]
+  role: "gallery"
+  described: "Zurich, Eschorgasse 12, Liuth. German dealer, resident in Switzerland. Sold to Hofer."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0137
+  name: "Gillhausen, Frau Maria"
+  surname: "Gillhausen"
+  forenames: ["Maria"]
+  cities: ["Munich"]
+  role: "dealer"
+  described: "Munich, Leopoldstrasse 38. Dealer and intermediary. Formerly with Gasparri. Active in Paris. In touch with Lawdry, Alfred Pacquement, Buchner and Bornheim."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0138
+  name: "Goepel, Dr Erhard"
+  surname: "Goepel"
+  forenames: ["Erhard"]
+  cities: ["Leipzig", "Linz"]
+  role: "agent or buyer"
+  described: "Leipzig, Stieghtstrasse 76. Official Linz agent and buyer in Holland under Posse and Voss. Bought extensively in Holland and also travelled frequently in Belgium and Fran"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0145
+  name: "Grosse, Dr R"
+  surname: "Grosse"
+  forenames: ["R"]
+  cities: ["Berlin"]
+  role: "dealer"
+  described: "Berlin, Bellevuestrasse 16. Dealer. Active in France. Shipped through Schenker Co."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0146
+  name: "Grosshennig"
+  surname: "Grosshennig"
+  cities: ["Chemnitz"]
+  role: "agent or buyer"
+  described: "Chemnitz, Rossmarkt 11 Annaberg (?). Director of Galerio Gerstenberger. Active as buyer in France. Held Linz certificate signed by Voss. In touch with Postma, Fabiani, Ma"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "no forename in the entry; the entry itself marks a doubt"
+- id: aliu-0153
+  name: "Gurlitt, Hildebrandt"
+  surname: "Gurlitt"
+  forenames: ["Hildebrandt"]
+  cities: ["Paris", "Linz"]
+  variants: ["Hildebrand Gurlitt"]
+  role: "agent or buyer"
+  described: "Schloss Poellnitz, Aschbach (nr Bamberg). One of the chief official Paris agents for Linz, 1943-45. Partly Jewish, he had difficulties with the Party and was placed in a"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  persecuted: true
+  persecuted_note: "calls him partly Jewish, says he had difficulties with the Party, and says he dealt for the Linz museum as one of the chief official Paris agents for Linz, 1943-45."
+- id: aliu-0154
+  name: "Gurlitt, Wolfgang"
+  surname: "Gurlitt"
+  forenames: ["Wolfgang"]
+  cities: ["Berlin"]
+  role: "dealer"
+  described: "Bad Aussee, Austria. Cousin of Hildebrandt Gurlitt. Former Berlin dealer. Close contact of Voss. Not seriously implicated in looting transactinos or purchases for German"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0156
+  name: "Haberstock, Karl"
+  surname: "Haberstock"
+  forenames: ["Karl"]
+  cities: ["Berlin"]
+  role: "dealer"
+  described: "Berlin, Kurfurstenstrasse 59 Nuremberg. The leading Nazi art dealer. Involved from 1933-39 in the campaign against 'degenerate ' art and sold such paintings at great prof"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0167
+  name: "Hasembalg, Werner Grote"
+  surname: "Hasembalg"
+  forenames: ["Werner", "Grote"]
+  cities: ["Paris", "Neuilly"]
+  variants: ["Werner Grote Hasenbalg", "Hasenbalg, Werner Grote"]
+  role: "dealer"
+  described: "Paris, 5 ave Julien Pottin, Neuilly sur Seine. Tapestry and Oriental carpet dealer. Buyer in Paris for German museums and government officials. In Allied custody, 1945."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0177
+  name: "Hendricks"
+  surname: "Hendricks"
+  cities: ["Frankfurt"]
+  role: "dealer"
+  described: "Frankfurt. Dealer who did business with Miedl."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0179
+  name: "Herbst, Dr Hans"
+  surname: "Herbst"
+  forenames: ["Hans"]
+  cities: ["Vienna"]
+  role: "auction house or auctioneer"
+  described: "Vienna, Dorotheergasse 17. Director of the Dorotheum Auction House, Vienna. One of the chief buyers for Linz in Holland and in Paris, particularly after 1943. Close conta"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0181
+  name: "von Hessen, Prince Philipp"
+  surname: "von Hessen"
+  forenames: ["Philipp"]
+  cities: ["Linz"]
+  role: "agent or buyer"
+  described: "Sweden (?). Chief agent in Italy for purchases of works of art for Linz from 1940-42. Descended from Frederick III and also from Queen Victoria, he married Princess Mafal"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "the entry itself marks a doubt"
+- id: aliu-0186
+  name: "Hinrichsen, Johannes"
+  surname: "Hinrichsen"
+  forenames: ["Johannes"]
+  role: "agent or buyer"
+  described: "Alt Aussee, Austria, Villa Wassermann. Former partner of Lindpaintner and an early buyer for Goering. Close contact of Bornheim, through whom he sold objects to the Goeri"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0193
+  name: "Hofer, Walter Andreas"
+  surname: "Hofer"
+  forenames: ["Walter", "Andreas"]
+  variants: ["W. A. Hofer", "W.A. Hofer"]
+  role: "agent or buyer"
+  described: "Nuremberg. Director of the Goering Collection, and Goering's chief purchasing agent. In custody of US Chief of Counsel, Nuremberg."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0195
+  name: "Hupp, Dr H W"
+  surname: "Hupp"
+  forenames: ["H", "W"]
+  cities: ["Dusseldorf"]
+  role: "agent or buyer"
+  described: "Official of Dusseldorf Museum, active as buyer in France."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0208
+  name: "Kieslinger, Dr Franz"
+  surname: "Kieslinger"
+  forenames: ["Franz"]
+  cities: ["Vienna"]
+  role: "seller or contact"
+  described: "Vienna, Perchtsoldsdorf, Hochstrasse 133. With Plietzsch, chief professional member of the Dienststelle Muehlmann; chiefly active in Holland, also occasionally in France"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0240
+  name: "Krueger, Wolfgang"
+  surname: "Krueger"
+  forenames: ["Wolfgang"]
+  cities: ["Berlin"]
+  role: "auction house or auctioneer"
+  described: "Berlin, Nikolassee, an der Rehwiese 4 Koelpinsee, Insel Usedom, Pommern. Former director of Lepke auction house, Berlin who became an independent dealer. Active as buyer"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0256
+  name: "Lange, Hans W"
+  surname: "Lange"
+  forenames: ["Hans", "W"]
+  cities: ["Berlin"]
+  variants: ["H. W. Lange", "H.W. Lange"]
+  firms: ["Hans W. Lange"]
+  role: "auction house or auctioneer"
+  described: "Berlin/Zoelendorff, Kleiststrasse 6. Successor to the Jewish dealer Paul Graupe, now in the US. Director of the important Berlin auction house which bears his name. Promi"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0257
+  name: "Langeloh, Frau"
+  surname: "Langeloh"
+  cities: ["Cologne"]
+  role: "dealer"
+  described: "Cologne. Dealer, active in France. Friend of Bornheim."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "no forename in the entry"
+- id: aliu-0261
+  name: "Lempertz"
+  surname: "Lempertz"
+  cities: ["Cologne"]
+  role: "dealer"
+  described: "Cologne. Art dealer who worked with Miedl. Bornheim once worked under him."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "no forename in the entry"
+- id: aliu-0266
+  name: "Lindpaintner, Paul"
+  surname: "Lindpaintner"
+  forenames: ["Paul"]
+  cities: ["Berlin"]
+  role: "dealer"
+  described: "Berlin, Bellevuestrasse 5. Amateur art dealer with broad official and aristocratic connections throughout Europe. Former German cavalry officer. Wife stated to be distant"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0268
+  name: "Loewenisch, Albert"
+  surname: "Loewenisch"
+  forenames: ["Albert"]
+  cities: ["Paris", "Cologne", "Dusseldorf"]
+  role: "agent or buyer"
+  described: "Cologne Paris, 8 ave Victor Massel. Purchasing agent for the Gauleitung Dusseldorf-Koln-Aachen-Bonn, and one of the official representatives of German museums in France."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0271
+  name: "Lohse, Dr Bruno"
+  surname: "Lohse"
+  forenames: ["Bruno"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Nuremberg. Deputy Chief of ERR, Paris. In custody of US Chief of Counsel, Nuremberg. Recommended for transfer to French custody for further interrogation and confrontatio"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0273
+  name: "Matthiesen, Galerie"
+  surname: "Matthiesen"
+  forenames: ["Galerie"]
+  cities: ["Berlin"]
+  firms: ["Matthiesen, Galerie", "Galerie Matthiesen", "Matthiesen Gallery"]
+  role: "gallery"
+  described: "Berlin, Viktoriastrasse 33. Run by Heinz Mansfeld and Margarethe Noble, identified as part owner of Goudstikker Collection."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0281
+  name: "Meyer"
+  surname: "Meyer"
+  cities: ["Berlin", "Munich"]
+  role: "dealer"
+  described: "Munich, Planottastrasse. Dealer. Formerly with Lippmann, Berlin. Active in Prague. Sold to Linz and the Munich museum. In contact with Boehler, Buchner, Posse and Oertel."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0284
+  name: "Miedl, Alois"
+  surname: "Miedl"
+  forenames: ["Alois"]
+  cities: ["Amsterdam", "Madrid"]
+  role: "agent or buyer"
+  described: "Madrid Amsterdam, Heerengracht 458 (former). Bavarian financier and speculator. Personal friend of Goering and Heinrich Hoffmann. Purchaser of the Goudstikker Collection,"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0285
+  name: "Mittel, Franz"
+  surname: "Mittel"
+  forenames: ["Franz"]
+  cities: ["Bremen"]
+  role: "agent or buyer"
+  described: "Bremen, Am Sielwall 40. SA Sturmfuhrer and Kreisleiter of Bremen. Reported buyer of works of art and furniture in Holland. Possibly in Stettin."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0294
+  name: "Muehlmann, Josef"
+  surname: "Muehlmann"
+  forenames: ["Josef"]
+  cities: ["Berlin"]
+  role: "agent or buyer"
+  described: "Zell am See, Austria Berlin, Unter den Linden 27 (former). Half-brother of Kajetan Muehlmann, his agent and accomplice in Poland and his representative in Paris. Also act"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0295
+  name: "Muehlmann, Kajetan"
+  surname: "Muehlmann"
+  forenames: ["Kajetan"]
+  role: "seller or contact"
+  described: "Peuerbach, Austria. Austrian national. Leading early Nazi who held the position of Staatssekretaer and Fine Arts Minister under the Seyss-Inquart Anschluss government. He"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0319
+  name: "Pat-Zaade, Dr Robert"
+  surname: "Pat-Zaade"
+  forenames: ["Robert"]
+  cities: ["Paris", "Berlin"]
+  role: "dealer"
+  described: "Berlin/Zehlendorf. Collector-dealer, active in Paris and Berlin. Sold to Lohse and in contact with Voss."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0323
+  name: "Pfannstiel, Arthur"
+  surname: "Pfannstiel"
+  forenames: ["Arthur"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris. German painter and dealer, resident in Paris before the war. Member of staff of ERR, Bordeaux and of GIS. Friend of von Behr, for whom he is said to have acted as"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0327
+  name: "Plietzsch, Dr Eduard"
+  surname: "Plietzsch"
+  forenames: ["Eduard"]
+  cities: ["Berlin"]
+  role: "agent or buyer"
+  described: "Berlin, Meineckestrasse 9. Art historian and specialist in Dutch painting. Author of a book on Vermeer. With Kieslinger, most important professional member of the Dientst"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0334
+  name: "Posse, Prof Dr Hans (deceased)"
+  surname: "Posse"
+  forenames: ["Hans"]
+  cities: ["Dresden"]
+  role: "gallery"
+  described: "Formerly Director of the State Picture Gallery, Dresden. Was appointed by Hitler as Director of the Special Commission for Linz in 1939, and became the most important off"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0335
+  name: "Possenbacher, Fritz"
+  surname: "Possenbacher"
+  forenames: ["Fritz"]
+  cities: ["Munich"]
+  role: "dealer"
+  described: "Munich, Jahnstrasse 45. Art dealer, possibly active with two brothers, Anton and Otto, on behalf of Nazi Party for procurement of furniture in France, Belgium and Holland"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0339
+  name: "Quantmeyer & Eicke"
+  surname: "Quantmeyer & Eicke"
+  cities: ["Berlin"]
+  firms: ["Quantmeyer & Eicke"]
+  role: "agent or buyer"
+  described: "Berlin, Kronenstrasse 61. Importers of rugs, furniture and works of art. Angerer was chief purchasing agent and a director of the firm."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0340
+  name: "Rademacher, Dr Bernard"
+  surname: "Rademacher"
+  forenames: ["Bernard"]
+  cities: ["Bonn"]
+  role: "agent or buyer"
+  described: "Bonn. Assistant at the Landesmuseum, Bonn. Agent for art purchases in France. Dealt with Leegenhoek, Postma and Rochlitz. In touch with Wuester and Plietzsch."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0344
+  name: "Reber, Gottlieb Friedrich"
+  surname: "Reber"
+  forenames: ["Gottlieb", "Friedrich"]
+  variants: ["G. F. Reber", "G.F. Reber"]
+  role: "dealer"
+  described: "Former German national, collector and art dealer, long resident in Switzerland. Hofer married his secretary's sister. Deprived of German citizenship because of activity a"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0357
+  name: "Rochlitz, Gustav"
+  surname: "Rochlitz"
+  forenames: ["Gustav"]
+  role: "dealer"
+  described: "Art dealer, active in France prior to and during World War II in the interests of the Third Reich. Chief participant in exchanges of paintings confiscated by the ERR, and"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0360
+  name: "Rosner, Karl"
+  surname: "Rosner"
+  forenames: ["Karl"]
+  cities: ["Paris", "Berlin"]
+  role: "dealer"
+  described: "Berlin. German dealer, active in Germany and Paris on behalf of Goering and the Nazi Party."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0362
+  name: "Rudolph, Dr Hans"
+  surname: "Rudolph"
+  forenames: ["Hans"]
+  cities: ["Berlin", "Linz"]
+  role: "agent or buyer"
+  described: "Berlin, c/o Lange, Bellevuestrasse 7 Berlin, Luetzewufer 13. Buyer for Linz who visited Holland frequently. In contact with Frank and Muehlmann."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0367
+  name: "Ruscheweyh, Rudolf"
+  surname: "Ruscheweyh"
+  forenames: ["Rudolf"]
+  role: "agent or buyer"
+  described: "Sahaan, Lichtenstein. German national. Friend of Buehrle, and reported one of his agents for works of art in Paris. On Allied Proclaimed List for management of agency in"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0369
+  name: "Sauermann, Dr Hans Martin"
+  surname: "Sauermann"
+  forenames: ["Hans", "Martin"]
+  cities: ["Munich"]
+  role: "agent or buyer"
+  described: "Munich, Briennerstrasse 12. Director and partner in Boehler firm. Son-in-law of Julius Boehler Sr. Active in German art market during war, but not established as involved"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0373
+  name: "Schedelmann"
+  surname: "Schedelmann"
+  cities: ["Vienna", "Salzburg"]
+  role: "dealer"
+  described: "Reichenhall, nr Salzburg Vienna, Elizabethstrasse. Art dealer, active for Ruprecht in the acquisition of armour for Linz."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "no forename in the entry"
+- id: aliu-0375
+  name: "Schweidwimmer, Jakob"
+  surname: "Schweidwimmer"
+  forenames: ["Jakob"]
+  cities: ["Munich"]
+  role: "dealer"
+  described: "Munich, Wagmuellerstrasse 15. Art dealer. Contact of Bornheim."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0384
+  name: "Schilling, Georg"
+  surname: "Schilling"
+  forenames: ["Georg"]
+  cities: ["Cologne", "Zurich"]
+  role: "dealer"
+  described: "Zurich, Spuelgenstrasse 6 Cologne, Komoedienstrasse 39 Markelfingen/Bodensee. Art dealer. Chief buyer for Linz in Belgium under Voss, who gave him a Linz certificate. Als"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0391
+  name: "Schmidt, Ernst"
+  surname: "Schmidt"
+  forenames: ["Ernst"]
+  cities: ["Berlin", "Linz"]
+  role: "seller or contact"
+  described: "Berlin. Friend of Voss, active in acquiring objects for Linz in Germany."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  match: false
+  held_back: "a very common name, with only Berlin to tell him apart"
+- id: aliu-0392
+  name: "Schmidt, Fritz"
+  surname: "Schmidt"
+  forenames: ["Fritz"]
+  cities: ["Berlin"]
+  role: "seller or contact"
+  described: "Berlin, c/o Quantmeyer & Eicke, Kronenstrasse 61. Chief assistant to Angerer. Suspected of moving securities and objects of art from France to Switzerland, and active in"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  match: false
+  held_back: "a very common name, with only Berlin to tell him apart"
+- id: aliu-0429
+  name: "Straus-Negbauer, Albert (or Tony)"
+  surname: "Straus-Negbauer"
+  forenames: ["Albert"]
+  cities: ["Berlin"]
+  variants: ["Tony Straus-Negbauer"]
+  role: "seller or contact"
+  described: "Berlin. Jewish friend and protege of Hofer. Sold some wood sculpture to Hofer for Goering in September 1942."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "the entry itself marks a doubt"
+  persecuted: true
+  persecuted_note: "calls him Jewish, and records that he sold wood sculpture to Hofer for Goering in September 1942."
+- id: aliu-0435
+  name: "Thorak, Prof Josef"
+  surname: "Thorak"
+  forenames: ["Josef"]
+  cities: ["Munich"]
+  role: "agent or buyer"
+  described: "Baldheim, near Munich. Sculptor, prominent under Nazi regime. Reported buyer of tapestires for Goering in France."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0439
+  name: "Troost, Frau"
+  surname: "Troost"
+  cities: ["Linz"]
+  role: "dealer"
+  described: "Amateur dealer. Widow of the architect of the Fuehrerbau. Active as purchaser for Linz and personal adviser in art matters to Hitler."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "no forename in the entry"
+- id: aliu-0448
+  name: "Valentin, F.C"
+  surname: "Valentin"
+  forenames: ["F", "C"]
+  cities: ["Stuttgart"]
+  role: "dealer"
+  described: "Stuttgart, Koeningsbau, Schliessbach 613. Art dealer and German espionage agent. Contact of Hofer, Frau Schmidlin and Frl Schultess."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0454
+  name: "Voss, Dr Hermann"
+  surname: "Voss"
+  forenames: ["Hermann"]
+  cities: ["Munich", "Dresden", "Linz"]
+  role: "gallery"
+  described: "Munich. Director of the Linz Special Commission, the Linz Musuem, and the Dresden Gallery from May 1943. Involved in the Schloss and Mannheimer collection (forced) sales,"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0458
+  name: "Waldner, Josef"
+  surname: "Waldner"
+  forenames: ["Josef"]
+  role: "dealer"
+  described: "Art dealer, employed occasionally as agent by Voss. Contact of Mohnen. Active in France."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0464
+  name: "Weber, Walter"
+  surname: "Weber"
+  forenames: ["Walter"]
+  cities: ["Linz", "Bonn"]
+  role: "agent or buyer"
+  described: "Bonn. Wealthy collector and close friend of Voss. Held a Linz travel certificate. Purchased six minor pictures in Paris for Linz."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0468
+  name: "Weinmueller, Adolf"
+  surname: "Weinmueller"
+  forenames: ["Adolf"]
+  cities: ["Munich"]
+  role: "auction house or auctioneer"
+  described: "Tegernsee, Bavaria Rosenstrasse 74 (Nov 1944). Owner of art auction houses at Munich and Vienna, through which passed many objects of art confiscated by the Dienststelle"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0469
+  name: "Welz, Friedrich"
+  surname: "Welz"
+  forenames: ["Friedrich"]
+  cities: ["Salzburg"]
+  firms: ["Galerie Welz"]
+  role: "gallery"
+  described: "Salzburg, Galerie Welz. Baldur von Schirach's personal agent for art purchases in France. Contact of Mohnen."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0473
+  name: "Weyll, Mme Jane"
+  surname: "Weyll"
+  forenames: ["Jane"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Aschbach/Bamberg, Schloss Poellnitz Paris, 178 bis Blvd Berthier. Alsatian-born mistress of Baron von Poellnitz. Acted as purchasing agent for Haberstock in Paris."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0474
+  name: "Wickel, Major F Wilhelm"
+  surname: "Wickel"
+  forenames: ["F", "Wilhelm"]
+  cities: ["Linz", "Hague"]
+  role: "agent or buyer"
+  described: "Counsellor of the German Legation at The Hague. Middleman for Posse in purchases for Linz, including the Lanz Collection"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0489
+  name: "Wuester, Adolf"
+  surname: "Wuester"
+  forenames: ["Adolf"]
+  cities: ["Bonn"]
+  role: "dealer"
+  described: "Bernau, Bavaria Bonn Schloesel. Painter and amateur dealer, long-time pre-war resident of Paris. Chief agent in France for acquisition of works of art for Ribbentrop. Int"
+  section: "A. Germany and Austria"
+  pages: "17-85"
+- id: aliu-0499
+  name: "Zinckgraf"
+  surname: "Zinckgraf"
+  cities: ["Munich"]
+  role: "gallery"
+  described: "Formerly bookkeeper and manager of the Bernheimer Gallery, Munich. Later became its owner. Sold to Voss for Wiesbaden."
+  section: "A. Germany and Austria"
+  pages: "17-85"
+  uncertain: "no forename in the entry"
+- id: aliu-0503
+  name: "Ader, Etienne"
+  surname: "Ader"
+  forenames: ["Etienne"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 16 rue Favert. Dealer who worked for the Germans during the occupation. Sold to Haberstock. Documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0504
+  name: "Adrion, Philippe"
+  surname: "Adrion"
+  forenames: ["Philippe"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 9 rue Bochart de Savon Villier sur Marne, 41 rue Dr Filloux. Dealer reported to have worked in the German Propaganda Office, Paris. Connected with Gurlitt, Rochlit"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0505
+  name: "Aguilar-Lemonnier"
+  surname: "Aguilar-Lemonnier"
+  cities: ["Cannes"]
+  role: "dealer"
+  described: "Cannes, 109 rue d'Antibes. Spanish dealer resident in France, who worked with Lohse and Josef Muehlmann and possibly with Brueschwiller."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0506
+  name: "Albin, Marie"
+  surname: "Albin"
+  forenames: ["Marie"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 145 blvd St Germain. Schenker Co documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0507
+  name: "Allais, J"
+  surname: "Allais"
+  forenames: ["J"]
+  role: "agent or buyer"
+  described: "Boulogne-Billaucourt, 1 rue Alfred Laurent. Schenker Co documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0509
+  name: "Altounian, Edgard"
+  surname: "Altounian"
+  forenames: ["Edgard"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 17 rue Clapeyrou. Armenian dealer, active in France, specialising in Greek, Roman and Egyptian art objects. Dealt with Bornheim."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0510
+  name: "Ameublement Occasion"
+  surname: "Ameublement Occasion"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 7 rue du Bac. Schenker Co documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0511
+  name: "Andre"
+  surname: "Andre"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 15 rue Defreney. Schenker Co documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0513
+  name: "Andrey"
+  surname: "Andrey"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 78 rue de Rennes. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0515
+  name: "Anet"
+  surname: "Anet"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 1 place de Breteuil. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0516
+  name: "Argontir, Prince"
+  surname: "Argontir"
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris. Sold to Haberstock; documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0518
+  name: "Art Ancien"
+  surname: "Art Ancien"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 27 rue du Fbg St Honore. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0519
+  name: "Au Chevalier d'Assas"
+  surname: "Au Chevalier d'Assas"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 1 place Alphonse-Deville Paris, 51 blvd Raspail. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0520
+  name: "d'Atri"
+  surname: "d'Atri"
+  cities: ["Paris", "Rome"]
+  role: "dealer"
+  described: "Paris, 23 rue de la Boetie Rome, 28 via Lima. Italian dealer and middleman, resident in Paris for many years. Dealt with Hofer and Muehlmann, and was in contact with G F"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0521
+  name: "Aubry"
+  surname: "Aubry"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 2 rue des Beaux Arts/68 rue Madame. Dealer, known through several sources including the Schenker Co files, to have dealt with the Germans during the occupation."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0522
+  name: "Bagues"
+  surname: "Bagues"
+  cities: ["Paris", "Cologne"]
+  role: "seller or contact"
+  described: "Paris, 57 ave Raymond Poincare. Sold furniture to Germans for shipment to Cologne. Documentary evidence in Schenker Co files."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0523
+  name: "Baillet"
+  surname: "Baillet"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 22 rue de Grenelle. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0524
+  name: "Balay, Roland"
+  surname: "Balay"
+  forenames: ["Roland"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 58 rue de Vauzirard. Schenker documents indicate sales to German buyers. Associated with Louis Carre until 1940 when the partnership ended suddenly."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0525
+  name: "Ball, Alexander"
+  surname: "Ball"
+  forenames: ["Alexander"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 9 rue Royale Aix en Provence New York (?). German Jewish refugee dealer. Intermediary for Haberstock in the sale of pictures from the unoccupied zone. Also believe"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "the entry itself marks a doubt"
+  persecuted: true
+  persecuted_note: "calls him a German Jewish refugee dealer, records him as an intermediary for Haberstock, and reports a belief that he informed on the whereabouts of prominent Jews."
+- id: aliu-0526
+  name: "Barba (or Barbe)"
+  surname: "Barba"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 55 rue des Saints-Peres. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry; the entry itself marks a doubt"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0527
+  name: "Barreiro, A"
+  surname: "Barreiro"
+  forenames: ["A"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 30 rue de Seine. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0528
+  name: "Bary, Madame"
+  surname: "Bary"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 25 rue de la Boetie. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0529
+  name: "Baudoin, Henri"
+  surname: "Baudoin"
+  forenames: ["Henri"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris. Sold to Haberstock. Documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0530
+  name: "Bayle, Marc"
+  surname: "Bayle"
+  forenames: ["Marc"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 76 rue d'Assas. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0531
+  name: "de Beauperthuys, Simone le"
+  surname: "de Beauperthuys"
+  forenames: ["Simone", "le"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 6 ave de la Grande Armee. Secretary of Alexander Ball and intermediary for Ball with Haberstock, to whom she offered pictures of doubtful origin. Also represented"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0532
+  name: "Beaux-Arts, Galerie des"
+  surname: "Beaux-Arts"
+  forenames: ["Galerie", "des"]
+  cities: ["Paris"]
+  firms: ["Beaux-Arts, Galerie des"]
+  role: "gallery"
+  described: "Paris, 10 rue des Beaux-Arts. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0535
+  name: "Benatov"
+  surname: "Benatov"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 26 rue Campagne-Premiere. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0536
+  name: "Benazit, Henri"
+  surname: "Benazit"
+  forenames: ["Henri"]
+  role: "agent or buyer"
+  described: "Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0537
+  name: "Benedetti"
+  surname: "Benedetti"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 10 rue Belloni. Dealer. Connected with Goering's art transactions (1942-44)."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0538
+  name: "Benier"
+  surname: "Benier"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 36 blvd Haussmann. Assistant in the art firm of Stora. Took over the business in 1943 after Stora was forced to leave because of Jewish persecutions. Said to have"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0539
+  name: "de la Beraudiere, Comtesse"
+  surname: "de la Beraudiere"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 5 ave Montaigne. Extremely active amateur dealer, who sold to Hofer and Bornheim. Would accept only cash in payment. Introduced to Hofer by Reber. Frau Hofer had r"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0540
+  name: "Bernard, Mme"
+  surname: "Bernard"
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris, 15 quai Bourbon. Widow of the painter Bernard, who had a collection of her own and sold other objects on commission. Sold to Bornheim."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0541
+  name: "Bernard, Jacques"
+  surname: "Bernard"
+  forenames: ["Jacques"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 12 rue Montolivet. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "a common surname, so a city does not count"
+  city_counts: false
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0542
+  name: "Bernheim Jeune"
+  surname: "Bernheim Jeune"
+  cities: ["Paris"]
+  firms: ["Bernheim-Jeune", "Bernheim Jeune"]
+  role: "dealer"
+  described: "Paris, 3 rue Dosne. Well-known Jewish art firm whose collections were seized by the Germans. It is reported that two million French francs, two Renoirs and a Cezanne were"
+  section: "B. France"
+  pages: "86-127"
+  persecuted: true
+- id: aliu-0544
+  name: "Bignou, Etienne"
+  surname: "Bignou"
+  forenames: ["Etienne"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, rue de la Boetie. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0545
+  name: "Birtschansky, Zacharie"
+  surname: "Birtschansky"
+  forenames: ["Zacharie"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 281 rue du Fbg St Honore. Dealer. Dealt with Hofer, Lohse, Josef Muehlmann and Dietrich. Partner of Mandl and Rochlitz. Indicted with Klein by French Government fo"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0547
+  name: "Blanc, Pierre"
+  surname: "Blanc"
+  forenames: ["Pierre"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris, 5 rue Monge. Art expert. Worked for the Germans denouncing collections. Dealt with Haberstock. Escaped possibly to Switzerland; possibly to Turin, Italy."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0548
+  name: "'La Bleviniere'"
+  surname: "'La Bleviniere'"
+  role: "agent or buyer"
+  described: "Nogent le Roi. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0549
+  name: "Blot"
+  surname: "Blot"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris. Dealer, dealt with Wuester."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0550
+  name: "Boitel, Achilles (deceased)"
+  surname: "Boitel"
+  forenames: ["Achilles"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 6 rue de Teheran/11 bis rue Ampere. Wealthy French industrialist and speculator, who acted as Wendland's French agent after the Swiss made it impossible for him to"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0554
+  name: "Bonnefoy"
+  surname: "Bonnefoy"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 'Au Vieux Paris ', 4 rue de la Paix. Reported to have had important collection of Russian Imperial silver, formerly owned by Mr Helft, antique dealer now in USA. C"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0558
+  name: "Boudin"
+  surname: "Boudin"
+  role: "agent or buyer"
+  described: "Meulon, 5 bis rue Nouvelle. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0559
+  name: "Bouet"
+  surname: "Bouet"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris. Dealer who sold to Bornheim."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0561
+  name: "Bourdeau, Philippe"
+  surname: "Bourdeau"
+  forenames: ["Philippe"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 3 rue Jacob. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0563
+  name: "Brimo de la Laroussilhe"
+  surname: "Brimo de la Laroussilhe"
+  cities: ["Paris"]
+  firms: ["Brimo de la Laroussilhe"]
+  role: "dealer"
+  described: "Paris, 58 rue Jouffroy. Dealer who specialised in tapestries and objets d'art of the Middle Ages. Worked principally with Bornheim, and also with Angerer, Hofer, Josef Mu"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "name not parsed cleanly"
+- id: aliu-0564
+  name: "Broglio, Dr Carlo"
+  surname: "Broglio"
+  forenames: ["Carlo"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 2 rue Cognac Jay. Paris contact of the Italian dealer, Commendatore, Luigi Bellini, whom the latter put in touch with Hofer."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0565
+  name: "Brosseron Marchand"
+  surname: "Brosseron Marchand"
+  cities: ["Paris"]
+  firms: ["Brosseron Marchand"]
+  role: "dealer"
+  described: "Paris, 132 blvd Haussmann/45 ave Georges V/17 rue de la Bienfaisance. Specialists in 18th century French art who acted as intermediaries between Bornheim and many French"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0566
+  name: "Brouard & Lagneau"
+  surname: "Brouard & Lagneau"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 17 rue St Sulpice. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0567
+  name: "Brummer, E"
+  surname: "Brummer"
+  forenames: ["E"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 126 rue du Fbg St Honore. Operated the Paris branch of the Brummer firm during the occupation. Sold a 15th century stone Madonna to Bornheim. Brother of the New Yo"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0568
+  name: "Bryon, Pierre"
+  surname: "Bryon"
+  forenames: ["Pierre"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 5 rue de Grenelle. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0571
+  name: "Cabrouste"
+  surname: "Cabrouste"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 18 blvd E Quinet. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0572
+  name: "Cachouk, Joseph"
+  surname: "Cachouk"
+  forenames: ["Joseph"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris. Sold to Haberstock; documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0573
+  name: "Cailleux, Paul"
+  surname: "Cailleux"
+  forenames: ["Paul"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 136 rue du Fbg St Honore. Dealer in contact with Rochlitz, Wuester, Frau Dietrich, Haberstock. Knew Lohse, who claims to have freed his wife from a concentration c"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0574
+  name: "Calloigne"
+  surname: "Calloigne"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 4 rue de la Mission. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0575
+  name: "Camoin, Andre"
+  surname: "Camoin"
+  forenames: ["Andre"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 9 quai Voltaire. French art dealer who specialised in 18th century furniture and objets d'art. Dealt with Hofer and Angerer."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0576
+  name: "Carillon, J"
+  surname: "Carillon"
+  forenames: ["J"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 59 rue du Cherche-Midi. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0577
+  name: "Carlhian, Andre"
+  surname: "Carlhian"
+  forenames: ["Andre"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris. Schenker documents indicate sales to German buyers. Reported to have been associated with Wildenstein."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0578
+  name: "Carre, Louis"
+  surname: "Carre"
+  forenames: ["Louis"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 10 ave de Messine. Art dealer who specialised in French contemporary art and Negro sculpture. Dealt with Goering through Hofer. Met Hofer through Santo de Semo."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0579
+  name: "Catelineau"
+  surname: "Catelineau"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 6 rue Fertile Haine. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0581
+  name: "Chalom"
+  surname: "Chalom"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 38 rue du Fbg St Honore. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0583
+  name: "Charpentier, Jean"
+  surname: "Charpentier"
+  forenames: ["Jean"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris, 76 rue du Fbg St Honore. Sold to Germans through Josef Muehlmann. An exhibition held in March 1941 at his gallery was sold out to Goering. Angerer exhibited tapest"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0584
+  name: "Chauvin"
+  surname: "Chauvin"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 33 rue du Dragon. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0585
+  name: "du Chesne, Mme Chesnier"
+  surname: "du Chesne"
+  forenames: ["Chesnier"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 83 rue de la Convention. Small dealer specialising in tapestries. In contact with Wendland, Angerer and Hofer."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0586
+  name: "de Chevreuse, Hotel"
+  surname: "de Chevreuse"
+  forenames: ["Hotel"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 18 bis rue d'Armille. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0587
+  name: "Claude, Galerie"
+  surname: "Claude"
+  forenames: ["Galerie"]
+  cities: ["Paris"]
+  firms: ["Claude, Galerie", "Galerie Claude", "Claude Gallery"]
+  role: "auction house or auctioneer"
+  described: "Paris. Sold one or more of the pictures from the Schloss Collection for Postma, at auction at the Hotel Drouot, Paris."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0588
+  name: "Cloots, F G"
+  surname: "Cloots"
+  forenames: ["F", "G"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 14 rue de l'Abbaye. Small dealer specialising in 17th century Dutch painting. In contact with Wuester and Hofer. Husband of Alice Manteau."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0590
+  name: "Coeffe, Maurice"
+  surname: "Coeffe"
+  forenames: ["Maurice"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 31 blvd Raspail. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0591
+  name: "Colin, Pierre"
+  surname: "Colin"
+  forenames: ["Pierre"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris. Occasionally acted as agent on commission for Frau Dietrich."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0592
+  name: "Comoglio"
+  surname: "Comoglio"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 22 rue Jacob. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0593
+  name: "Constance"
+  surname: "Constance"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 11 quai Voltaire. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0594
+  name: "Coquenpot"
+  surname: "Coquenpot"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 6 rue des Eaux. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0595
+  name: "da Costa, I"
+  surname: "da Costa"
+  forenames: ["I"]
+  cities: ["Neuilly"]
+  role: "seller or contact"
+  described: "Neuilly. Sold to Haberstock; documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0596
+  name: "Coupechoux"
+  surname: "Coupechoux"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 15 quai Voltaire. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0597
+  name: "Cuvellier"
+  surname: "Cuvellier"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 3 blvd Pereire. French dealer who sold to Goering through Bornheim."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0599
+  name: "Darboy, Mme Rosie"
+  surname: "Darboy"
+  forenames: ["Rosie"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 25 quai Voltaire. Took over the business of the dealer Schutz, formerly at above address. Sold to Bornheim and Hofer and worked with Angerer and Josef Muehlmann. S"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0601
+  name: "Dehoux"
+  surname: "Dehoux"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 54 rue Bonaparte. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0602
+  name: "Delcleve, Louis"
+  surname: "Delcleve"
+  forenames: ["Louis"]
+  cities: ["Nice"]
+  role: "seller or contact"
+  described: "Nice. Sold to Haberstock; documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0603
+  name: "Delprat"
+  surname: "Delprat"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 15 rue du Cherche-Midi. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0605
+  name: "Dequoy, Roger Louis Adolphe"
+  surname: "Dequoy"
+  forenames: ["Roger", "Louis", "Adolphe"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 57 rue de la Boetie/140 rue du Fbg St Honore. Pre-war employee of Wildenstein & Co, who took over the Wildenstein interests at the time of the firm's 'aryanisation"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0606
+  name: "Destrem, Georges"
+  surname: "Destrem"
+  forenames: ["Georges"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris. Worked with Dequoy in attempting to acquire the Schloss Collection for Haberstock, and involved with Dequoy in the sale of two Rembrandts belonging to Nicolas to L"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0608
+  name: "Donath, Etienne"
+  surname: "Donath"
+  forenames: ["Etienne"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 14 rue Milton. French dealer who worked with Bornheim and Josef Muehlmann."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0610
+  name: "Drouand David"
+  surname: "Drouand David"
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris, 52 rue du Fbg St Honore. A painting from the Paul Rosenberg collection was reported to have been seen in his gallery during the occupation."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0611
+  name: "Drouot, Hotel"
+  surname: "Drouot"
+  forenames: ["Hotel"]
+  cities: ["Paris"]
+  role: "auction house or auctioneer"
+  described: "Paris, 6 rue Rossini. Most important art auction firm in Paris, which was allowed to operate during the occupation. Used by the Germans and collaborationist French dealer"
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "an auction venue, named in nearly every French sale"
+- id: aliu-0612
+  name: "Dubourg, Jacques"
+  surname: "Dubourg"
+  forenames: ["Jacques"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 126 blvd Haussmann. Schenker Co documents indicate sales to German buyers. Possibly a member of the French Surete Nationale, who was reported to have indicated Jew"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0613
+  name: "Dubreuil, J"
+  surname: "Dubreuil"
+  forenames: ["J"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 33 blvd Raspail. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0615
+  name: "Dupont"
+  surname: "Dupont"
+  cities: ["Paris", "Rome"]
+  role: "auction house or auctioneer"
+  described: "Paris, 4 rue de Rome. Used by von Behr to put up certain pictures from the ERR for auction at the Hotel Drouot in 1943. Reported associated with the Vicomte Foret-Divonne"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0616
+  name: "Dupuy"
+  surname: "Dupuy"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 4 rue Jacob. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0617
+  name: "Durand-Ruel"
+  surname: "Durand-Ruel"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 37 ave Friedland. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0619
+  name: "l'Elysse, Galeries de"
+  surname: "l'Elysse"
+  forenames: ["Galeries", "de"]
+  cities: ["Paris"]
+  firms: ["l'Elysse, Galeries de"]
+  role: "gallery"
+  described: "Paris, rue du Fbg St Honore. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0620
+  name: "Engel, Herbert"
+  surname: "Engel"
+  forenames: ["Herbert"]
+  cities: ["Nice"]
+  role: "dealer"
+  described: "Nice, 70 blvd Francois Grosse (formerly blvd Gambetta) Switzerland (?). Austrian Jewish refugee dealer, son of Hugo Engel. Acted as agent in unoccupied France for Haberst"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "the entry itself marks a doubt"
+  persecuted: true
+  persecuted_note: "calls him an Austrian Jewish refugee dealer, and records that he acted as agent in unoccupied France for Haberstock and for his father."
+- id: aliu-0621
+  name: "Engel, Hugo"
+  surname: "Engel"
+  forenames: ["Hugo"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 22 blvd Malesherbes/72 blvd des Courcelles. Austrian Jewish dealer, active in France and Switzerland in official German interests. Close collaborator of Wendland a"
+  section: "B. France"
+  pages: "86-127"
+  persecuted: true
+  persecuted_note: "calls him an Austrian Jewish dealer, active in official German interests, and records him as Haberstock's chief Paris agent."
+- id: aliu-0623
+  name: "Erlich, Andre & Jacques"
+  surname: "Erlich"
+  forenames: ["Andre", "&", "Jacques"]
+  cities: ["Geneva"]
+  role: "agent or buyer"
+  described: "Brothers. Alleged Vichy and German agents. Reported to have fled to Geneva after the Allied occupation of France, and to have returned to France in the autumn of 1944. Re"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0624
+  name: "Fabiani, Martin"
+  surname: "Fabiani"
+  forenames: ["Martin"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris, 26 ave Matignon. Corsican adventurer, gigolo and race track tout, who married the daughter of a wealthy banker. Became a friend and protege of Ambrose Vollard, who"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0625
+  name: "Fabre"
+  surname: "Fabre"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 'Au Joli Bibelot ', 81 blvd Raspail. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0626
+  name: "Feral, J"
+  surname: "Feral"
+  forenames: ["J"]
+  cities: ["Paris"]
+  variants: ["Jules Féral"]
+  role: "dealer"
+  described: "Paris, place Vendome. Had a close business connection with the French art dealer Pierre Dandry, who worked with Bornheim and Lohse."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0627
+  name: "Feuve, R"
+  surname: "Feuve"
+  forenames: ["R"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 20 rue de la Chaise. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0628
+  name: "Foret Divonne, Raoul Vicomte de la"
+  surname: "Foret Divonne"
+  forenames: ["Raoul", "de", "la"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 44 rue du Bac Vineuil St Firmin. Amateur dealer who sold extensively to the Germans during the occupation. Is believed to have been a receiver of looted works of a"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0629
+  name: "Fouloux"
+  surname: "Fouloux"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 23 rue Boissy-Angles. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0630
+  name: "Frank"
+  surname: "Frank"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 8 rue Ernest Renan. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0631
+  name: "Gaillard"
+  surname: "Gaillard"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 8 rue Ernest Renan. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0632
+  name: "Gairac, Georges"
+  surname: "Gairac"
+  forenames: ["Georges"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 17 rue de Seine. French art dealer who sold to Wuester and Bornheim."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0633
+  name: "Garin, Ernest"
+  surname: "Garin"
+  forenames: ["Ernest"]
+  cities: ["Paris"]
+  role: "gallery"
+  described: "Paris, 9 rue de l'Echelle. Formal proprietor of the Galerie E Garin, aryanised in this name by Ali Loebl. The Garin firm actually succeeded Kleinberger's and under Loebl"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0634
+  name: "Geladakis, B"
+  surname: "Geladakis"
+  forenames: ["B"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris, 1 rue Milton. Dealt with Bornheim. Specialist in sculpture and objets d'art. Sometimes sold on commission."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0635
+  name: "Gerard, Mme Dr"
+  surname: "Gerard"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 20 rue Petrograd. Dealer who sold only on commission. Met Hofer through Santo de Semo."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0636
+  name: "Gerard, Raphael Louis Felix"
+  surname: "Gerard"
+  forenames: ["Raphael", "Louis", "Felix"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 4 ave de Messine. Dealt in confiscated pictures; main source of supply to Wuester and other German buyers. Indicted by French Government (Seine Tribunal, Judge Fra"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0637
+  name: "Gerard, Mme Renee"
+  surname: "Gerard"
+  forenames: ["Renee"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 14 rue de St Simon. Widow of the architect Dreyfus and specialist in tapestries, who acted as intermediary between French collectors and the Germans. In daily cont"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0638
+  name: "Ghirardi"
+  surname: "Ghirardi"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 33 blvd Raspail. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0639
+  name: "Gillet, Mme"
+  surname: "Gillet"
+  role: "agent or buyer"
+  described: "St Germain, 6 rue de l'Echaude. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0641
+  name: "Gobin, L H"
+  surname: "Gobin"
+  forenames: ["L", "H"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 97 rue du Bac. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0642
+  name: "Gobin, R Maurice"
+  surname: "Gobin"
+  forenames: ["R", "Maurice"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 1 rue Laffitte. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0643
+  name: "Goldschmidt, Arthur"
+  surname: "Goldschmidt"
+  forenames: ["Arthur"]
+  cities: ["Cannes"]
+  role: "dealer"
+  described: "Havana, Cuba. German Jewish refugee dealer, resident in Cannes from July 1940 to August 1941, when he left for Spain and Cuba. Contact of Haberstock, Fischer, Loebl and W"
+  section: "B. France"
+  pages: "86-127"
+  persecuted: true
+  persecuted_note: "calls him a German Jewish refugee dealer, and records that he is known to have sold to Haberstock, Fischer, Loebl and Wendland."
+- id: aliu-0644
+  name: "de Gourko, D"
+  surname: "de Gourko"
+  forenames: ["D"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris. Sold to Haberstock, documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0645
+  name: "Gouvert"
+  surname: "Gouvert"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 18 rue Fourcroy. French dealer specialising in sculpture and expert consultant to the Louvre. Dealt with Hofer, Bornheim, Angerer and Josef Muehlmann, and visited"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0646
+  name: "Graefin"
+  surname: "Graefin"
+  role: "seller or contact"
+  described: "Sold to Haberstock; documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0649
+  name: "Grosvallet, Edouard"
+  surname: "Grosvallet"
+  forenames: ["Edouard"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 128 blvd Haussmann. Report from French source states collection of art objects seized by the Germans in July 1944. Schenker documents indicate sales to German buye"
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0650
+  name: "Gruel, Leon"
+  surname: "Gruel"
+  forenames: ["Leon"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 148 rue du Fbg St Honore. Specialist in rare bookbindings, and occasional dealer in art. Dealt with Erhardt of the Offenbach Leather Museum and with Bornheim."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0651
+  name: "Guichet, L"
+  surname: "Guichet"
+  forenames: ["L"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 62 rue du Ranelagh. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0652
+  name: "Guidoux, Mme"
+  surname: "Guidoux"
+  role: "agent or buyer"
+  described: "Le Chesnay, Seine et Oise, 1 ave Belle Vue. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0653
+  name: "Guiraud Freres"
+  surname: "Guiraud Freres"
+  cities: ["Paris"]
+  firms: ["Guiraud Freres"]
+  role: "seller or contact"
+  described: "Paris. Sold to Haberstock; documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0654
+  name: "Guynot, Henri"
+  surname: "Guynot"
+  forenames: ["Henri"]
+  cities: ["Paris", "Neuilly"]
+  role: "gallery"
+  described: "Neuilly Paris, 178 rue du Fbg St Honore. Gallery directed by Perdoux. Dealt with Hofer and Lohse. Sold to Haberstock; documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0655
+  name: "Halim Bey, Melhame"
+  surname: "Halim Bey"
+  forenames: ["Melhame"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 113 rue de Grenelle. Dealer and middleman, who dealt with Bornheim and Josef Muehlmann. Offered Goya portrait to Haberstock through Dequoy."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0656
+  name: "de Haucke, Cesar Monge"
+  surname: "de Haucke"
+  forenames: ["Cesar", "Monge"]
+  cities: ["Paris"]
+  variants: ["César de Hauke", "Cesar de Hauke"]
+  role: "dealer"
+  described: "Paris, 14 rue du Cherche-Midi. Dealer active in Paris and New York before the war. Active in Paris during the occupation; in contact with Wuester, Haberstock and Hofer; d"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0657
+  name: "Heim, Mme Georges"
+  surname: "Heim"
+  forenames: ["Georges"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 3 rue Dugnay-Trouin. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0658
+  name: "Helfer, Henry"
+  surname: "Helfer"
+  forenames: ["Henry"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris, 17 rue Louis David. Restorer who occasionally had pictures on commission. Worked for Wendland, and in contact with Hofer."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0660
+  name: "Hermssen, Theo Jr (or Derek) (deceased)"
+  surname: "Hermssen"
+  forenames: ["Theo"]
+  cities: ["Paris", "Hague"]
+  variants: ["Derek Hermssen"]
+  role: "dealer"
+  described: "Paris, Entel Jersey, 5 rue de la Grande Bateliere The Hague, Zeestraat 55. Dutch dealer, resident in Paris. Acted as agent for Hildebrandt Gurlitt. Knew Engel and Ward Ho"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "the entry itself marks a doubt"
+- id: aliu-0661
+  name: "Hindamian"
+  surname: "Hindamian"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 14 rue des Pyramides. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0662
+  name: "Holzapfel, Ward"
+  surname: "Holzapfel"
+  forenames: ["Ward"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 45 ave des Peupliers Vaucresson, chateau des Grands Huguenots. German American collector-dealer. Worked consistently throughout the war in the German interest. Exp"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0663
+  name: "Indjoudjian, M A M"
+  surname: "Indjoudjian"
+  forenames: ["M", "A", "M"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 26 rue Lafayette. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0668
+  name: "Jansen"
+  surname: "Jansen"
+  cities: ["Paris"]
+  firms: ["Maison Jansen"]
+  role: "dealer"
+  described: "Paris, 9 rue Royale. Internationally known firm of decorators, headed by Stephan Boudin. Reported to have sold FFr42,432,418 worth of antique furniture to German interest"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0671
+  name: "Joret"
+  surname: "Joret"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 30 rue des Sts Peres. Small dealer specialising in medieval art. Sold to Muehlmann for Goering."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0672
+  name: "Josephine, Mme"
+  surname: "Josephine"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 1 rue Bonaparte. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0673
+  name: "Jurschewitz, Paul A"
+  surname: "Jurschewitz"
+  forenames: ["Paul", "A"]
+  cities: ["Neuilly"]
+  role: "agent or buyer"
+  described: "Neuilly, 77 rue Charles Laffitte. Russian refugee middleman for Dietrich, Bornheim, Muehlmann, and Haberstock. Believed to have worked on commission."
+  section: "B. France"
+  pages: "86-127"
+  persecuted: true
+  persecuted_note: "calls him a Russian refugee, and records him as a middleman for Dietrich, Bornheim, Muehlmann and Haberstock."
+- id: aliu-0674
+  name: "Kalebjian, Irene"
+  surname: "Kalebjian"
+  forenames: ["Irene"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 52 bis ave d'Iena. Schenker documents indicate sales to German buyers. One of Wuester's chief sources."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0675
+  name: "Kellermann, D"
+  surname: "Kellermann"
+  forenames: ["D"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 13 square de Port Royal. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0676
+  name: "Kennedy et Cie"
+  surname: "Kennedy et Cie"
+  cities: ["Paris"]
+  firms: ["Kennedy et Cie"]
+  role: "agent or buyer"
+  described: "Paris, 33 rue Bonaparte. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0678
+  name: "Knoedler et Cie"
+  surname: "Knoedler et Cie"
+  cities: ["Paris"]
+  firms: ["Knoedler et Cie"]
+  role: "agent or buyer"
+  described: "Paris, 17 place Vendome/22 rue des Capucines. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0682
+  name: "Lamberg, Mme"
+  surname: "Lamberg"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 1 rue Chardin. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0683
+  name: "Landry, Pierre"
+  surname: "Landry"
+  forenames: ["Pierre"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 1 rue Chardin. Dealer, worked with Bornheim and Lohse. Had close business connections with J Feral. In contact with Plietzsch and Rochlitz. Used Loebl and others f"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0684
+  name: "Larcade, Edouard"
+  surname: "Larcade"
+  forenames: ["Edouard"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris, 38 ave du General Joggre St Germain en Laye, 39 rue de Mantes. Collector. Nephew of Mmr Lelong. Worked with Hofer and Bornheim."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0685
+  name: "Lebrun"
+  surname: "Lebrun"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 155 rue du Fbg St Honore. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0686
+  name: "de Leche, Alain"
+  surname: "de Leche"
+  forenames: ["Alain"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 34 rue la Fontaine. Agent and middleman between French collectors and German buyers. Knew Mme Boris. Worked with Wendland."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0688
+  name: "Leegenhoek, M O"
+  surname: "Leegenhoek"
+  forenames: ["M", "O"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 1 rue de Rennes/230 blvd Raspail. Belgian national. Prominent restorer and subsequent dealer who sold extensively to Hofer, Lohse, Wendland, Wuester, Dietrich, Hab"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0689
+  name: "Lefranc, Jean Francois"
+  surname: "Lefranc"
+  forenames: ["Jean", "Francois"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 9 quai Voltaire/26 ave du President Wilson. Leading collaborationist dealer. Vichy-appointed administrator of the Schloss Collection, and personally responsible fo"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0690
+  name: "Leleu, J"
+  surname: "Leleu"
+  forenames: ["J"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 65 ave Victor Emmanuel II. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0691
+  name: "Lemaire, Charles"
+  surname: "Lemaire"
+  forenames: ["Charles"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 7 rue Caumartin. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0692
+  name: "Lematte, Mme"
+  surname: "Lematte"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 14 rue St Sulpice. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0693
+  name: "Lenthal"
+  surname: "Lenthal"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 32 ave Matignon. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0694
+  name: "Leonardi, Edouard"
+  surname: "Leonardi"
+  forenames: ["Edouard"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 8 ave de Friedland/blvd Haussmann. Architect and dealer. Worked with Hofer, Lohse, Josef Muehlmann and Bornheim, through whom he sold several pieces to Goering col"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0695
+  name: "Leonardi, Leon"
+  surname: "Leonardi"
+  forenames: ["Leon"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 29 blvd Raspail. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0696
+  name: "Lequay"
+  surname: "Lequay"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 4 rue des Bourdonnais. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0697
+  name: "Leroux, Henri"
+  surname: "Leroux"
+  forenames: ["Henri"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 4 ave Mirabeau. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0698
+  name: "Leroy"
+  surname: "Leroy"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 4 rue du Fbg St Honore. Schenker documents indicate sales to German buyers. Reported in contact with Wendland and Fisher. Possibly now in Switzerland."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0699
+  name: "de Lestang"
+  surname: "de Lestang"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 44 rue du Bac. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0700
+  name: "Leurele, Alfred"
+  surname: "Leurele"
+  forenames: ["Alfred"]
+  role: "agent or buyer"
+  described: "St Ouen, 99 rue des Rosiers. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0701
+  name: "Levy, Mlle"
+  surname: "Levy"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris. Dealer. Bought ERR-confiscated paintings from Rochlitz, 1941-42."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0703
+  name: "de Loddere, F"
+  surname: "de Loddere"
+  forenames: ["F"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 26 blvd Raspail. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0704
+  name: "Loebl, Ali (Allen)"
+  surname: "Loebl"
+  forenames: ["Ali"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, rue des Pyramides/9 rue de l'Echelle/34 quai de Passy. Dealer, of Austro-Hungarian Jewish descent. Director and leading spirit of the firm Kleinberger & Co, 'aryan"
+  section: "B. France"
+  pages: "86-127"
+  persecuted: true
+  persecuted_note: "records him as of Austro-Hungarian Jewish descent, with his firm aryanised, as selling chiefly to Lohse, Hofer and Haberstock, and as indicted by the French Government."
+- id: aliu-0706
+  name: "Longy"
+  surname: "Longy"
+  cities: ["Neuilly"]
+  role: "agent or buyer"
+  described: "Neuilly sur Seine, 80 rue de Longchamps. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0708
+  name: "'Lustrerie d'Art et Lumiere '"
+  surname: "'Lustrerie d'Art et Lumiere '"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 137 rue de Sevres. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry; name not parsed cleanly"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0709
+  name: "Makowski"
+  surname: "Makowski"
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris. Associate of Birtschansky and Mandl. Dealt with Lohse and the German museums."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0710
+  name: "Mandl, Victor"
+  surname: "Mandl"
+  forenames: ["Victor"]
+  cities: ["Paris", "Berlin"]
+  role: "dealer"
+  described: "Paris, 9 rue du Boetie. German refugee dealer, formerly active in Berlin. Highly important figure in German art purchases in Paris. Close contact of Wendland, Dietrich, V"
+  section: "B. France"
+  pages: "86-127"
+  persecuted: true
+  persecuted_note: "calls him a German refugee dealer and a highly important figure in German art purchases in Paris, and records that the French Government indicted him for collaborationist activity."
+- id: aliu-0712
+  name: "Manteau, Alice"
+  surname: "Manteau"
+  forenames: ["Alice"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 14 rue de l'Abbaye. Small dealer. Personal contact of Hofer, Postma and Lange. Related to Louis Manteau of Brussels. Wife of F G Cloots."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0713
+  name: "Maquet"
+  surname: "Maquet"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 69 rue des Sts Peres. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0715
+  name: "Martin, Lucien"
+  surname: "Martin"
+  forenames: ["Lucien"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 5 rue Duparre. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "a common surname, so a city does not count"
+  city_counts: false
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0716
+  name: "Mathey, Jacques"
+  surname: "Mathey"
+  forenames: ["Jacques"]
+  role: "agent or buyer"
+  described: "Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0717
+  name: "Matis"
+  surname: "Matis"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 5 ave Montaigne. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0719
+  name: "Mauler"
+  surname: "Mauler"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 2 rue Rotrou. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0721
+  name: "Mayeux, Roland (alias Mahieu, Jules Alfred)"
+  surname: "Mayeux"
+  forenames: ["Roland"]
+  variants: ["Mahieu, Jules Alfred"]
+  role: "agent or buyer"
+  described: "Secretary to Boitel. Agent for Hofer. Presently under interrogation by the French."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0722
+  name: "Meder"
+  surname: "Meder"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 'Au Moyen Age ', 27 blvd des Batignolles. Schenker documents indicate sales to German buyers. Worked with Bornheim and Josef Muehlmann."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0723
+  name: "Meller, Prof Dr Simon"
+  surname: "Meller"
+  forenames: ["Simon"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 3 rue du General Appert. Hungarian art historian and dealer, long resident in Paris. Specialist in drawings. Worked with Bornheim and Josef Muehlmann. Knew Hofer t"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0724
+  name: "Mestrallet, F"
+  surname: "Mestrallet"
+  forenames: ["F"]
+  cities: ["Paris"]
+  variants: ["Félix Mestrallet"]
+  role: "dealer"
+  described: "Paris, 22 ave Matignon. Small dealer in contact with Lohse; worked through Loebl; sold to Hofer."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0725
+  name: "Meunier-Batifaud, Mme"
+  surname: "Meunier-Batifaud"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 38 blvd Raspail. Well known tapestry dealer. Worked with Bornheim, Angerer and Josef Muehlmann. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0726
+  name: "Michel, Charles"
+  surname: "Michel"
+  forenames: ["Charles"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 12 ave de Tourville. Dealer. Large concern, specialising in 18th century furniture and painting. Reported by French and German sources to have dealt extensively wi"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0727
+  name: "Middegaels, R"
+  surname: "Middegaels"
+  forenames: ["R"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 12 blvd Raspail. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0728
+  name: "Mignonet, Charles"
+  surname: "Mignonet"
+  forenames: ["Charles"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris. Dealer. Associated with Dupont and Foret Divonne in clandestine sale of ERR objects received from von Behr, stored in a rue de Tilsitt warehouse."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0729
+  name: "Mioche"
+  surname: "Mioche"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 42 rue Bonaparte. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0731
+  name: "Moinot, Paul"
+  surname: "Moinot"
+  forenames: ["Paul"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 7 rue Bonaparte. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0732
+  name: "Monni"
+  surname: "Monni"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0733
+  name: "Montag, Charles"
+  surname: "Montag"
+  forenames: ["Charles"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Sevres Meudon Val Fleury, 72 rue de Paris. Swiss; naturalised French. Artist and dealer. Strongly implicated in German activity in Paris. Associate of Dequoy. Close conta"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0734
+  name: "Moreno, Lucas"
+  surname: "Moreno"
+  forenames: ["Lucas"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 28 rue de la Victoire. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0735
+  name: "Mueller, R"
+  surname: "Mueller"
+  forenames: ["R"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 11 rue Jean Ferandi. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0736
+  name: "Nasenta, Raymond"
+  surname: "Nasenta"
+  forenames: ["Raymond"]
+  cities: ["Paris"]
+  role: "gallery"
+  described: "Paris, 78 rue du Fbg St Honore. Director of Charpentier Gallery."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0738
+  name: "Neuville & Vivien"
+  surname: "Neuville & Vivien"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 90 rue du Fbg St Honore/place Beauveau. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0740
+  name: "Nogatch"
+  surname: "Nogatch"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 29 rue de Richelieu. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0741
+  name: "Olivier, G"
+  surname: "Olivier"
+  forenames: ["G"]
+  role: "agent or buyer"
+  described: "Rouen, 49 rue de Meridienne. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0742
+  name: "Oppenheim, Jean"
+  surname: "Oppenheim"
+  forenames: ["Jean"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, rue du Fbg St Honore. Small dealer. Dealt only with Bornheim."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0743
+  name: "Oster, Mme"
+  surname: "Oster"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 8 rue Alfred Roll. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0744
+  name: "Pacquement, Alfred"
+  surname: "Pacquement"
+  forenames: ["Alfred"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris, 80 blvd Malesherbes. Reported to have sold Renoir Cariatides to Frau Maria Gilhausen for FF 360,000 through Landry."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0745
+  name: "Paquet, Henri"
+  surname: "Paquet"
+  forenames: ["Henri"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 1 rue des Beaux Arts. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0746
+  name: "Pado"
+  surname: "Pado"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 6 rue de Tocqueville. Dealer. Sold to Goering Collection through Bornheim. Knew Hofer."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0747
+  name: "Pantschoulidseff"
+  surname: "Pantschoulidseff"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 23 rue de la Pepiniere. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0749
+  name: "Peliter"
+  surname: "Peliter"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 21 ave Friedland. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0750
+  name: "Perdoux, Yves"
+  surname: "Perdoux"
+  forenames: ["Yves"]
+  cities: ["Paris"]
+  role: "gallery"
+  described: "Paris, 178 rue du Fbg St Honore/6 rue de Teheran/6 blvd Flandrin. Operated the Galerie Guynot. One of the most active collaborationist dealers. Close associate of Wendlan"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0751
+  name: "'Petit Bonheur '"
+  surname: "'Petit Bonheur '"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 78 rue des Sts Peres. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0752
+  name: "Petrides, O"
+  surname: "Petrides"
+  forenames: ["O"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 6 ave Delcasse/153 rue la Boetie. Born in Cyprus. British subject, naturalised French. One of the most active collaborationist dealers. Worked with Adrion, through"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0753
+  name: "Pedwinetz, F I"
+  surname: "Pedwinetz"
+  forenames: ["F", "I"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris. Sold to Haberstock; documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0754
+  name: "Poissonnier, Bernard"
+  surname: "Poissonnier"
+  forenames: ["Bernard"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris. Sold to Haberstock; documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0755
+  name: "Poliet & Chausson"
+  surname: "Poliet & Chausson"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 125 quai de Valmy. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0757
+  name: "Popoff, Alexandre et Cie"
+  surname: "Popoff"
+  forenames: ["Alexandre", "et", "Cie"]
+  cities: ["Paris"]
+  firms: ["Popoff, Alexandre et Cie"]
+  role: "agent or buyer"
+  described: "Paris, 86 rue du Fbg St Honore. Schenker documents indicate sales to German buyers. Sold to Haberstock; documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0758
+  name: "Postma, Cornelius"
+  surname: "Postma"
+  forenames: ["Cornelius"]
+  cities: ["Paris", "Nice"]
+  role: "dealer"
+  described: "Paris, Hotel de Nice/4 bis rue des Beaux Arts. Dutch dealer active in Paris. Formerly employed by de Boer in Amsterdam. In contact with Lange, Lohse, Hofer and Dietrich."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0761
+  name: "Poumay"
+  surname: "Poumay"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 27 blvd de Clichy. Dealer. Schenker documents indicate sales to German buyers. Connected with Leegenhoek."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0762
+  name: "Radzewill, Princess (Mrs Dean)"
+  surname: "Radzewill"
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris. Sold to Goering Collection through Bornheim."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0764
+  name: "Raton, Charles"
+  surname: "Raton"
+  forenames: ["Charles"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 14 rue de Marignan. Sold to the Germans, including Bornheim. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0765
+  name: "Rebain"
+  surname: "Rebain"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 45 rue du Cherche-Midi. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0766
+  name: "Renand, Georges"
+  surname: "Renand"
+  forenames: ["Georges"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 30 quai de Bethune. Sold to Ribbentrop through Wuester. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0767
+  name: "Renou et Colle"
+  surname: "Renou et Colle"
+  cities: ["Paris"]
+  firms: ["Renou et Colle", "Renou & Colle"]
+  role: "dealer"
+  described: "Paris, 165 rue du Fbg St Honore. Firm of art dealers who handled looted art, notably from the Paul Rosenberg Collection. Contact of Gurlitt and Skira. Schenker documents"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0768
+  name: "Rescher, Mme"
+  surname: "Rescher"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 7 quai Voltaire. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0769
+  name: "Roblin"
+  surname: "Roblin"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 29 quai Voltaire. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0771
+  name: "Rosner, Isador (or Ignacy)"
+  surname: "Rosner"
+  forenames: ["Isador"]
+  cities: ["Paris"]
+  variants: ["Ignacy Rosner"]
+  role: "dealer"
+  described: "Paris, 230 (?) blvd Raspail. Dealer. Received loot from Rochlitz and Petrides. Fled to Provence. Indicted by French Government (Seine Tribunal, Judge Frapier)."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "the entry itself marks a doubt"
+- id: aliu-0772
+  name: "Rostand, Mme Paul"
+  surname: "Rostand"
+  forenames: ["Paul"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 30 bis rue Bergere. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0773
+  name: "Rotil, J"
+  surname: "Rotil"
+  forenames: ["J"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 279 rue St Honore. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0774
+  name: "Roy Soeurs, L & C"
+  surname: "Roy Soeurs"
+  forenames: ["L", "&", "C"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 69 rue des Mathurius. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0775
+  name: "'Royale Decoration '"
+  surname: "'Royale Decoration '"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 38 rue du Fbg St Honore. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0777
+  name: "Sabatery, Mlle S"
+  surname: "Sabatery"
+  forenames: ["S"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 35 rue Boissy d'Anglas. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0778
+  name: "Saigne, Marcel"
+  surname: "Saigne"
+  forenames: ["Marcel"]
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 44 rue des Mathurius. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0779
+  name: "'Saisies-Warrants '"
+  surname: "'Saisies-Warrants '"
+  cities: ["Paris", "Amsterdam"]
+  role: "agent or buyer"
+  described: "Paris, 86 rue d'Amsterdam. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0780
+  name: "Salamon, Mme"
+  surname: "Salamon"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 3 rue Mathis. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0782
+  name: "Sambon, Arthur"
+  surname: "Sambon"
+  forenames: ["Arthur"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris, 7 rue du Dr Lancereaux. Sold to Haberstock and German museums; documentary evidence in Unit files."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0783
+  name: "de Semo, Santo"
+  surname: "de Semo"
+  forenames: ["Santo"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "emo. Paris, 18 rue Marignan. Middleman/dealer with extensive contacts in Paris. Worked with Hofer, Bornheim, Holzapfel, Carre and Mme Gerard."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0784
+  name: "Sarrazin, Mlle"
+  surname: "Sarrazin"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 76 ave Raymond Poincare. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0785
+  name: "Sauteur"
+  surname: "Sauteur"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 43 blvd Magants. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0786
+  name: "Schidloff"
+  surname: "Schidloff"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 61 ave Victor Emmanuel II. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0787
+  name: "Schmit, Jean"
+  surname: "Schmit"
+  forenames: ["Jean"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 22 rue de Charonne. Important antique dealer and decorating concern. Dealt with Bornheim, Angerer, Haberstock and other Germans brought to him by Wuester. Schenker"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0788
+  name: "Schoeller, Andre"
+  surname: "Schoeller"
+  forenames: ["Andre"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris, 13 rue de Teheran. Well known expert in French 19th century painting. President of the Art Editors Syndicate and appraiser for the Hotel Drouot. Appraised painting"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0789
+  name: "Semail"
+  surname: "Semail"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0790
+  name: "Simon, O"
+  surname: "Simon"
+  forenames: ["O"]
+  cities: ["Nice"]
+  role: "agent or buyer"
+  described: "Nice, 17 blvd August Raynaud. Industrialist (?) and agent who worked with the Germans before the war. Offered several pictures to Haberstock through Herbert Engel."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "the entry itself marks a doubt; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0792
+  name: "Souffrice, Jean"
+  surname: "Souffrice"
+  forenames: ["Jean"]
+  cities: ["Paris"]
+  role: "gallery"
+  described: "Paris, Galerie Voltaire, 33 quai Voltaire. Dealer. Worked with Hofer, Bornheim, Angerer and Josef Muehlmann. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0794
+  name: "Stora"
+  surname: "Stora"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 36 blvd Haussmann. Dealer. Worked with Angerer, Hofer and Bornheim. Fled Paris in 1943 because of Jewish persecutions. His business taken over by Benier, an assist"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  persecuted: true
+  persecuted_note: "records that he fled Paris in 1943 because of Jewish persecutions, and that he worked with Angerer, Hofer and Bornheim."
+- id: aliu-0795
+  name: "Suess"
+  surname: "Suess"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, Hotel Ritz. Director of the Hotel Ritz during the occupation. Acted in Haberstock's behalf as middleman and informer. Arranged contacts with other Germans visiting"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0796
+  name: "Surjon"
+  surname: "Surjon"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 15 rue de l'Etoile. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0797
+  name: "Taillemas"
+  surname: "Taillemas"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 17 quai Voltaire. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0798
+  name: "'Les Temps Difficiles '"
+  surname: "'Les Temps Difficiles '"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 11 rue de Luynes. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry; name not parsed cleanly"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0800
+  name: "Terrisee, Georges"
+  surname: "Terrisee"
+  forenames: ["Georges"]
+  cities: ["Paris"]
+  role: "auction house or auctioneer"
+  described: "Paris, Cambaceres Galerie, 15 rue la Boetie. Small dealer-auctioneer. Worked with Hofer, Lohse and Bornheim."
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0801
+  name: "Tesnier et Germond"
+  surname: "Tesnier et Germond"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0802
+  name: "Thierry"
+  surname: "Thierry"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Villefranche sur Mer, Villa 'Le Miradou ', ave Gauvin Paris, 75 rue d'Auteuil. Collaborationist dealer, active in Paris and Nice. Worked with Brueschwiller, Ward Holzapfe"
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0803
+  name: "'Tissus d'Art '"
+  surname: "'Tissus d'Art '"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, rue St Honore. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0804
+  name: "Toulinot (Toulino)"
+  surname: "Toulinot"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 8 ave Victor Massel. Small dealer. Partner of Loewenisch. Occasionally agent for Bornheim. In contact with Wuester and Hofer."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0805
+  name: "Tournadre, Mme"
+  surname: "Tournadre"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 1 rue de l'Universite. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0806
+  name: "Touzain, Mme"
+  surname: "Touzain"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 27 quai Voltaire. Sister-in-law of Poucet. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0808
+  name: "Trotti, Count Rene Avogli"
+  surname: "Trotti"
+  forenames: ["Rene", "Avogli"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 1/88 rue de Grenelle. Well known art dealer of Italian birth; in touch with many German art agents during the war, particularly Wuester, an old friend. Also did bu"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0809
+  name: "Vandermeersch"
+  surname: "Vandermeersch"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 23 quai Voltaire. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0810
+  name: "Vatchnadze, Princess Therese"
+  surname: "Vatchnadze"
+  forenames: ["Therese"]
+  cities: ["Paris"]
+  role: "seller or contact"
+  described: "Paris, 14 rue de Marignan. Russian refugee. Worked for Maria Dietrich and Haberstock on commission."
+  section: "B. France"
+  pages: "86-127"
+  persecuted: true
+  persecuted_note: "calls her a Russian refugee, and records that she worked for Maria Dietrich and Haberstock on commission."
+- id: aliu-0811
+  name: "Veillard, E"
+  surname: "Veillard"
+  forenames: ["E"]
+  role: "agent or buyer"
+  described: "Orleans, 39 rue Notre Dame de Recouvrance. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0813
+  name: "Verdelet"
+  surname: "Verdelet"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 1 square de Tocqueville. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0816
+  name: "Le Viel"
+  surname: "Le Viel"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 19 quai Malaquais. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0817
+  name: "'Aux Vieux Aubussons'"
+  surname: "'Aux Vieux Aubussons'"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 58 rue Bonaparte. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0818
+  name: "'Au Vieux Paris'"
+  surname: "'Au Vieux Paris'"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 4 rue de la Paix. Schenker documents indicate sales to German buyers. Bonnefoy of this firm now in French custody."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0819
+  name: "Vignier"
+  surname: "Vignier"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 4 rue Lamennais. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0820
+  name: "Vincent"
+  surname: "Vincent"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 68 ave Montaigne. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0824
+  name: "Walser"
+  surname: "Walser"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 4 rue de Sfax. Schenker documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+  match: false
+  held_back: "rests only on Schenker shipping papers; the report's note says these set no degree of implication"
+- id: aliu-0825
+  name: "Wannieck Paris, 29 rue de Monceau"
+  surname: "Wannieck Paris"
+  role: "agent or buyer"
+  described: "Schenker Co. documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0829
+  name: "Wildenstein"
+  surname: "Wildenstein"
+  cities: ["Paris"]
+  firms: ["Wildenstein & Co", "Wildenstein et Cie"]
+  role: "seller or contact"
+  described: "Paris, 57 rue de la Boetie, (New York, 19 East 64th Street). In touch with Haberstock in 1942. Possessed full knowledge Dequoy's transactions subsequent to 'aryanization"
+  section: "B. France"
+  pages: "86-127"
+  persecuted: true
+  persecuted_note: "records the aryanization of the Wildenstein firm, and that Wildenstein was in touch with Haberstock in 1942 and had full knowledge of Dequoy's transactions after it."
+- id: aliu-0830
+  name: "Wilkinson, Tudor"
+  surname: "Wilkinson"
+  forenames: ["Tudor"]
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris, 18 Quai d'Orleans.American expatriate. Amateur dealer, resident in Paris since shortly after the first World War. In contact with Angerer, to whom he sold a tapest"
+  section: "B. France"
+  pages: "86-127"
+- id: aliu-0832
+  name: "Yousoupoff, Prince"
+  surname: "Yousoupoff"
+  cities: ["Paris"]
+  role: "dealer"
+  described: "Paris. White Russian. Collector-dealer. Reported to have been an active intermediary for German purchases in Paris. Contact of Hofer and Holzapfel.."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0833
+  name: "Zeman Gourbaud"
+  surname: "Zeman Gourbaud"
+  cities: ["Paris"]
+  role: "agent or buyer"
+  described: "Paris, 8 rue Montyon. Schenker Co. documents indicate sales to German buyers."
+  section: "B. France"
+  pages: "86-127"
+  uncertain: "no forename in the entry"
+- id: aliu-0834
+  name: "Baszanger, Lucien"
+  surname: "Baszanger"
+  forenames: ["Lucien"]
+  cities: ["Geneva"]
+  role: "dealer"
+  described: "Geneva. Art dealer and jeweller. Suspected of dealing in stolen art. Aided by Louis Guillaume, British agent, and the brothers Jacques and Andre Erlich, alleged Vichy age"
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0837
+  name: "Bernoulli, Christophe"
+  surname: "Bernoulli"
+  forenames: ["Christophe"]
+  cities: ["Basle"]
+  role: "dealer"
+  described: "Basle. Well known younger art dealer, of good family with strong connections. Six ERR-confiscated pictures passed through his hands. See Allied List. Close friend of Burc"
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0838
+  name: "Boehler, Julius Sr"
+  surname: "Boehler"
+  cities: ["Lucerne"]
+  variants: ["Julius Böhler, Lucerne", "Julius Böhler, Luzern"]
+  role: "seller or contact"
+  described: "Lucerne, Hotel Bellevue. Son of Julius Boehler of Munich, who died about 1935. Of German birth; active in Switzerland since 1910. Became naturalised Swiss about 1935. Fin"
+  section: "C. Switzerland"
+  pages: "128-137"
+  note: "shares his forename with the Munich firm, so only Boehler with Lucerne counts here"
+- id: aliu-0839
+  name: "Bornant, Gustave"
+  surname: "Bornant"
+  forenames: ["Gustave"]
+  role: "agent or buyer"
+  described: "Launay, Aux Peupliers. Believed to have in his possession a Matisse, Woman with a Parasol, from the Paul Rosenberg collection which he purchased for FF 400,000 from Metke"
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0842
+  name: "Caillier, Pierre"
+  surname: "Caillier"
+  forenames: ["Pierre"]
+  cities: ["Geneva"]
+  role: "seller or contact"
+  described: "Geneva. Partner in the firm of Editions d'Art Albert Skira SA, Geneva and suspected of trafficking in loot."
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0845
+  name: "Dreyfus"
+  surname: "Dreyfus"
+  cities: ["Zurich"]
+  role: "dealer"
+  described: "Zurich, Grossmunsterplatz 2. Small dealer in furniture and objets d'art. Active on behalf of Hofer and Reber."
+  section: "C. Switzerland"
+  pages: "128-137"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0847
+  name: "Duval, Raymond (alias Colomas, or J B Lesda)"
+  surname: "Duval"
+  forenames: ["Raymond"]
+  cities: ["Geneva"]
+  variants: ["Colomas Duval", "J B Lesda"]
+  role: "agent or buyer"
+  described: "Geneva, 4 rue Massot. Intermediary with his brother for the Germans in frontier traffic between France and Spain."
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0848
+  name: "Epoques, Galerie"
+  surname: "Epoques"
+  forenames: ["Galerie"]
+  cities: ["Zurich"]
+  firms: ["Epoques, Galerie", "Galerie Epoques", "Epoques Gallery"]
+  role: "gallery"
+  described: "Zurich, Staedelhoferstrasse 26. Small art gallery owned by Frau Wyler. Opened at the beginning of the war and believed to have served the GIS. Later sold to a M de Crue."
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0851
+  name: "Fischer, Theodor"
+  surname: "Fischer"
+  forenames: ["Theodor"]
+  cities: ["Lucerne"]
+  firms: ["Galerie Fischer"]
+  role: "dealer"
+  described: "Lucerne, Haldenstrasse 17. The most important Swiss dealer. Owns a large establishment which did a considerable volume of international business prior to World War II. Tw"
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0852
+  name: "von Frey, Count Alexander"
+  surname: "von Frey"
+  forenames: ["Alexander"]
+  cities: ["Lucerne"]
+  role: "dealer"
+  described: "Lucerne, Hotel Eden. Art dealer of German birth and Hungarian citizenship; married originally to the daughter of a Hungarian industrialist. Divorced in 1936 and remarried"
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0854
+  name: "Gilhofer, H"
+  surname: "Gilhofer"
+  forenames: ["H"]
+  cities: ["Linz", "Lucerne"]
+  role: "dealer"
+  described: "Lucerne. Art dealer, connected with sale of the Toepfer Library to Linz through Buemming."
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0855
+  name: "Glant, Max"
+  surname: "Glant"
+  forenames: ["Max"]
+  cities: ["Bern"]
+  role: "dealer"
+  described: "Bern, Hotel Bellevue. Art dealer, of German-Jewish origin, and former business associate of Hugo Engel. Suspected of dealing in loot."
+  section: "C. Switzerland"
+  pages: "128-137"
+  persecuted: true
+  persecuted_note: "says this dealer was of German-Jewish origin and was suspected of dealing in loot."
+- id: aliu-0857
+  name: "Graupe, Paul"
+  surname: "Graupe"
+  forenames: ["Paul"]
+  role: "dealer"
+  described: "New York, Hotel Navarro, 112 Central Park South. German-Jewish refugee dealer, resident in France from 1936 to 1939, and in Switzerland from May 1939 to December 1940, wh"
+  section: "C. Switzerland"
+  pages: "128-137"
+  persecuted: true
+- id: aliu-0858
+  name: "Heilbronner, Dr Raoul"
+  surname: "Heilbronner"
+  forenames: ["Raoul"]
+  cities: ["Geneva"]
+  role: "dealer"
+  described: "Geneva, 8 rue Charls Bonnet. German refugee dealer, expert on medieval art."
+  section: "C. Switzerland"
+  pages: "128-137"
+  persecuted: true
+- id: aliu-0867
+  name: "Maritsch, Frau Hanna"
+  surname: "Maritsch"
+  forenames: ["Hanna"]
+  cities: ["Zurich"]
+  role: "dealer"
+  described: "Zurich, Untere Saune 7. Painter and amateur art dealer. Connected with Hofer, Reber and Dreyfus."
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0868
+  name: "Martin, Andre"
+  surname: "Martin"
+  forenames: ["Andre"]
+  cities: ["Zurich"]
+  role: "dealer"
+  described: "Zurich, Signaustrasse 9. Received looted pictures from France. Contact of Stoecklin, Neupert and other Swiss dealers. Offered the Matisse, Open Window, which had been loo"
+  section: "C. Switzerland"
+  pages: "128-137"
+  uncertain: "a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0870
+  name: "Nathan, Dr Fritz"
+  surname: "Nathan"
+  forenames: ["Fritz"]
+  role: "dealer"
+  described: "St Gallen, Rorschacherstrasse 25. German refugee art dealer in Switzerland since 1935. Adviser to Buehrle, and intermediary between Fischer, Hofer and Buehrle. Has denied"
+  section: "C. Switzerland"
+  pages: "128-137"
+  persecuted: true
+  persecuted_note: "calls him a German refugee art dealer, records him as intermediary between Fischer, Hofer and Buehrle, and says the evidence is against his denial that he knew paintings Buehrle bought from Fischer were looted."
+- id: aliu-0871
+  name: "Neupert, Galerie"
+  surname: "Neupert"
+  forenames: ["Galerie"]
+  cities: ["Zurich"]
+  firms: ["Neupert, Galerie", "Galerie Neupert", "Neupert Gallery"]
+  role: "gallery"
+  described: "Zurich, Bahnhofstrasse 1. Father and son art dealers, in contact with Hofer, Haberstock, Lohse and Fischer. Conducted several transactions involving looted paintings."
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0872
+  name: "Pfisterer, Dr Robert"
+  surname: "Pfisterer"
+  forenames: ["Robert"]
+  cities: ["Zurich"]
+  role: "auction house or auctioneer"
+  described: "Zurich, Bahnhofstrasse 31. Art expert, employed by Fischer for the preparation of auction catalogues. Contact of Hofer."
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0874
+  name: "Raeber, Dr Willi"
+  surname: "Raeber"
+  forenames: ["Willi"]
+  cities: ["Basle"]
+  role: "dealer"
+  described: "Basle, St Albans Anlage 68. Prominent art dealer. Vice president of the Swiss syndicate of art dealers and its most active member. Involved in various looted art transact"
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0875
+  name: "Ranschburg, H"
+  surname: "Ranschburg"
+  forenames: ["H"]
+  cities: ["Lucerne"]
+  role: "dealer"
+  described: "Lucerne. Art dealer. Connected with sale of the Toepfer Library to Buemming for acquisition by Linz."
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0876
+  name: "Ruegg, E"
+  surname: "Ruegg"
+  forenames: ["E"]
+  cities: ["Lausanne"]
+  role: "dealer"
+  described: "Lausanne, 5 place St Francois. Small dealer. Dealt with Hofer and Angerer, whom he met through Reber. Sold five Flemish tapestries to Angerer for the Goering Collection i"
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0878
+  name: "Schneeberger, Fritz"
+  surname: "Schneeberger"
+  forenames: ["Fritz"]
+  cities: ["Bern"]
+  role: "dealer"
+  described: "Bern, Christoffelgasse 3. Small pro-German dealer. Friend of Hofer."
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0879
+  name: "Schneider, Dr Hans"
+  surname: "Schneider"
+  forenames: ["Hans"]
+  cities: ["Basle", "Hague"]
+  role: "agent or buyer"
+  described: "Basle, Angersteinerstrasse 22 The Hague, Mauritshuis Museum. Swiss national, believed naturalised Dutch. Former curator of the Mauritshuis at The Hague. Went to Basle in"
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0880
+  name: "Schultess, Frl Margrit"
+  surname: "Schultess"
+  forenames: ["Margrit"]
+  cities: ["Basle"]
+  role: "dealer"
+  described: "Basle, Aeschen Vorstadt 36. Small dealer and intermediary between Hofer, Reber, Schneyder, and Katz. Pro-German. Sold a number of paintings to Hofer for the Goering Colle"
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0882
+  name: "Skira, Albert"
+  surname: "Skira"
+  forenames: ["Albert"]
+  cities: ["Geneva"]
+  role: "dealer"
+  described: "Geneva, 4 place du Molart. Owner of publishing firm 'Editions d'Art '; on British and American Proclaimed Lists. Partner of Pierre Cailler and son-in-law of Lionello Vent"
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0884
+  name: "Stoecklin, Max (deceased)"
+  surname: "Stoecklin"
+  forenames: ["Max"]
+  role: "agent or buyer"
+  described: "Swiss national, recently executed by the French Government as a German agent. Involved in the importation into Switzerland in 1943 of the Matisse Open Window, confiscated"
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0885
+  name: "Tanner"
+  surname: "Tanner"
+  cities: ["Zurich"]
+  role: "dealer"
+  described: "Zurich, Bahnhofstrasse 39. President of the Federation of Swiss Art Dealers. Involved in the traffic of looted works of art having sold a Renoir, Girl with a Fishing Net,"
+  section: "C. Switzerland"
+  pages: "128-137"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0887
+  name: "Valotton, Paul"
+  surname: "Valotton"
+  forenames: ["Paul"]
+  cities: ["Lausanne"]
+  role: "seller or contact"
+  described: "Lausanne, 7 rue du Grand Chine. Sold several French tapestries to Angerer in 1941 for the Goering Collection. Introduced to Hofer and Angerer by Reber."
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0889
+  name: "Weder, T"
+  surname: "Weder"
+  forenames: ["T"]
+  cities: ["Lucerne"]
+  role: "dealer"
+  described: "Lucerne, Haldenstrasse 15. Small art dealer, German national, resident in Switzerland since 1920. Contact of Fisher, Hofer and Reber."
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0891
+  name: "Wendland, Dr Hans"
+  surname: "Wendland"
+  forenames: ["Hans"]
+  cities: ["Geneva"]
+  role: "dealer"
+  described: "Versoix/Geneva. German national. Art dealer, resident alternately in France, Switzerland, Italy and Germany since World War I. Partner of Reber until about 1930. Probably"
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0894
+  name: "Wyler, Frau Marguerite"
+  surname: "Wyler"
+  forenames: ["Marguerite"]
+  cities: ["Zurich"]
+  role: "gallery"
+  described: "Zurich, Staedelhoferstrasse 26. Proprietress of Galerie Epoques. Suspected of having been involved in disposal of looted art."
+  section: "C. Switzerland"
+  pages: "128-137"
+- id: aliu-0897
+  name: "d'Autrech"
+  surname: "d'Autrech"
+  cities: ["Hague"]
+  role: "dealer"
+  described: "The Hague, Nordeinde. Dealer specialising in Dutch 17th century painting. In touch with Myrtol Frank and the Dienststelle Muehlmann."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-0898
+  name: "Backemund"
+  surname: "Backemund"
+  cities: ["Hague"]
+  role: "agent or buyer"
+  described: "The Hague. German middleman and restorer resident in Holland. Worked for the Dienststelle Muehlmann."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-0902
+  name: "Beets, Dr"
+  surname: "Beets"
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Nicholas Maesstraat 122. Middleman/dealer and former art historian who sold to the Dienststelle Muehlmann and to Hofer."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-0903
+  name: "Begeer, Frl Rudolpha"
+  surname: "Begeer"
+  forenames: ["Rudolpha"]
+  role: "agent or buyer"
+  described: "Veerschoten. Strongly pro-German Dutch collaborationist. Sister of Begeer, well known silversmith. Active in behalf of German purchasing agents in Holland, as guide and i"
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0905
+  name: "Bignell"
+  surname: "Bignell"
+  cities: ["Hague"]
+  role: "auction house or auctioneer"
+  described: "The Hague, Lange Veerhout 58. Owner of Van Marle & Bignell, auction house. Reported to have dealt extensively in confiscated works of art. His firm expanded during the Ge"
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-0906
+  name: "Bloch, Dr Vitalo"
+  surname: "Bloch"
+  forenames: ["Vitalo"]
+  cities: ["Hague"]
+  variants: ["Vitale Bloch"]
+  role: "agent or buyer"
+  described: "The Hague, Sweelinkstraat 61. Art historian of Polish or Russian Jewish origin, who acted as purchasing agent and adviser to Muehlmann, Goepel and others for protection a"
+  section: "D. Holland"
+  pages: "138-152"
+  persecuted: true
+  persecuted_note: "records him as of Jewish origin, acting as purchasing agent and adviser to Muehlmann, Goepel and others for protection against the anti-Semitic laws, and as a leading figure in Dutch collaborationist art circles."
+- id: aliu-0907
+  name: "de Boer, Pitt"
+  surname: "de Boer"
+  forenames: ["Pitt"]
+  cities: ["Amsterdam"]
+  variants: ["Pieter de Boer", "P. de Boer"]
+  role: "dealer"
+  described: "Amsterdam, Heerengracht 512. Important and active dealer. President of the Dutch Dealers Association since Goudstikker's death. Acquired Swiss as well as Dutch nationalit"
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0909
+  name: "Brack"
+  surname: "Brack"
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam. Dealer. Worked with Hoogendijk and Miedl."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-0911
+  name: "ten Broeck, Ario Albertus"
+  surname: "ten Broeck"
+  forenames: ["Ario", "Albertus"]
+  cities: ["Amsterdam"]
+  role: "seller or contact"
+  described: "Amsterdam, Heerengracht 458. Assistant in Goudstikker firm in which he had worked for many yeras. Signed sales contract of the firm with Miedl and Hofer."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0912
+  name: "Brokke, H"
+  surname: "Brokke"
+  forenames: ["H"]
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Calverstraat 98. Dealer in clocks and objets d'art, who sold to Gritzbach for the Goering Collection."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0913
+  name: "Buitenweg"
+  surname: "Buitenweg"
+  role: "dealer"
+  described: "Dealer, reported active in Holland and France as a buyer for the Commission for Jewish Affairs, and connected with the Schloss affair. There are reasons to believe that h"
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-0915
+  name: "Busch, Otto"
+  surname: "Busch"
+  forenames: ["Otto"]
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Heerengracht 512. Middleman. Representative of de Boer, the dealer. Knew Hofer in Berlin before the war."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0916
+  name: "Cassirer, Paul"
+  surname: "Cassirer"
+  forenames: ["Paul"]
+  cities: ["Amsterdam"]
+  firms: ["Paul Cassirer & Co"]
+  role: "dealer"
+  described: "Amsterdam, Kaizersgracht 109. Dealer. Absent from Holland during the war. Represented by Dr Lutjens during the occupation."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0919
+  name: "Cramer, Gustav"
+  surname: "Cramer"
+  forenames: ["Gustav"]
+  cities: ["Berlin", "Hague"]
+  role: "dealer"
+  described: "The Hague, Javastraat 38. Dealer, formerly in Berlin. Refugee in Holland where he worked mostly on commission. Specialist in objets d'art. Believed to have been backed by"
+  section: "D. Holland"
+  pages: "138-152"
+  persecuted: true
+  persecuted_note: "calls him a refugee in Holland, believed to have been backed by Muehlmann or Goepel, and in touch with Hofer."
+- id: aliu-0921
+  name: "Delaunoy, Etienne"
+  surname: "Delaunoy"
+  forenames: ["Etienne"]
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Rokin 118. Dealer. Made purchases from confiscated collections during the occupation. Goering visited his shop and Hoffmann bought from him."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0922
+  name: "Denijs, Frl J"
+  surname: "Denijs"
+  forenames: ["J"]
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, N Spiegelstraat 32 or 29/Kaisersgracht. Member of Dutch Art Dealers syndicate (Vereeniging van Handelaron in Oudo Kunst). Active during occupation. In contact"
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0924
+  name: "Dik, Jan Sr"
+  surname: "Dik"
+  forenames: ["Jan"]
+  cities: ["Amsterdam"]
+  role: "seller or contact"
+  described: "Amsterdam, Heerengracht 257. Restorer. Employee of Goudstikker firm with whom he had been for many years. Stayed on and collaborated with Miedl. Is said to have become we"
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0925
+  name: "Dik, Jan Jr"
+  surname: "Dik"
+  forenames: ["Jan"]
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Heerengracht 257. Began as assistant to his father; later became independent dealer and middleman for the Germans. Received 5,000 gulden for information relati"
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0927
+  name: "Douwes, Evert"
+  surname: "Douwes"
+  forenames: ["Evert"]
+  role: "dealer"
+  described: "Amsterda, Rokin 46. Dealer. Worked with Posse and possibly Muehlmann."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0928
+  name: "Duits Gallery"
+  surname: "Duits Gallery"
+  firms: ["Duits Gallery"]
+  role: "gallery"
+  described: "London, 6 Duke Street. Dutch dealer. Part owner of several Goudstikker paintings."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0930
+  name: "Erasmus, Dr"
+  surname: "Erasmus"
+  cities: ["Berlin", "Haarlem", "Hilversum"]
+  role: "dealer"
+  described: "Hilversum Geldern bei Haarlem. German middleman/dealer, formerly in Berlin. Escaped to Holland shortly before the war. In contact with Plietzsch, Miedl, Katz, Modrczewski"
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-0932
+  name: "Frank, Myrtel"
+  surname: "Frank"
+  forenames: ["Myrtel"]
+  cities: ["Hague", "Hilversum"]
+  role: "agent or buyer"
+  described: "The Hague, Hilversum, Frans Halslaan 18. German Jewish refugee and active middleman in the collaborationist art market. Important unofficial agent of the Dienststelle Mue"
+  section: "D. Holland"
+  pages: "138-152"
+  persecuted: true
+  persecuted_note: "calls this person a German Jewish refugee, an active middleman in the collaborationist art market and an important unofficial agent of the Dienststelle Muehlmann."
+- id: aliu-0933
+  name: "Frequin"
+  surname: "Frequin"
+  cities: ["Hague"]
+  role: "dealer"
+  described: "The Hague, Breitnerlaan. Small dealer. Worked for the Dienststelle Muehlmann."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0937
+  name: "Goudstikker, J (deceased)"
+  surname: "Goudstikker"
+  forenames: ["J"]
+  cities: ["Amsterdam"]
+  variants: ["Jacques Goudstikker"]
+  firms: ["Goudstikker firm", "Kunsthandel J. Goudstikker"]
+  role: "dealer"
+  described: "Amsterdam, Heerengracht 458. The most prominent of the Dutch art dealers before the war. Killed while escaping from Holland by ship at the time of the German advance. His"
+  section: "D. Holland"
+  pages: "138-152"
+  persecuted: true
+  persecuted_note: "says he was killed while escaping from Holland by ship at the time of the German advance, and that his business was taken over by Alois Miedl."
+- id: aliu-0947
+  name: "Hoogendijk"
+  surname: "Hoogendijk"
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Kaizersgracht 640/Roemorvischerstraat 34. Prominent dealer who sold to Miedl, Hofer, Posse, Muehlmann and Voss during the occupation. Close friend of Friedland"
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-0949
+  name: "Jageneau, L"
+  surname: "Jageneau"
+  forenames: ["L"]
+  cities: ["Hague"]
+  role: "dealer"
+  described: "The Hague, Nordeinde 152. Dealer. Dealt with most of the German buyers. Worked with the Dienststelle Muehlmann through Myrtel Frank and Kieslinger."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0950
+  name: "Jansen, J"
+  surname: "Jansen"
+  forenames: ["J"]
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Rokin 108. Worked with the Germans. Assisted in the liquidation of several Jewish art firms. Reported son-in-law of D Katz."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0951
+  name: "de Jonge"
+  surname: "de Jonge"
+  cities: ["Hague"]
+  role: "dealer"
+  described: "The Hague. Son of a Dutch art dealer. Intermediary for the Dienststelle Muehlmann and other German buyers."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0952
+  name: "Joost"
+  surname: "Joost"
+  role: "dealer"
+  described: "Dealer. Sold to Adolf Weinmueller."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0954
+  name: "Kaminski, Alfons"
+  surname: "Kaminski"
+  forenames: ["Alfons"]
+  cities: ["Berlin"]
+  role: "dealer"
+  described: "Winschoten, Wilhelmsingel 14. Amateur dealer. Connected with Dr Hermann Siebold of Berlin."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0955
+  name: "Katz, Nathan"
+  surname: "Katz"
+  forenames: ["Nathan"]
+  cities: ["Hague"]
+  role: "dealer"
+  described: "The Hague, Lange Voorhuit 35 Dieren, bei Arnhem. Prominent dealer. Worked principally with Hofer, Posse and Miedl, as well as Lange, Haberstock, Boehler and other German"
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0959
+  name: "Kurt, Frau Nelly"
+  surname: "Kurt"
+  forenames: ["Nelly"]
+  cities: ["Haarlem", "Hague"]
+  role: "agent or buyer"
+  described: "The Hague or Haarlem, Aardenhout. Austrian Jewess, refugee in Holland. Acted as intermediary on the Dutch art market."
+  section: "D. Holland"
+  pages: "138-152"
+  persecuted: true
+- id: aliu-0961
+  name: "Legat"
+  surname: "Legat"
+  cities: ["Hague"]
+  role: "dealer"
+  described: "The Hague, Zeestraat 59. German art dealer, resident in Holland since 1935. Worked with Myrtel Frank and the Dienststelle Muehlmann."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0963
+  name: "Lutjens, Dr"
+  surname: "Lutjens"
+  cities: ["Amsterdam"]
+  role: "seller or contact"
+  described: "Amsterdam, Kaizersgracht 109. In charge of Holland office of Paul Cassirer & Co. Dealt with Hofer and the Dienststelle Muehlmann through Plietzsch."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-0964
+  name: "Mak, A"
+  surname: "Mak"
+  forenames: ["A"]
+  cities: ["Dordrecht"]
+  role: "auction house or auctioneer"
+  described: "Dordrecht, Vischstraat 17. Dealer, auctioneer. Reported to have worked for the Germans and to have sold confiscated Jewish art works."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0965
+  name: "Markus, Fritz"
+  surname: "Markus"
+  forenames: ["Fritz"]
+  cities: ["Amsterdam"]
+  role: "agent or buyer"
+  described: "Amsterdam. Son-in-law of Andriessen the banker. Acted as intermediary in sale of the Koenig's collection to Miedl."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0966
+  name: "van Marle & Bignell"
+  surname: "van Marle & Bignell"
+  cities: ["Hague"]
+  firms: ["van Marle & Bignell"]
+  role: "auction house or auctioneer"
+  described: "The Hague, Lange Veerhout 58. Auction house used by the Dienststelle Muehlmann."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "name not parsed cleanly"
+- id: aliu-0969
+  name: "Mensing"
+  surname: "Mensing"
+  cities: ["Amsterdam"]
+  role: "auction house or auctioneer"
+  described: "Amsterdam, Nieuwe Doelen Straat 16. Owner of the auction house Frederick Mueller & Co. Dealt with Posse, Miedl and the Dienststelle Muehlmann."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-0970
+  name: "Modrcszewski, Victor"
+  surname: "Modrcszewski"
+  forenames: ["Victor"]
+  cities: ["Berlin", "Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Michelangelstraat 25. Dealer. Jewish refugee from Berlin. Partner of Jan Dik Jr. In contact with Hermssen, Wiedt, Friedlander, Lohse and Hofer."
+  section: "D. Holland"
+  pages: "138-152"
+  persecuted: true
+- id: aliu-0971
+  name: "Muehlmann, Dienststelle"
+  surname: "Muehlmann"
+  forenames: ["Dienststelle"]
+  cities: ["Hague"]
+  role: "seller or contact"
+  described: "The Hague. German buying organisation, established by Seyss-Inquart in 1940 to acquire works of art for Hitler. Headed by Kajetan Muehlmann."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0972
+  name: "Muelder"
+  surname: "Muelder"
+  cities: ["Hague"]
+  role: "dealer"
+  described: "The Hague, Nordeinde. Dealer. Associate of Herbst and Weinmueller. Dealt with the Dienststelle Muehlmann through Myrtel Frank."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0973
+  name: "Frederik Muller & Co"
+  surname: "Frederik Muller & Co"
+  cities: ["Amsterdam"]
+  role: "auction house or auctioneer"
+  described: "ick. Amsterdam, Nieuwe Doelen Straat 16. Auction firm owned by Mensing."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry; name not parsed cleanly"
+- id: aliu-0975
+  name: "Oelze"
+  surname: "Oelze"
+  cities: ["Amsterdam", "Bremen"]
+  role: "dealer"
+  described: "Amsterdam, Heerengracht 623. German bank employee from Bremen. Amateur dealer. Knew Hofer and Plietzsch."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-0976
+  name: "Paech, Walter"
+  surname: "Paech"
+  forenames: ["Walter"]
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Rokin 57/Diepenbroekstraat 9. German dealer-artist, resident for many years in Holland. Not accepted for membership in Dutch syndicate of art dealers before th"
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0979
+  name: "Parry"
+  surname: "Parry"
+  cities: ["Paris", "Hague"]
+  role: "dealer"
+  described: "The Hague, Nordeinde. Dealer. Active in Holland, Belgium and Paris. Worked for Seyss-Inquart. In contact with Muehlmann, Myrtel Frank and Weijers."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0981
+  name: "von der Ploeg"
+  surname: "von der Ploeg"
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam. Small dealer. Sold to Muehlmann and Hofer."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-0983
+  name: "Rosenthal"
+  surname: "Rosenthal"
+  cities: ["Berlin", "Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Michelangelstraat. German Jewish refugee dealer, formerly associated in Berlin with Erasmus and Modrczewski. In occasional contact with Hofer."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+  persecuted: true
+- id: aliu-0986
+  name: "Schretelen, M F"
+  surname: "Schretelen"
+  forenames: ["M", "F"]
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Heerengracht 390 Laaren, Diepenbrockla. Small dealer. In contact with Hofer through VItalo Bloch."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0987
+  name: "Schullein"
+  surname: "Schullein"
+  cities: ["Hague"]
+  role: "dealer"
+  described: "The Hague, Reijewijk. German refugee art dealer. Sold drawings and coins to the Dienststelle Muehlmann."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+  persecuted: true
+  persecuted_note: "calls this dealer a German refugee, and records sales of drawings and coins to the Dienststelle Muehlmann."
+- id: aliu-0989
+  name: "Simons"
+  surname: "Simons"
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: ", . Amsterdam, Rokin 18. Jewish dealer whose firm was 'aryanised ' and managed first by Hansel, later by Herbert Wiedt."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+  persecuted: true
+- id: aliu-0990
+  name: "van der Sloot, A C"
+  surname: "van der Sloot"
+  forenames: ["A", "C"]
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Kaizersgracht 561. Small dealer. Dealt with Hofer."
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-0991
+  name: "Staal, A"
+  surname: "Staal"
+  forenames: ["A"]
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Rokin 18. Jewish dealer who escaped to England in 1942. Dealt with Hofer and Muehlmann through Plietzsch. Worked for Bachstitz before the war."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "a common surname, so a city does not count"
+  city_counts: false
+  persecuted: true
+  persecuted_note: "records a Jewish dealer who escaped to England in 1942, and who dealt with Hofer and Muehlmann through Plietzsch."
+- id: aliu-0993
+  name: "Telder, Frau"
+  surname: "Telder"
+  cities: ["Hague"]
+  role: "agent or buyer"
+  described: "The Hague. Intermediary. Active for the Dienststelle Muehlmann."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0997
+  name: "Vermeulen"
+  surname: "Vermeulen"
+  cities: ["Hague"]
+  role: "dealer"
+  described: "The Hague, Nordeinde. Dealer. Worked with the Dienststelle Muehlmann through Myrtel Frank,."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-0999
+  name: "Vossisk"
+  surname: "Vossisk"
+  cities: ["Hague"]
+  role: "dealer"
+  described: "The Hague, Lange Houtstraat. Employee of Melier Elte, book dealers. Worked with the Dienststelle Muehlmann."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-1000
+  name: "Warnas"
+  surname: "Warnas"
+  cities: ["Hague"]
+  role: "dealer"
+  described: "The Hague, Nordeinde. Furniture dealer. Occasionally sold pictures to the Dienststelle Muehlmann."
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry"
+- id: aliu-1003
+  name: "Wetzlar, A"
+  surname: "Wetzlar"
+  forenames: ["A"]
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam. German Jewish refugee dealer. Contact of Muehlmann and Plietzsch."
+  section: "D. Holland"
+  pages: "138-152"
+  persecuted: true
+- id: aliu-1004
+  name: "Wiedt, Herbert"
+  surname: "Wiedt"
+  forenames: ["Herbert"]
+  cities: ["Amsterdam"]
+  role: "dealer"
+  described: "Amsterdam, Vijzelsstraat 58. German dealer, long resident in Holland. Connected with Lohse, Jan Dik Jr and Modrczewski. Appointed manager of several Jewish firms confisca"
+  section: "D. Holland"
+  pages: "138-152"
+- id: aliu-1005
+  name: "de Wild"
+  surname: "de Wild"
+  cities: ["Hague"]
+  role: "dealer"
+  described: "The Hague, Laan van Meerdeveert. Dealer-restorer. Son of a well known restorer. Worked for the Dienststelle Muehlmann. Did business with Miedl. Has a brother in the Unite"
+  section: "D. Holland"
+  pages: "138-152"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-1008
+  name: "Cheruy, Marcel Aime Nestor"
+  surname: "Cheruy"
+  forenames: ["Marcel", "Aime", "Nestor"]
+  cities: ["Brussels"]
+  role: "agent or buyer"
+  described: "Brussels, 62a rue Moris. Intermediary for sale of pictures. In contact with Jorda, Sola and Sweerts."
+  section: "E. Belgium"
+  pages: "153-156"
+- id: aliu-1010
+  name: "Duprez"
+  surname: "Duprez"
+  cities: ["Brussels"]
+  role: "gallery"
+  described: "Brussels, 200 rue Royale. Dealer. Owner of Galerie Royale. Dealt with Hofer and Paech."
+  section: "E. Belgium"
+  pages: "153-156"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-1013
+  name: "de Heuval"
+  surname: "de Heuval"
+  cities: ["Brussels"]
+  role: "dealer"
+  described: "Brussels, 68 rue Coudenberg. Dealer. Contact of Plietzsch, Paech, Hofer and Muehlmann."
+  section: "E. Belgium"
+  pages: "153-156"
+  uncertain: "no forename in the entry"
+- id: aliu-1019
+  name: "Lagrand, Maurice"
+  surname: "Lagrand"
+  forenames: ["Maurice"]
+  cities: ["Brussels"]
+  role: "seller or contact"
+  described: "Brussels, 1/15 rue de la Regence. Partner of Leegenhoek. In contact with Lohse. Dealt with Josef Muehlmann and Herbst. Lived in Paris during latter part of the war."
+  section: "E. Belgium"
+  pages: "153-156"
+- id: aliu-1021
+  name: "Manteau, Louis"
+  surname: "Manteau"
+  forenames: ["Louis"]
+  cities: ["Brussels"]
+  role: "seller or contact"
+  described: "Brussels, 62 blvd de Waterloo. In December 1945, a Still Life by Braque, looted from the Paul Rosenberg Collection, was recognised in his gallery. It has now been reporte"
+  section: "E. Belgium"
+  pages: "153-156"
+- id: aliu-1022
+  name: "Massot"
+  surname: "Massot"
+  role: "dealer"
+  described: "Art expert and dealer. In touch with Lagrand and the Germans."
+  section: "E. Belgium"
+  pages: "153-156"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-1026
+  name: "de Mull"
+  surname: "de Mull"
+  cities: ["Brussels"]
+  role: "auction house or auctioneer"
+  described: "Brussels. Dealer-auctioneer. Owner of Galerie Beaux Arts. Dealt with the Germans."
+  section: "E. Belgium"
+  pages: "153-156"
+  uncertain: "no forename in the entry"
+- id: aliu-1027
+  name: "Philippot"
+  surname: "Philippot"
+  cities: ["Brussels"]
+  role: "seller or contact"
+  described: "Brussels, 5 rue Andre Fauchille, Woluwe St Pierre. Partner of J van der Veken in firm L'Art Ancien."
+  section: "E. Belgium"
+  pages: "153-156"
+  uncertain: "no forename in the entry"
+- id: aliu-1031
+  name: "Seiffers, Galerie"
+  surname: "Seiffers"
+  forenames: ["Galerie"]
+  cities: ["Brussels"]
+  firms: ["Seiffers, Galerie", "Galerie Seiffers", "Seiffers Gallery"]
+  role: "gallery"
+  described: "Brussels. Small dealer, known to Hofer."
+  section: "E. Belgium"
+  pages: "153-156"
+- id: aliu-1034
+  name: "Tauboeck"
+  surname: "Tauboeck"
+  role: "agent or buyer"
+  described: "German national (?). Agent for Herbst of the Dorotheum; escorted his purchases from Brussels to Linz and Vienna."
+  section: "E. Belgium"
+  pages: "153-156"
+  uncertain: "no forename in the entry; the entry itself marks a doubt"
+- id: aliu-1035
+  name: "van der Veken, J"
+  surname: "van der Veken"
+  forenames: ["J"]
+  cities: ["Brussels"]
+  role: "dealer"
+  described: "Brussels, 5 rue Andre Fauchille, Woluwe St Pierre. Dealer and the best known Belgian picture restorer. Active in sales to German buyers during the war. Violently pro-Germ"
+  section: "E. Belgium"
+  pages: "153-156"
+- id: aliu-1037
+  name: "Asta, Ferruccio"
+  surname: "Asta"
+  forenames: ["Ferruccio"]
+  cities: ["Ascona", "Milan"]
+  role: "dealer"
+  described: "Ascona, Switzerland-Milan, via Andegari. Milan art dealer now living in Switzerland as a refugee. Reported to have worked actively with Geiger and suspected of traffickin"
+  section: "F. Italy"
+  pages: "157-163"
+  persecuted: true
+  persecuted_note: "says he was living in Switzerland as a refugee, was reported to have worked actively with Geiger, and was suspected of trafficking in loot."
+- id: aliu-1038
+  name: "Bellini, Luigi"
+  surname: "Bellini"
+  forenames: ["Luigi"]
+  cities: ["Florence"]
+  role: "dealer"
+  described: "Florence, Lungarno Sederini 3. Well known Florentine art dealer who has conducted a large volume of foreign business for many years. Sold extensively to Hofer and Angerer"
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1039
+  name: "Bossi, Ildebrando"
+  surname: "Bossi"
+  forenames: ["Ildebrando"]
+  cities: ["Genoa"]
+  role: "dealer"
+  described: "Genoa, via Assarotti 1. Art dealer closely associated with Morandotti. Sold objects to Hofer for the Goering Collection."
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1040
+  name: "Brass, Ugo"
+  surname: "Brass"
+  forenames: ["Ugo"]
+  cities: ["Venice"]
+  role: "dealer"
+  described: "Venice. Seventy year old painter-collector-dealer, often approached by Hofer and Muehlmann on behalf of Goering. His prices were unapproachable and it is not believed tha"
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1042
+  name: "Ciolli"
+  surname: "Ciolli"
+  cities: ["Florence"]
+  role: "dealer"
+  described: "Florence. Firm of antiquarians and packers. Reported to have been involved in the transfer of works of art purchased in Italy by the Germans for declared valuation of 4,0"
+  section: "F. Italy"
+  pages: "157-163"
+  uncertain: "no forename in the entry"
+- id: aliu-1043
+  name: "Contini-Bonacossi, Count Alessandro"
+  surname: "Contini-Bonacossi"
+  forenames: ["Alessandro"]
+  cities: ["Florence"]
+  variants: ["Contini Bonacossi", "Contini-Bonacossi"]
+  role: "dealer"
+  described: "Florence, Lungarno Amerigo Vespucci 28/Villa Vittoria-Carmignano, Tuscany. Art dealer and former prominent Fascist Party member. Close financial adviser to Mussolini. Has"
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1046
+  name: "Geiger, Benno"
+  surname: "Geiger"
+  forenames: ["Benno"]
+  cities: ["Venice"]
+  role: "dealer"
+  described: "Venice, Botto Nuevo. Art historian-dealer of Baltic origin. Friend of Kieslinger and acted as guide for Muehlmann and Kieslinger during their trips to Italy in 1942 and 1"
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1048
+  name: "Ginori"
+  surname: "Ginori"
+  cities: ["Florence"]
+  role: "dealer"
+  described: "Florence, via Tornabuoni. Art dealers reputed to have had a working relationship with Angerer."
+  section: "F. Italy"
+  pages: "157-163"
+  uncertain: "no forename in the entry"
+- id: aliu-1049
+  name: "Grassi, Giulio and Luigi"
+  surname: "Grassi"
+  forenames: ["Giulio", "and", "Luigi"]
+  cities: ["Florence"]
+  role: "dealer"
+  described: "Florence, Via Cavour 106. Established Florentine art dealers. Trafficked heavily with German officials and dealers, particularly Hofer, Angerer and Posse. Sold considerab"
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1050
+  name: "Guigni"
+  surname: "Guigni"
+  cities: ["Florence"]
+  role: "dealer"
+  described: "Florence. Dealer who sold two Venetian 16th century tables to Hofer for the Goering collection."
+  section: "F. Italy"
+  pages: "157-163"
+  uncertain: "no forename in the entry"
+- id: aliu-1051
+  name: "Jandolo, Ugo"
+  surname: "Jandolo"
+  forenames: ["Ugo"]
+  cities: ["Rome"]
+  role: "dealer"
+  described: "Rome, via Margutta 53. Established Roman art dealer who sold sculpture to Hofer for the Goering Collection with Morandotti as intermediary."
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1054
+  name: "Maier, Albert"
+  surname: "Maier"
+  forenames: ["Albert"]
+  cities: ["Munich", "Venice"]
+  role: "dealer"
+  described: "Venice, San Trovaso 960-Munich, Muellerstrasse 14 (former). Munich art dealer, resident in Italy and in close contact with most German dealers who visited Italy, particul"
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1056
+  name: "Morandotti, Dr Alessandro"
+  surname: "Morandotti"
+  forenames: ["Alessandro"]
+  cities: ["Rome", "Venice"]
+  role: "agent or buyer"
+  described: "Rome, via Vittorio Emanuele 141-Venice, San Trovaso 960. Austrian national resident in Italy for many years. Agent for Angerer and Hofer."
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1057
+  name: "Pospisil, Francesco"
+  surname: "Pospisil"
+  forenames: ["Francesco"]
+  cities: ["Florence"]
+  role: "dealer"
+  described: "Florence. Dealer who worked with Muehlmann to whom he was introduced by Kieslinger. He offered two large Tiepolo battle scenes, Story of Horatio, to Muehlmann for Goering"
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1058
+  name: "Romano"
+  surname: "Romano"
+  cities: ["Florence"]
+  role: "dealer"
+  described: "Florence. Dealer specialising in sculpture and furniture. Introduced to Hofer by Maier. Sold works of art to several German dealers."
+  section: "F. Italy"
+  pages: "157-163"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-1059
+  name: "Sangiorgi, Giorgio"
+  surname: "Sangiorgi"
+  forenames: ["Giorgio"]
+  cities: ["Rome"]
+  role: "dealer"
+  described: "Rome, via Ripotta 117. Dealer who sold to Hofer."
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1062
+  name: "Schiff-Giorgini, Dr"
+  surname: "Schiff-Giorgini"
+  cities: ["Rome"]
+  role: "dealer"
+  described: "Rome, via Po 102. Collector-dealer of German origin. Contact of Hofer."
+  section: "F. Italy"
+  pages: "157-163"
+  uncertain: "no forename in the entry"
+- id: aliu-1063
+  name: "Sestieri, Dr Ettoro"
+  surname: "Sestieri"
+  forenames: ["Ettoro"]
+  cities: ["Rome"]
+  role: "gallery"
+  described: "Rome, Lungetevere Oberdan. Dealer. Historian. Director of Barberini Gallery. Worked with Grassi and Morandotti who introduced him to Hofer."
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1064
+  name: "Simonetti"
+  surname: "Simonetti"
+  cities: ["Rome"]
+  role: "dealer"
+  described: "Rome. Dealer in contact with Hofer through Morandotti. Sold antique jewellery to Hofer for the Goering Collection."
+  section: "F. Italy"
+  pages: "157-163"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-1066
+  name: "Tatistscheff, Count Alexander"
+  surname: "Tatistscheff"
+  forenames: ["Alexander"]
+  cities: ["Rome"]
+  role: "agent or buyer"
+  described: "Rome, via Listonia 14. Middleman for Hofer."
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1068
+  name: "Ventura, Eugenio"
+  surname: "Ventura"
+  forenames: ["Eugenio"]
+  cities: ["Florence"]
+  role: "dealer"
+  described: "Florence. Antique dealer. Visited personally by Goering, with whom he became involved in an important exchange of pictures confiscated by the ERR. Advised during the war"
+  section: "F. Italy"
+  pages: "157-163"
+- id: aliu-1069
+  name: "Wallerstein, Dr Victor"
+  surname: "Wallerstein"
+  forenames: ["Victor"]
+  cities: ["Florence"]
+  role: "dealer"
+  described: "Florence, viale Manfredo Fanti 109. German Jewish refugee dealer, whose brother is an orchestra leader in New York. Middleman for Hofer in Florence. Contact of Contini-Bo"
+  section: "F. Italy"
+  pages: "157-163"
+  persecuted: true
+  persecuted_note: "calls him a German Jewish refugee dealer, and records him as a middleman for Hofer in Florence."
+- id: aliu-1071
+  name: "Angel el Saldista"
+  surname: "Angel el Saldista"
+  role: "dealer"
+  described: "San Sebastian, Callo Oquondo 9. Antiquarian. This shop reported full of looted goods in July and August 1944; later shipped to Barcelona and Canary Islands. The firm is s"
+  section: "G. Spain"
+  pages: "164-166"
+  uncertain: "no forename in the entry"
+- id: aliu-1080
+  name: "Linares, Arturo"
+  surname: "Linares"
+  forenames: ["Arturo"]
+  cities: ["Madrid"]
+  role: "dealer"
+  described: "Madrid, Carrera de San Jeronimo 40/Plaza de las Cortes 11. Prominent dealer in paintings, antiques and Spanish art objects. Stated to have handled looted objects from the"
+  section: "G. Spain"
+  pages: "164-166"
+- id: aliu-1082
+  name: "Martin"
+  surname: "Martin"
+  cities: ["Bilbao"]
+  role: "dealer"
+  described: "Bilbao. Falangist art dealer reported to have purchased two triptychs looted from the Church of Smolensk and brought back to Spain by members of the Blue Division."
+  section: "G. Spain"
+  pages: "164-166"
+  uncertain: "no forename in the entry; a common surname, so a city does not count"
+  city_counts: false
+- id: aliu-1087
+  name: "Buchholz, Karl"
+  surname: "Buchholz"
+  forenames: ["Karl"]
+  cities: ["Berlin", "Lisbon"]
+  role: "dealer"
+  described: "Lisbon, 50 avda da Liberdade. Berlin book dealer who opened a branch in Lisbon in 1943. Suspected of having worked for von Ribbentrop and Goebbels, and of possible traffi"
+  section: "H. Portugal"
+  pages: "167-168"
+- id: aliu-1089
+  name: "John, Conrad"
+  surname: "John"
+  forenames: ["Conrad"]
+  cities: ["Lisbon"]
+  role: "dealer"
+  described: "Lisbon, Rua Nova da Trinidade 3A. Runs the Galeria de Arte with Elfriedo Marquos Perreira, and associated with Leon Josipovicci, dealer suspected of handling looted objec"
+  section: "H. Portugal"
+  pages: "167-168"
+- id: aliu-1091
+  name: "Kugel, Jacques"
+  surname: "Kugel"
+  forenames: ["Jacques"]
+  cities: ["Lisbon"]
+  role: "dealer"
+  described: "es. Lisbon, rua das Chagas/rua Marochal Saldanha 2. German Jewish refugee dealer, of the Calondas Galleries, possibly implicated in art looting transactions, and twice re"
+  section: "H. Portugal"
+  pages: "167-168"
+  persecuted: true
+  persecuted_note: "calls him a German Jewish refugee dealer, possibly implicated in art looting transactions and twice reported as working for the Germans."
+- id: aliu-1092
+  name: "Leal, Alfredo"
+  surname: "Leal"
+  forenames: ["Alfredo"]
+  cities: ["Lisbon"]
+  role: "dealer"
+  described: "Lisbon, avda Antonio Augusto de Aguiar 2. Art dealer of Antiquarium Ltd, specialising in porcelains. May be involved in the disposal of looted property."
+  section: "H. Portugal"
+  pages: "167-168"
+- id: aliu-1098
+  name: "St Lucas, Gallery"
+  surname: "St Lucas"
+  forenames: ["Gallery"]
+  cities: ["Stockholm"]
+  firms: ["St Lucas, Gallery"]
+  role: "gallery"
+  described: "Stockholm, Sturogatan 3. Held exhibition early in 1945 of Flemish and Dutch paintings of unknown origin. Possibly of loot being investigated by Swedish Government."
+  section: "I. Sweden"
+  pages: "169"

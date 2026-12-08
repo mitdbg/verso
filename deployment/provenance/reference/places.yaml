@@ -1,0 +1,6075 @@
+# Places the provenance records name, for export_places.py. Each entry is reviewed.
+# Coordinates, labels and countries are read from Wikidata (CC0) for the item in `qid`; French museum
+# towns are matched to communes of France on Wikidata by their exact name. Nothing here comes from a
+# paid geocoder or a guess. A name left off this list stays unresolved and is counted.
+# `aliases`: names a field may write, as folded by export_places.fold (no case, accents or punctuation).
+# `free`: names so particular that they count wherever a text names them.
+# `museums`: a museum as its record names it.
+# `span`: the years a depot or collecting point worked, used only to date a statement with no date.
+# `opened`: a museum's year from its Wikidata item, and `opened_how` what it is: `opened` (the official opening, P1619, or an
+# inception that is the same year), `founded` (inception, P571) or `building` (the date of a palace or house, not of a museum,
+# so no limit). `opened_source` names the item and property. Atlas places no work at a museum before an opened or founded
+# year (services/atlas/works.py). A museum without it has no such limit.
+# An alias shared by two places, or listed in `needs_qualifier`, needs a state or country after it.
+planned:
+  linz: a museum that was planned and never built, so it has no site
+needs_qualifier:
+- frankfurt
+- cambridge
+- manchester
+- birmingham
+- greenwich
+- worcester
+- newport
+measured:
+  places: 'Names from structured fields: 50 of 50 random resolved names were right.'
+  museum_steps: 'Places read from museum ownership text: 49 of 50 in a random sample were right, and the date of 45.'
+  notices: 'Places read from French notice histories: 48 of 50 in a random sample were right, and the date of 46.'
+  exits: 'Card exit destinations: 50 of 50 agree with the machine reading. The card images were not read.'
+not_places:
+- name: musée de Linz
+  reason: a museum that was planned and never built, so it has no site
+- name: musee de linz
+  reason: a museum that was planned and never built, so it has no site
+- name: Linz museum
+  reason: a museum that was planned and never built, so it has no site
+- name: museum at Linz
+  reason: a museum that was planned and never built, so it has no site
+- name: museum in Linz
+  reason: a museum that was planned and never built, so it has no site
+- name: Führermuseum
+  reason: a museum that was planned and never built, so it has no site
+  in_text: true
+- name: Fuehrermuseum
+  reason: a museum that was planned and never built, so it has no site
+  in_text: true
+- name: Sonderauftrag Linz
+  reason: a commission, not a place
+- name: Documentation du Louvre
+  reason: a research office, not a stop
+- name: Documentation du musée du Louvre
+  reason: a research office, not a stop
+- name: niveaux du Jeu de Paume
+  reason: a floor plan used in research, not a stop
+- name: non localisé
+  reason: the notice says it is not located
+- name: collection particulière
+  reason: a private collection, with no place named
+- name: Jr
+  reason: part of a name
+- name: Sr
+  reason: part of a name
+- name: Esq
+  reason: part of a name
+- name: III
+  reason: part of a name
+- name: Hochstadt
+  reason: more than one place has this name
+- name: Hoechstadt
+  reason: more than one place has this name
+- name: Hoechst
+  reason: more than one place has this name
+- name: Hochst
+  reason: more than one place has this name
+- name: Hochstatt
+  reason: more than one place has this name
+- name: Degerndorf
+  reason: more than one place has this name
+- name: Hohenburg
+  reason: more than one place has this name
+- name: Waltenhofen
+  reason: more than one place has this name
+- name: Bergen
+  reason: more than one place has this name
+- name: Laufen
+  reason: more than one place has this name
+- name: Schloss Moos
+  reason: more than one place has this name
+- name: Steinebach
+  reason: more than one place has this name
+- name: Pfaffenhofen
+  reason: more than one place has this name
+- name: Neuhaus
+  reason: more than one place has this name
+- name: Schloss Hirschberg
+  reason: more than one place has this name
+- name: Schl. Hirschberg
+  reason: more than one place has this name
+regions:
+- name: France
+  country: FR
+  aliases:
+  - Prance
+- name: Germany
+  country: DE
+  aliases:
+  - Allemagne
+  - Deutschland
+  - Giermany
+- name: Austria
+  country: AT
+  aliases:
+  - Autriche
+  - Osterreich
+- name: England
+  country: GB
+  aliases:
+  - Angleterre
+- name: United Kingdom
+  country: GB
+  aliases:
+  - UK
+  - Great Britain
+- name: the Netherlands
+  country: NL
+  aliases:
+  - Netherlands
+  - Holland
+  - The Netherlands
+  - Pays-Bas
+  - Hollande
+- name: Belgium
+  country: BE
+  aliases:
+  - Belgique
+- name: Italy
+  country: IT
+  aliases:
+  - Italie
+  - Italien
+- name: Poland
+  country: PL
+  aliases:
+  - Pologne
+- name: Hungary
+  country: HU
+  aliases:
+  - Hongrie
+- name: Switzerland
+  country: CH
+  aliases:
+  - Suisse
+- name: Czechoslovakia
+  aliases:
+  - CSR
+- name: Russia
+  aliases:
+  - USSR
+- name: Yugoslavia
+  aliases: []
+- name: Japan
+  country: JP
+  aliases: []
+- name: Korea
+  aliases: []
+- name: China
+  aliases: []
+- name: Spain
+  country: ES
+  aliases: []
+- name: Sweden
+  country: SE
+  aliases: []
+- name: Norway
+  country: 'NO'
+  aliases: []
+- name: Denmark
+  country: DK
+  aliases: []
+- name: Greece
+  aliases: []
+- name: Luxembourg
+  aliases: []
+- name: the United States
+  country: US
+  aliases:
+  - United States
+  - USA
+  - États-Unis
+- name: Ohio
+  aliases:
+  - OH
+- name: Connecticut
+  aliases:
+  - CT
+- name: New Jersey
+  aliases: []
+- name: Maine
+  aliases: []
+- name: Missouri
+  aliases: []
+- name: Pennsylvania
+  aliases: []
+- name: Maryland
+  aliases:
+  - MD
+- name: Long Island
+  aliases: []
+qualifiers:
+  France: FR
+  Germany: DE
+  Austria: AT
+  England: GB
+  Scotland: GB
+  Wales: GB
+  UK: GB
+  United Kingdom: GB
+  Surrey: GB
+  Netherlands: NL
+  The Netherlands: NL
+  Holland: NL
+  Belgium: BE
+  Italy: IT
+  Switzerland: CH
+  Spain: ES
+  Sweden: SE
+  Norway: 'NO'
+  Denmark: DK
+  Hungary: HU
+  Poland: PL
+  Japan: JP
+  Canada: CA
+  Ontario: CA
+  Quebec: CA
+  USA: US
+  United States: US
+  AL: US-AL
+  Alabama: US-AL
+  AZ: US-AZ
+  Arizona: US-AZ
+  CA: US-CA
+  California: US-CA
+  Calif: US-CA
+  CO: US-CO
+  Colorado: US-CO
+  CT: US-CT
+  Conn: US-CT
+  Connecticut: US-CT
+  DC: US-DC
+  D C: US-DC
+  DE: US-DE
+  Delaware: US-DE
+  FL: US-FL
+  Fla: US-FL
+  Florida: US-FL
+  GA: US-GA
+  Georgia: US-GA
+  IA: US-IA
+  Iowa: US-IA
+  IL: US-IL
+  Ill: US-IL
+  Illinois: US-IL
+  IN: US-IN
+  Indiana: US-IN
+  KY: US-KY
+  Kentucky: US-KY
+  LA: US-LA
+  Louisiana: US-LA
+  MA: US-MA
+  Mass: US-MA
+  Massachusetts: US-MA
+  MD: US-MD
+  Maryland: US-MD
+  ME: US-ME
+  Maine: US-ME
+  MI: US-MI
+  Mich: US-MI
+  Michigan: US-MI
+  MN: US-MN
+  Minnesota: US-MN
+  MO: US-MO
+  Missouri: US-MO
+  NC: US-NC
+  North Carolina: US-NC
+  NH: US-NH
+  New Hampshire: US-NH
+  NJ: US-NJ
+  New Jersey: US-NJ
+  NM: US-NM
+  New Mexico: US-NM
+  NY: US-NY
+  N Y: US-NY
+  New York: US-NY
+  OH: US-OH
+  Ohio: US-OH
+  PA: US-PA
+  Penn: US-PA
+  Pennsylvania: US-PA
+  RI: US-RI
+  Rhode Island: US-RI
+  SC: US-SC
+  South Carolina: US-SC
+  TN: US-TN
+  Tennessee: US-TN
+  TX: US-TX
+  Texas: US-TX
+  VA: US-VA
+  Virginia: US-VA
+  VT: US-VT
+  Vermont: US-VT
+  WA: US-WA
+  Washington: US-WA
+  WI: US-WI
+  Wisconsin: US-WI
+places:
+- id: ccp-munich
+  name: Munich Central Collecting Point
+  qid: Q571767
+  lat: 48.1461
+  lon: 11.5678
+  country: DE
+  kind: collecting
+  free:
+  - CCP de Munich
+  - Central Art Collecting Point Munich
+  - Central Collecting Point de Munich
+  - Central Collecting Point of Munich
+  - Central Collecting Point à Munich
+  - Collecting Point at Munich
+  - Collecting Point de Munich
+  - Collecting Point in Munich
+  - Collecting Point à Munich
+  - Munich Central Collecting Point
+  - Munich Collecting Point
+  span:
+  - 1945
+  - 1951
+  note: In the Führerbau on Königsplatz.
+- id: ccp-wiesbaden
+  name: Wiesbaden Central Collecting Point
+  qid: Q316514
+  lat: 50.0775
+  lon: 8.24583
+  country: DE
+  kind: collecting
+  free:
+  - Central Collecting Point de Wiesbaden
+  - Central Collecting Point of Wiesbaden
+  - Central Collecting Point à Wiesbaden
+  - Collecting Point at Wiesbaden
+  - Collecting Point de Wiesbaden
+  - Collecting Point in Wiesbaden
+  - Collecting Point à Wiesbaden
+  - Wiesbaden Central Collecting Point
+  - Wiesbaden Collecting Point
+  span:
+  - 1945
+  - 1952
+  note: In the Landesmuseum.
+- id: ccp-marburg
+  name: Marburg Central Collecting Point
+  qid: Q1615998
+  lat: 50.80331
+  lon: 8.76331
+  country: DE
+  kind: collecting
+  free:
+  - Central Collecting Point de Marburg
+  - Collecting Point at Marburg
+  - Collecting Point de Marbourg
+  - Marburg Central Collecting Point
+  - Marburg Collecting Point
+  span:
+  - 1945
+  - 1946
+  note: In the Staatsarchiv.
+- id: offenbach
+  name: Offenbach am Main
+  qid: Q3042
+  lat: 50.1
+  lon: 8.76667
+  country: DE
+  kind: town
+  aliases:
+  - offenbach
+  - offenbach a m
+  - offenbach am main
+  free:
+  - Offenbach Archival Depot
+- id: aussee
+  name: Alt Aussee
+  qid: Q1635896
+  lat: 47.6514
+  lon: 13.7392
+  country: AT
+  kind: depot
+  aliases:
+  - alt aussee
+  - altaussee
+  - ausee
+  - ausse
+  - aussee
+  - ussee
+  free:
+  - Alt Ausee
+  - Alt Aussee
+  - Alt-Aussee
+  - Altaussee
+  span:
+  - 1943
+  - 1945
+  note: The salt mine.
+- id: ansbach
+  name: Ansbach
+  qid: Q14859
+  lat: 49.3
+  lon: 10.58333
+  country: DE
+  kind: town
+  aliases:
+  - ansbach
+- id: kogl
+  name: Schloss Kogl
+  qid: Q2241898
+  lat: 47.9434
+  lon: 13.4712
+  country: AT
+  kind: depot
+  aliases:
+  - kogl
+  - schl kogl
+  - schlos kogl
+  - schloss kogl
+  free:
+  - Schloss Kogl
+- id: neuschwanstein
+  name: Neuschwanstein
+  qid: Q4152
+  lat: 47.55749
+  lon: 10.74944
+  country: DE
+  kind: depot
+  aliases:
+  - n schwanst
+  - n schwanstein
+  - neuchwan
+  - neuchwanst
+  - neuchwanstein
+  - neuschw
+  - neuschwan
+  - neuschwanst
+  - neuschwanstein
+  free:
+  - Neuschwanstein
+- id: grassau
+  name: Grassau
+  qid: Q179698
+  lat: 47.77889
+  lon: 12.45
+  country: DE
+  kind: town
+  aliases:
+  - grassau
+- id: berchtesgaden
+  name: Berchtesgaden
+  qid: Q278221
+  lat: 47.63139
+  lon: 13.00417
+  country: DE
+  kind: town
+  aliases:
+  - b gaden
+  - berchiesgaden
+  - berchtesg
+  - berchtesgaden
+  - berchtesgdn
+  - bgdn
+  - borchtesgaden
+  - br gaden
+  - brechtesgaden
+  - gaden
+  free:
+  - Berchtesgaden
+- id: beuerberg
+  name: Beuerberg
+  qid: Q850858
+  lat: 47.828
+  lon: 11.4108
+  country: DE
+  kind: town
+  aliases:
+  - beuerberg
+  - bouerberg
+- id: hoechstaedt
+  name: Höchstädt an der Donau
+  qid: Q505909
+  lat: 48.61124
+  lon: 10.56816
+  country: DE
+  kind: town
+  aliases:
+  - hochstadt a d donau
+  - hochstadt an der donau
+  - hochstaedt
+  - hochstedt
+  - hoechstaedt
+  - hoechstedt
+  - ochstadt
+- id: hohenfurth
+  name: Hohenfurth (Vyšší Brod)
+  qid: Q675724
+  lat: 48.62056
+  lon: 14.30667
+  country: CZ
+  kind: depot
+  aliases:
+  - hohenf
+  - hohenfurth
+  free:
+  - Hohenfurth
+- id: dietramszell
+  name: Dietramszell
+  qid: Q506523
+  lat: 47.85
+  lon: 11.6
+  country: DE
+  kind: town
+  aliases:
+  - d zell
+  - d zelll
+  - die tramszell
+  - dietr zell
+  - dietr zelll
+  - dietramszell
+  - dietramszell volkerkundemus
+  - dietramszelll
+  - dietranszell
+- id: raitenhaslach
+  name: Raitenhaslach
+  qid: Q1775833
+  lat: 48.12837
+  lon: 12.78724
+  country: DE
+  kind: depot
+  aliases:
+  - raitenh
+  - raitenhaslach
+  - raitenhasloch
+- id: herrenchiemsee
+  name: Herrenchiemsee
+  qid: Q118618
+  lat: 47.86043
+  lon: 12.4022
+  country: DE
+  kind: depot
+  aliases:
+  - h chiemsee
+  - he chiemsee
+  - herren chiemsee
+  - herrenchiemsee
+  free:
+  - Herrenchiemsee
+- id: hohenaschau
+  name: Hohenaschau
+  qid: Q835523
+  lat: 47.76572
+  lon: 12.32212
+  country: DE
+  kind: depot
+  aliases:
+  - hohenaschau
+- id: rottach
+  name: Rottach-Egern
+  qid: Q504255
+  lat: 47.68972
+  lon: 11.77056
+  country: DE
+  kind: town
+  aliases:
+  - rottach
+  - rottach egern
+- id: salzburg
+  name: Salzburg
+  qid: Q34713
+  lat: 47.8
+  lon: 13.045
+  country: AT
+  kind: town
+  aliases:
+  - salaburg
+  - salsburg
+  - salzbg
+  - salzburg
+- id: hoeglwoerth
+  name: Höglwörth
+  qid: Q1730820
+  lat: 47.815
+  lon: 12.8453
+  country: DE
+  kind: depot
+  aliases:
+  - hoegelwoerth
+  - hoeglw
+  - hoeglwoerth
+  - hoeglworth
+  - hogelworth
+  - hoglw
+  - hoglworth
+- id: coburg
+  name: Coburg
+  qid: Q14821
+  lat: 50.25847
+  lon: 10.95787
+  country: DE
+  kind: town
+  aliases:
+  - cobg resid
+  - cobg residenz
+  - coburg
+  - coburg residenz
+  - couburg
+- id: ehrenburg
+  name: Schloss Ehrenburg, Coburg
+  qid: Q449455
+  lat: 50.258
+  lon: 10.9672
+  country: DE
+  kind: depot
+  aliases:
+  - schl ehrenburg
+  - schloss ehrenburg
+- id: buxheim
+  name: Buxheim Charterhouse
+  qid: Q460224
+  lat: 47.9995
+  lon: 10.1338
+  country: DE
+  kind: depot
+  aliases:
+  - buxheim
+  free:
+  - Buxheim
+- id: bamberg
+  name: Bamberg
+  qid: Q3936
+  lat: 49.89167
+  lon: 10.89167
+  country: DE
+  kind: town
+  aliases:
+  - bamberg
+  - bambg
+- id: ettal
+  name: Ettal Abbey
+  qid: Q253359
+  lat: 47.56958
+  lon: 11.09466
+  country: DE
+  kind: depot
+  aliases:
+  - ettal
+- id: ischl
+  name: Bad Ischl
+  qid: Q250984
+  lat: 47.71153
+  lon: 13.62393
+  country: AT
+  kind: town
+  aliases:
+  - bad ischl
+  - ischl
+- id: bnm
+  name: Bavarian National Museum, Munich
+  qid: Q631056
+  lat: 48.1432
+  lon: 11.591
+  country: DE
+  kind: museum
+  opened: 1855
+  opened_how: founded
+  opened_source: Wikidata Q631056, inception (P571) 1855; its date of official opening (P1619) 1867 is the present building's
+  aliases:
+  - bayerisches nationalmuseum
+  - mu nat mus
+  - munich nat mus
+  - nat hus
+  - nat mus
+  - nat museum
+  - national museum
+  - nationalmuseum
+  - nationalmuseum mchn
+  - nationalmuseum munchen
+- id: starnberg
+  name: Starnberg
+  qid: Q61936
+  lat: 47.99722
+  lon: 11.34056
+  country: DE
+  kind: town
+  aliases:
+  - starnberg
+  - starnbg
+- id: wuerzburg
+  name: Würzburg
+  qid: Q2999
+  lat: 49.79444
+  lon: 9.92944
+  country: DE
+  kind: town
+  aliases:
+  - wuerzbg
+  - wuerzburg
+  - wurzburg
+- id: hausderkunst
+  name: Haus der Kunst, Munich
+  qid: Q697782
+  lat: 48.14411
+  lon: 11.58594
+  country: DE
+  kind: museum
+  opened: 1937
+  opened_how: opened
+  opened_source: Wikidata Q697782, inception (P571) and date of official opening (P1619) 1937
+  aliases:
+  - h d k
+  - h d kunst
+  - haus d kunst
+  - haus der kunst
+  - hs d kunst
+- id: mittersill
+  name: Mittersill
+  qid: Q257244
+  lat: 47.26667
+  lon: 12.46667
+  country: AT
+  kind: town
+  aliases:
+  - mittersill
+- id: vornbach
+  name: Vornbach Abbey
+  qid: Q1776251
+  lat: 48.486
+  lon: 13.4423
+  country: DE
+  kind: depot
+  aliases:
+  - vornbach
+- id: tegernsee
+  name: Tegernsee
+  qid: Q260130
+  lat: 47.70861
+  lon: 11.75694
+  country: DE
+  kind: town
+  aliases:
+  - tegernesee
+  - tegernsee
+- id: oettingen
+  name: Oettingen in Bayern
+  qid: Q556312
+  lat: 48.95
+  lon: 10.58333
+  country: DE
+  kind: town
+  aliases:
+  - oettingen
+- id: lenggries
+  name: Lenggries
+  qid: Q532151
+  lat: 47.68028
+  lon: 11.57389
+  country: DE
+  kind: town
+  aliases:
+  - lenggries
+- id: lustheim
+  name: Schloss Lustheim
+  qid: Q17121895
+  lat: 48.24869
+  lon: 11.57588
+  country: DE
+  kind: depot
+  aliases:
+  - schl lustheim
+  - schless lustheim
+  - schloss lustheim
+- id: guffelham
+  name: Guffelham
+  qid: Q40387601
+  lat: 48.15296
+  lon: 12.68596
+  country: DE
+  kind: town
+  aliases:
+  - grifflham
+  - guffelham
+  - gufflham
+- id: andechs
+  name: Andechs Abbey
+  qid: Q259971
+  lat: 47.97466
+  lon: 11.18245
+  country: DE
+  kind: depot
+  aliases:
+  - andechs
+- id: gundelfingen
+  name: Gundelfingen an der Donau
+  qid: Q509648
+  lat: 48.55
+  lon: 10.36667
+  country: DE
+  kind: town
+  aliases:
+  - gundelfingen
+- id: augsburg
+  name: Augsburg
+  qid: Q2749
+  lat: 48.36889
+  lon: 10.89778
+  country: DE
+  kind: town
+  aliases:
+  - augsburg
+- id: frauenau
+  name: Frauenau
+  qid: Q489045
+  lat: 48.98333
+  lon: 13.3
+  country: DE
+  kind: town
+  aliases:
+  - frauenau
+- id: haimhausen
+  name: Haimhausen
+  qid: Q512178
+  lat: 48.31667
+  lon: 11.56667
+  country: DE
+  kind: town
+  aliases:
+  - haimhausen
+- id: ringberg
+  name: Schloss Ringberg
+  qid: Q828577
+  lat: 47.67927
+  lon: 11.74985
+  country: DE
+  kind: depot
+  aliases:
+  - schloss ringberg
+- id: kempten
+  name: Kempten
+  qid: Q3994
+  lat: 47.73333
+  lon: 10.31667
+  country: DE
+  kind: town
+  aliases:
+  - kempten
+- id: straubing
+  name: Straubing
+  qid: Q7027
+  lat: 48.87722
+  lon: 12.57583
+  country: DE
+  kind: town
+  aliases:
+  - straubing
+- id: veldenstein
+  name: Burg Veldenstein
+  qid: Q1014365
+  lat: 49.6293
+  lon: 11.5492
+  country: DE
+  kind: depot
+  aliases:
+  - burg veldenstein
+  - veldenstein
+- id: greifenberg
+  name: Greifenberg
+  qid: Q627500
+  lat: 48.07111
+  lon: 11.08361
+  country: DE
+  kind: town
+  aliases:
+  - greifenberg
+- id: kochel
+  name: Kochel
+  qid: Q256533
+  lat: 47.6586
+  lon: 11.3682
+  country: DE
+  kind: town
+  aliases:
+  - kochel
+  - kochl
+- id: regensburg
+  name: Regensburg
+  qid: Q2978
+  lat: 49.01667
+  lon: 12.08333
+  country: DE
+  kind: town
+  aliases:
+  - regensburg
+- id: passau
+  name: Passau
+  qid: Q4190
+  lat: 48.57482
+  lon: 13.46097
+  country: DE
+  kind: town
+  aliases:
+  - passau
+- id: oberaudorf
+  name: Oberaudorf
+  qid: Q524660
+  lat: 47.6475
+  lon: 12.17194
+  country: DE
+  kind: town
+  aliases:
+  - kloster reisach
+  - oberaudorf
+- id: miesbach
+  name: Miesbach
+  qid: Q269157
+  lat: 47.78903
+  lon: 11.83382
+  country: DE
+  kind: town
+  aliases:
+  - miesbach
+- id: nuremberg
+  name: Nuremberg
+  qid: Q2090
+  lat: 49.45389
+  lon: 11.0775
+  country: DE
+  kind: town
+  aliases:
+  - nuerberg
+  - nuernberg
+  - nuremberg
+  - nurnberg
+- id: kulmbach
+  name: Kulmbach
+  qid: Q157598
+  lat: 50.10806
+  lon: 11.45556
+  country: DE
+  kind: town
+  aliases:
+  - kulmbach
+- id: garmisch
+  name: Garmisch-Partenkirchen
+  qid: Q127043
+  lat: 47.5
+  lon: 11.08333
+  country: DE
+  kind: town
+  aliases:
+  - garmisch
+  - garmisch p
+  - garmisch partenkirchen
+- id: murnau
+  name: Murnau am Staffelsee
+  qid: Q254356
+  lat: 47.68333
+  lon: 11.2
+  country: DE
+  kind: town
+  aliases:
+  - murnau
+- id: lisberg
+  name: Burg Lisberg
+  qid: Q1012997
+  lat: 49.88361
+  lon: 10.72833
+  country: DE
+  kind: depot
+  aliases:
+  - schl lisberg
+  - schloss lisberg
+- id: wiessee
+  name: Bad Wiessee
+  qid: Q502921
+  lat: 47.71667
+  lon: 11.71667
+  country: DE
+  kind: town
+  aliases:
+  - bad wiessee
+  - wiessee
+- id: baldham
+  name: Baldham
+  qid: Q804782
+  lat: 48.1146
+  lon: 11.7966
+  country: DE
+  kind: town
+  aliases:
+  - baldham
+- id: traunstein
+  name: Traunstein
+  qid: Q253119
+  lat: 47.86833
+  lon: 12.64333
+  country: DE
+  kind: town
+  aliases:
+  - traunstein
+- id: kelheim
+  name: Kelheim
+  qid: Q494305
+  lat: 48.91849
+  lon: 11.87228
+  country: DE
+  kind: town
+  aliases:
+  - kelheim
+- id: kissingen
+  name: Bad Kissingen
+  qid: Q488346
+  lat: 50.2
+  lon: 10.06667
+  country: DE
+  kind: town
+  aliases:
+  - bad kissingen
+  - kissingen
+- id: toelz
+  name: Bad Tölz
+  qid: Q280491
+  lat: 47.76028
+  lon: 11.55667
+  country: DE
+  kind: town
+  aliases:
+  - bad toelz
+  - bad tolz
+  - tolz
+- id: polling
+  name: Polling Abbey
+  qid: Q882638
+  lat: 47.8117
+  lon: 11.1317
+  country: DE
+  kind: depot
+  aliases:
+  - polling
+- id: pfarrkirchen
+  name: Pfarrkirchen
+  qid: Q545359
+  lat: 48.44195
+  lon: 12.9443
+  country: DE
+  kind: town
+  aliases:
+  - pfarrkirchen
+- id: kiefersfelden
+  name: Kiefersfelden
+  qid: Q509310
+  lat: 47.61667
+  lon: 12.18333
+  country: DE
+  kind: town
+  aliases:
+  - kiefersfelden
+- id: neubeuern
+  name: Neubeuern
+  qid: Q536363
+  lat: 47.76667
+  lon: 12.15
+  country: DE
+  kind: town
+  aliases:
+  - neubeuern
+  - neubeuren
+  - neubeurn
+- id: erlangen
+  name: Erlangen
+  qid: Q3126
+  lat: 49.5925
+  lon: 11.005
+  country: DE
+  kind: town
+  aliases:
+  - erlangen
+- id: bayreuth
+  name: Bayreuth
+  qid: Q3923
+  lat: 49.94806
+  lon: 11.57833
+  country: DE
+  kind: town
+  aliases:
+  - bayreuth
+- id: graefelfing
+  name: Gräfelfing
+  qid: Q504854
+  lat: 48.11889
+  lon: 11.42889
+  country: DE
+  kind: town
+  aliases:
+  - graefelfing
+  - grafelfing
+- id: schleissheim
+  name: Schleissheim Palace
+  qid: Q680166
+  lat: 48.24861
+  lon: 11.56833
+  country: DE
+  kind: depot
+  aliases:
+  - schleibheim
+  - schleissheim
+- id: ebersberg
+  name: Ebersberg
+  qid: Q253003
+  lat: 48.08333
+  lon: 11.96667
+  country: DE
+  kind: town
+  aliases:
+  - ebersberg
+- id: prien
+  name: Prien am Chiemsee
+  qid: Q18863
+  lat: 47.85602
+  lon: 12.34623
+  country: DE
+  kind: town
+  aliases:
+  - prien
+  - prien almas
+- id: kaufbeuren
+  name: Kaufbeuren
+  qid: Q14805
+  lat: 47.88
+  lon: 10.6225
+  country: DE
+  kind: town
+  aliases:
+  - kaufbeuren
+- id: lichtenfels
+  name: Lichtenfels
+  qid: Q160405
+  lat: 50.14694
+  lon: 11.06833
+  country: DE
+  kind: town
+  aliases:
+  - lichtenfels
+- id: hiltpoltstein
+  name: Hiltpoltstein
+  qid: Q503055
+  lat: 49.66
+  lon: 11.32083
+  country: DE
+  kind: town
+  aliases:
+  - hiltpoltstein
+- id: kremsmuenster
+  name: Kremsmünster Abbey
+  qid: Q688659
+  lat: 48.0545
+  lon: 14.129
+  country: AT
+  kind: depot
+  aliases:
+  - kremsmuenster
+  - kremsmunster
+  free:
+  - Kremsmünster
+- id: wiesentheid
+  name: Wiesentheid
+  qid: Q166228
+  lat: 49.8
+  lon: 10.35
+  country: DE
+  kind: town
+  aliases:
+  - wiesantheid
+  - wiesentheid
+- id: wasserburg
+  name: Wasserburg am Inn
+  qid: Q259617
+  lat: 48.06083
+  lon: 12.23333
+  country: DE
+  kind: town
+  aliases:
+  - wasserburg
+  - wasserburg am inn
+- id: hindelang
+  name: Bad Hindelang
+  qid: Q522573
+  lat: 47.50528
+  lon: 10.36944
+  country: DE
+  kind: town
+  aliases:
+  - hindelang
+- id: neuburg-kammel
+  name: Neuburg an der Kammel
+  qid: Q627590
+  lat: 48.30389
+  lon: 10.36
+  country: DE
+  kind: town
+  aliases:
+  - neuburg a k
+  - neuburg an der kammel
+  - neuburg k
+- id: huglfing
+  name: Huglfing
+  qid: Q515892
+  lat: 47.76667
+  lon: 11.16667
+  country: DE
+  kind: town
+  aliases:
+  - huglfing
+- id: jachenau
+  name: Jachenau
+  qid: Q535418
+  lat: 47.6
+  lon: 11.43333
+  country: DE
+  kind: town
+  aliases:
+  - jachenau
+- id: freising
+  name: Freising
+  qid: Q6998
+  lat: 48.40278
+  lon: 11.74889
+  country: DE
+  kind: town
+  aliases:
+  - freising
+- id: woerishofen
+  name: Bad Wörishofen
+  qid: Q504579
+  lat: 48.00583
+  lon: 10.59694
+  country: DE
+  kind: town
+  aliases:
+  - bad woerishofen
+  - bad worishofen
+- id: pfeffenhausen
+  name: Pfeffenhausen
+  qid: Q513303
+  lat: 48.66667
+  lon: 11.96667
+  country: DE
+  kind: town
+  aliases:
+  - pfeffenhausen
+- id: eggenfelden
+  name: Eggenfelden
+  qid: Q255201
+  lat: 48.40389
+  lon: 12.76417
+  country: DE
+  kind: town
+  aliases:
+  - eggenfelden
+- id: fuessen
+  name: Füssen
+  qid: Q262684
+  lat: 47.56667
+  lon: 10.7
+  country: DE
+  kind: town
+  aliases:
+  - fuessen
+  - fussen
+- id: oberstdorf
+  name: Oberstdorf
+  qid: Q266230
+  lat: 47.40972
+  lon: 10.27917
+  country: DE
+  kind: town
+  aliases:
+  - oberstderf
+  - oberstdorf
+- id: waldsassen
+  name: Waldsassen
+  qid: Q241889
+  lat: 50
+  lon: 12.3
+  country: DE
+  kind: town
+  aliases:
+  - waldsassen
+- id: hartmannsberg
+  name: Hartmannsberg
+  qid: Q2241447
+  lat: 47.91129
+  lon: 12.34541
+  country: DE
+  kind: depot
+  aliases:
+  - hartmannsberg
+- id: scheyern
+  name: Scheyern Abbey
+  qid: Q881489
+  lat: 48.50232
+  lon: 11.45313
+  country: DE
+  kind: depot
+  aliases:
+  - kloster scheyern
+  - scheyern
+- id: maria-eck
+  name: Kloster Maria Eck
+  qid: Q1775578
+  lat: 47.7933
+  lon: 12.6188
+  country: DE
+  kind: depot
+  aliases:
+  - kloster maria eck
+  - maria eck
+- id: staffelstein
+  name: Bad Staffelstein
+  qid: Q504634
+  lat: 50.099
+  lon: 10.9962
+  country: DE
+  kind: town
+  aliases:
+  - staffelstein
+- id: dachau
+  name: Dachau
+  qid: Q7077
+  lat: 48.26028
+  lon: 11.43417
+  country: DE
+  kind: town
+  aliases:
+  - dachau
+- id: rosenheim
+  name: Rosenheim
+  qid: Q4007
+  lat: 47.85611
+  lon: 12.12889
+  country: DE
+  kind: town
+  aliases:
+  - rosenheim
+- id: landshut
+  name: Landshut
+  qid: Q3974
+  lat: 48.53972
+  lon: 12.15083
+  country: DE
+  kind: town
+  aliases:
+  - landshut
+- id: trausnitz
+  name: Trausnitz Castle, Landshut
+  qid: Q512271
+  lat: 48.53168
+  lon: 12.15212
+  country: DE
+  kind: depot
+  aliases:
+  - burg trausnitz
+- id: wolfratshausen
+  name: Wolfratshausen
+  qid: Q503160
+  lat: 47.91333
+  lon: 11.42778
+  country: DE
+  kind: town
+  aliases:
+  - welfratshauesen
+  - wolfratshausen
+- id: wiesbaden
+  name: Wiesbaden
+  qid: Q1721
+  lat: 50.0825
+  lon: 8.24
+  country: DE
+  kind: town
+  aliases:
+  - fiesbaden
+  - iesbaden
+  - liesbaden
+  - niesbaden
+  - tiesbaden
+  - wiesbaden
+- id: marburg
+  name: Marburg
+  qid: Q3869
+  lat: 50.81667
+  lon: 8.76667
+  country: DE
+  kind: town
+  aliases:
+  - marbourg
+  - marburg
+- id: stuttgart
+  name: Stuttgart
+  qid: Q1022
+  lat: 48.7775
+  lon: 9.18
+  country: DE
+  kind: town
+  aliases:
+  - stuttgart
+- id: schnaittach
+  name: Schnaittach
+  qid: Q520932
+  lat: 49.55917
+  lon: 11.34306
+  country: DE
+  kind: town
+  aliases:
+  - schnaittach
+- id: eichstaett
+  name: Eichstätt
+  qid: Q252772
+  lat: 48.89194
+  lon: 11.18389
+  country: DE
+  kind: town
+  aliases:
+  - eichstaett
+  - eichstatt
+- id: mallersdorf
+  name: Mallersdorf
+  qid: Q27938147
+  lat: 48.77672
+  lon: 12.25194
+  country: DE
+  kind: town
+  aliases:
+  - mallersdorf
+- id: dyck
+  name: Schloss Dyck
+  qid: Q882853
+  lat: 51.14194
+  lon: 6.55736
+  country: DE
+  kind: depot
+  aliases:
+  - schloss dyck
+- id: tutzing
+  name: Tutzing
+  qid: Q533166
+  lat: 47.90889
+  lon: 11.28139
+  country: DE
+  kind: town
+  aliases:
+  - tutzing
+- id: pullach
+  name: Pullach
+  qid: Q202116
+  lat: 48.05
+  lon: 11.51667
+  country: DE
+  kind: town
+  aliases:
+  - pullach
+- id: amorbach
+  name: Amorbach
+  qid: Q474051
+  lat: 49.64405
+  lon: 9.2215
+  country: DE
+  kind: town
+  aliases:
+  - amorbach
+- id: fuerstenfeldbruck
+  name: Fürstenfeldbruck
+  qid: Q16003
+  lat: 48.17778
+  lon: 11.25556
+  country: DE
+  kind: town
+  aliases:
+  - fuerstenfeldbruck
+  - furstenfeldbruck
+- id: reichenhall
+  name: Bad Reichenhall
+  qid: Q487971
+  lat: 47.72472
+  lon: 12.87694
+  country: DE
+  kind: town
+  aliases:
+  - bad reichenhall
+  - reichenhall
+- id: glyptothek
+  name: Glyptothek, Munich
+  qid: Q162077
+  lat: 48.14656
+  lon: 11.56582
+  country: DE
+  kind: museum
+  opened: 1830
+  opened_how: founded
+  opened_source: Wikidata Q162077, inception (P571) 1830
+  aliases:
+  - glyptothek
+- id: alte-pinakothek
+  name: Alte Pinakothek, Munich
+  qid: Q154568
+  lat: 48.14829
+  lon: 11.56999
+  country: DE
+  kind: museum
+  opened: 1836
+  opened_how: founded
+  opened_source: Wikidata Q154568, inception (P571) 1836
+  aliases:
+  - alte pinakothek
+- id: neue-pinakothek
+  name: Neue Pinakothek, Munich
+  qid: Q170152
+  lat: 48.14989
+  lon: 11.57111
+  country: DE
+  kind: museum
+  opened: 1853
+  opened_how: opened
+  opened_source: Wikidata Q170152, inception (P571) and date of official opening (P1619) 1853
+  aliases:
+  - mu neue pinak
+  - neue pinakothek
+- id: elmau
+  name: Schloss Elmau
+  qid: Q317768
+  lat: 47.46208
+  lon: 11.18668
+  country: DE
+  kind: depot
+  aliases:
+  - schloss elmau
+- id: memmingen
+  name: Memmingen
+  qid: Q14825
+  lat: 47.98778
+  lon: 10.18111
+  country: DE
+  kind: town
+  aliases:
+  - memmingen
+- id: marktheidenfeld
+  name: Marktheidenfeld
+  qid: Q506528
+  lat: 49.85
+  lon: 9.6
+  country: DE
+  kind: town
+  aliases:
+  - marktheidenfeld
+- id: hersbruck
+  name: Hersbruck
+  qid: Q502865
+  lat: 49.50806
+  lon: 11.43278
+  country: DE
+  kind: town
+  aliases:
+  - hersbruck
+  - hersbrueck
+- id: koetzting
+  name: Bad Kötzting
+  qid: Q623464
+  lat: 49.17694
+  lon: 12.855
+  country: DE
+  kind: town
+  aliases:
+  - koetzting
+  - kotzting
+- id: waldmuenchen
+  name: Waldmünchen
+  qid: Q503213
+  lat: 49.3785
+  lon: 12.7049
+  country: DE
+  kind: town
+  aliases:
+  - waldmunchen
+- id: mindelheim
+  name: Mindelheim
+  qid: Q518579
+  lat: 48.05313
+  lon: 10.49152
+  country: DE
+  kind: town
+  aliases:
+  - mindelheim
+- id: pottenstein
+  name: Pottenstein
+  qid: Q504762
+  lat: 49.77222
+  lon: 11.41139
+  country: DE
+  kind: town
+  aliases:
+  - pottenstein
+- id: nesselwang
+  name: Nesselwang
+  qid: Q521510
+  lat: 47.61667
+  lon: 10.5
+  country: DE
+  kind: town
+  aliases:
+  - nesselwang
+- id: inzell
+  name: Inzell
+  qid: Q252537
+  lat: 47.76667
+  lon: 12.75
+  country: DE
+  kind: town
+  aliases:
+  - inzell
+- id: burgau
+  name: Burgau
+  qid: Q505896
+  lat: 48.43222
+  lon: 10.40694
+  country: DE
+  kind: town
+  aliases:
+  - burgau
+- id: vilsbiburg
+  name: Vilsbiburg
+  qid: Q521018
+  lat: 48.44745
+  lon: 12.3475
+  country: DE
+  kind: town
+  aliases:
+  - vilsbiburg
+- id: muehldorf
+  name: Mühldorf am Inn
+  qid: Q502615
+  lat: 48.24556
+  lon: 12.52278
+  country: DE
+  kind: town
+  aliases:
+  - muehldorf
+  - muhldorf
+- id: kitzingen
+  name: Kitzingen
+  qid: Q269447
+  lat: 49.73333
+  lon: 10.16667
+  country: DE
+  kind: town
+  aliases:
+  - kitzingen
+- id: dorfen
+  name: Dorfen
+  qid: Q264395
+  lat: 48.26667
+  lon: 12.15
+  country: DE
+  kind: town
+  aliases:
+  - dorfen
+- id: uttenreuth
+  name: Uttenreuth
+  qid: Q2503881
+  lat: 49.6
+  lon: 11.06667
+  country: DE
+  kind: town
+  aliases:
+  - uttenreuth
+- id: burghausen
+  name: Burghausen
+  qid: Q262669
+  lat: 48.16667
+  lon: 12.83333
+  country: DE
+  kind: town
+  aliases:
+  - burghausen
+- id: krumbach
+  name: Krumbach
+  qid: Q504803
+  lat: 48.24306
+  lon: 10.36333
+  country: DE
+  kind: town
+  aliases:
+  - krumbach
+- id: trostberg
+  name: Trostberg
+  qid: Q31644
+  lat: 48.02798
+  lon: 12.55857
+  country: DE
+  kind: town
+  aliases:
+  - trostberg
+- id: gmund
+  name: Gmund am Tegernsee
+  qid: Q31662
+  lat: 47.75
+  lon: 11.73333
+  country: DE
+  kind: town
+  aliases:
+  - gmund
+- id: herrsching
+  name: Herrsching am Ammersee
+  qid: Q170020
+  lat: 48
+  lon: 11.18333
+  country: DE
+  kind: town
+  aliases:
+  - herrsching
+- id: bruckmuehl
+  name: Bruckmühl
+  qid: Q545290
+  lat: 47.88333
+  lon: 11.91667
+  country: DE
+  kind: town
+  aliases:
+  - bruckmuehl
+  - bruckmuhl
+- id: mellrichstadt
+  name: Mellrichstadt
+  qid: Q552523
+  lat: 50.4278
+  lon: 10.3027
+  country: DE
+  kind: town
+  aliases:
+  - mellrichstadt
+- id: fischbachau
+  name: Fischbachau
+  qid: Q572448
+  lat: 47.71667
+  lon: 11.95
+  country: DE
+  kind: town
+  aliases:
+  - fischbachau
+- id: gaibach
+  name: Gaibach Castle
+  qid: Q15857850
+  lat: 49.89133
+  lon: 10.22673
+  country: DE
+  kind: depot
+  aliases:
+  - schl gaibach
+  - schloss gaibach
+- id: lohr
+  name: Lohr am Main
+  qid: Q504774
+  lat: 49.99361
+  lon: 9.57833
+  country: DE
+  kind: town
+  aliases:
+  - lohr
+- id: ascholding
+  name: Ascholding
+  qid: Q722854
+  lat: 47.8883
+  lon: 11.5033
+  country: DE
+  kind: town
+  aliases:
+  - ascholding
+- id: eichenau
+  name: Eichenau
+  qid: Q263496
+  lat: 48.16667
+  lon: 11.31667
+  country: DE
+  kind: town
+  aliases:
+  - eichenau
+- id: engelthal
+  name: Engelthal
+  qid: Q524573
+  lat: 49.4719
+  lon: 11.39845
+  country: DE
+  kind: town
+  aliases:
+  - engelthal
+  - engenthal
+  - engenthel
+- id: hof
+  name: Hof
+  qid: Q6938
+  lat: 50.31667
+  lon: 11.91667
+  country: DE
+  kind: town
+  aliases:
+  - hof a s
+  - hof an der saale
+- id: neumarkt-veit
+  name: Neumarkt-Sankt Veit
+  qid: Q161129
+  lat: 48.36667
+  lon: 12.5
+  country: DE
+  kind: town
+  aliases:
+  - neumarkt st veit
+  - neumarkt st veith
+- id: fuerstenzell
+  name: Fürstenzell
+  qid: Q256810
+  lat: 48.5225
+  lon: 13.31778
+  country: DE
+  kind: town
+  aliases:
+  - fuerstenzell
+  - furstenzell
+- id: gebsattel
+  name: Gebsattel
+  qid: Q510077
+  lat: 49.35
+  lon: 10.18333
+  country: DE
+  kind: town
+  aliases:
+  - gebsattel
+  - schloss gebsattel
+- id: irmelshausen
+  name: Irmelshausen
+  qid: Q4203390
+  lat: 50.3625
+  lon: 10.46917
+  country: DE
+  kind: town
+  aliases:
+  - irmelshausen
+- id: wegscheid
+  name: Wegscheid
+  qid: Q530378
+  lat: 48.59972
+  lon: 13.79
+  country: DE
+  kind: town
+  aliases:
+  - wegscheid
+- id: adldorf
+  name: Adldorf
+  qid: Q357992
+  lat: 48.63361
+  lon: 12.83417
+  country: DE
+  kind: town
+  aliases:
+  - adldorf
+- id: bogen
+  name: Bogen
+  qid: Q26357
+  lat: 48.91667
+  lon: 12.68333
+  country: DE
+  kind: town
+  aliases:
+  - bogen donau
+- id: kleinlellenfeld
+  name: Kleinlellenfeld
+  qid: Q1746943
+  lat: 49.1103
+  lon: 10.6397
+  country: DE
+  kind: town
+  aliases:
+  - kleinlellenfeld
+- id: unterdiessen
+  name: Unterdießen
+  qid: Q503195
+  lat: 47.98333
+  lon: 10.83333
+  country: DE
+  kind: town
+  aliases:
+  - u diessen
+  - unterdiessen
+- id: waakirchen
+  name: Waakirchen
+  qid: Q517431
+  lat: 47.76667
+  lon: 11.66667
+  country: DE
+  kind: town
+  aliases:
+  - waakirchen
+- id: munich
+  name: Munich
+  qid: Q1726
+  lat: 48.1375
+  lon: 11.575
+  country: DE
+  kind: town
+  aliases:
+  - arcisstr
+  - arcisstrasse
+  - aroisstr
+  - jagdmus
+  - jagdmuseum
+  - muchen
+  - muenchen
+  - munchen
+  - munich
+- id: heilbronn
+  name: Heilbronn
+  qid: Q715
+  lat: 49.14043
+  lon: 9.21795
+  country: DE
+  kind: town
+  aliases:
+  - heilbronn
+- id: grasleben
+  name: Grasleben
+  qid: Q660991
+  lat: 52.31667
+  lon: 11.01667
+  country: DE
+  kind: town
+  aliases:
+  - grasleben
+- id: siegen
+  name: Siegen
+  qid: Q3167
+  lat: 50.87556
+  lon: 8.01667
+  country: DE
+  kind: town
+  aliases:
+  - siegen
+- id: bernterode
+  name: Bernterode
+  qid: Q73190
+  lat: 51.39861
+  lon: 10.47583
+  country: DE
+  kind: town
+  aliases:
+  - bernterode
+- id: merkers
+  name: Merkers
+  qid: Q1476443
+  lat: 50.8225
+  lon: 10.1175
+  country: DE
+  kind: town
+  aliases:
+  - merkers
+- id: seisenegg
+  name: Schloss Seisenegg
+  qid: Q2243493
+  lat: 48.1367
+  lon: 14.9225
+  country: AT
+  kind: depot
+  free:
+  - Seisenegg
+- id: nikolsburg
+  name: Nikolsburg (Mikulov Castle)
+  qid: Q366535
+  lat: 48.80682
+  lon: 16.6367
+  country: CZ
+  kind: depot
+  free:
+  - Nikolsburg
+- id: jeu-de-paume
+  name: Jeu de Paume, Paris
+  qid: Q656296
+  lat: 48.86583
+  lon: 2.32389
+  country: FR
+  kind: depot
+  free:
+  - Galerie du Jeu de Paume
+  - Jeu de Paume
+- id: carinhall
+  name: Carinhall
+  qid: Q222728
+  lat: 53.0086
+  lon: 13.6364
+  country: DE
+  kind: depot
+  free:
+  - Carinhall
+  - Karinhall
+- id: linz
+  name: Linz
+  qid: Q41329
+  lat: 48.30583
+  lon: 14.28639
+  country: AT
+  kind: town
+  aliases:
+  - linz
+- id: louvre
+  name: Louvre, Paris
+  qid: Q19675
+  lat: 48.86111
+  lon: 2.33583
+  country: FR
+  kind: museum
+  opened: 1793
+  opened_how: opened
+  opened_source: Wikidata Q19675, inception (P571) and date of official opening (P1619) 1793-08-10
+  free:
+  - Louvre
+  - musée du Louvre
+  museums:
+  - musée du Louvre, Paris
+- id: rijks
+  name: Rijksmuseum, Amsterdam
+  qid: Q190804
+  lat: 52.36
+  lon: 4.88528
+  country: NL
+  kind: museum
+  opened: 1800
+  opened_how: founded
+  opened_source: Wikidata Q190804, inception (P571) 1800; its date of official opening (P1619) 1885 is the present building's
+  free:
+  - Rijksmuseum
+  museums:
+  - Rijksmuseum
+- id: smk
+  name: Statens Museum for Kunst, Copenhagen
+  qid: Q671384
+  lat: 55.68889
+  lon: 12.57861
+  country: DK
+  kind: museum
+  opened: 1896
+  opened_how: opened
+  opened_source: Wikidata Q671384, inception (P571) and date of official opening (P1619) 1896
+  museums:
+  - Statens Museum for Kunst
+- id: met
+  name: The Metropolitan Museum of Art, New York
+  qid: Q160236
+  lat: 40.77944
+  lon: -73.96333
+  country: US
+  kind: museum
+  opened: 1870
+  opened_how: founded
+  opened_source: Wikidata Q160236, inception (P571) 1870
+  free:
+  - Metropolitan Museum of Art
+  museums:
+  - The Metropolitan Museum of Art
+- id: nga
+  name: National Gallery of Art, Washington
+  qid: Q214867
+  lat: 38.89139
+  lon: -77.02
+  country: US
+  kind: museum
+  opened: 1941
+  opened_how: opened
+  opened_source: Wikidata Q214867, date of official opening (P1619) 1941-03-17; inception (P571) 1937-03-24
+  free:
+  - National Gallery of Art
+  museums:
+  - National Gallery of Art
+- id: aic
+  name: Art Institute of Chicago
+  qid: Q239303
+  lat: 41.87944
+  lon: -87.62389
+  country: US
+  kind: museum
+  opened: 1879
+  opened_how: founded
+  opened_source: Wikidata Q239303, inception (P571) 1879; its date of official opening (P1619) 1893 is the present building's
+  free:
+  - Art Institute of Chicago
+  museums:
+  - Art Institute of Chicago
+- id: orsay
+  name: Musée d'Orsay, Paris
+  qid: Q23402
+  lat: 48.85997
+  lon: 2.32653
+  country: FR
+  kind: museum
+  opened: 1986
+  opened_how: opened
+  opened_source: Wikidata Q23402, inception (P571) and date of official opening (P1619) 1986
+  free:
+  - musée d'Orsay
+  museums:
+  - musée d'Orsay, Paris
+- id: cleveland-museum
+  name: Cleveland Museum of Art
+  qid: Q657415
+  lat: 41.50889
+  lon: -81.61167
+  country: US
+  kind: museum
+  opened: 1916
+  opened_how: opened
+  opened_source: Wikidata Q657415, date of official opening (P1619) 1916-06-06; inception (P571) 1913
+  free:
+  - Cleveland Museum of Art
+  museums:
+  - Cleveland Museum of Art
+- id: walters
+  name: Walters Art Museum, Baltimore
+  qid: Q210081
+  lat: 39.29642
+  lon: -76.6165
+  country: US
+  kind: museum
+  opened: 1934
+  opened_how: opened
+  opened_source: Wikidata Q210081, inception (P571) and date of official opening (P1619) 1934
+  free:
+  - Walters Art Museum
+  museums:
+  - Walters Art Museum
+- id: getty
+  name: J. Paul Getty Museum, Los Angeles
+  qid: Q731126
+  lat: 34.0775
+  lon: -118.475
+  country: US
+  kind: museum
+  opened: 1974
+  opened_how: opened
+  opened_source: Wikidata Q731126, inception (P571) and date of official opening (P1619) 1974
+  free:
+  - Getty Museum
+  - J. Paul Getty Museum
+  museums:
+  - J. Paul Getty Museum
+- id: versailles
+  name: Palace of Versailles
+  qid: Q2946
+  lat: 48.80472
+  lon: 2.12028
+  country: FR
+  kind: museum
+  opened: 1661
+  opened_how: building
+  opened_source: Wikidata Q2946, inception (P571) 1661, the palace's; no date for the museum, so no limit
+  museums:
+  - musée national des châteaux de Versailles et de Trianon, Versailles
+- id: petit-palais
+  name: Petit Palais, Paris
+  qid: Q820892
+  lat: 48.86603
+  lon: 2.31456
+  country: FR
+  kind: museum
+  opened: 1902
+  opened_how: founded
+  opened_source: Wikidata Q820892, inception (P571) 1902; its date of official opening (P1619) 1900 is the building's, for the 1900 exhibition
+  museums:
+  - Petit Palais, musée des beaux-arts de la ville de Paris, Paris
+- id: carnavalet
+  name: Musée Carnavalet, Paris
+  qid: Q640447
+  lat: 48.85737
+  lon: 2.36274
+  country: FR
+  kind: museum
+  opened: 1880
+  opened_how: opened
+  opened_source: Wikidata Q640447, inception (P571) 1880-12 and date of official opening (P1619) 1880
+  museums:
+  - musée Carnavalet - histoire de Paris, Paris
+- id: conde
+  name: Musée Condé, Chantilly
+  qid: Q766938
+  lat: 49.19389
+  lon: 2.48583
+  country: FR
+  kind: museum
+  opened: 1898
+  opened_how: founded
+  opened_source: Wikidata Q1236032 (the Musée Condé), inception (P571) 1898-04-17
+  museums:
+  - musée Condé, Chantilly
+- id: fontainebleau
+  name: Palace of Fontainebleau
+  qid: Q201428
+  lat: 48.40222
+  lon: 2.70056
+  country: FR
+  kind: museum
+  museums:
+  - musée national du château de Fontainebleau, Fontainebleau
+- id: compiegne
+  name: Château de Compiègne
+  qid: Q516697
+  lat: 49.41917
+  lon: 2.83111
+  country: FR
+  kind: museum
+  opened: 1788
+  opened_how: building
+  opened_source: Wikidata Q516697, inception (P571) 1788, the palace's; no date for the museum, so no limit
+  museums:
+  - musée national du château de Compiègne, Compiègne
+- id: malmaison
+  name: Château de Malmaison
+  qid: Q684846
+  lat: 48.8708
+  lon: 2.16685
+  country: FR
+  kind: museum
+  opened: 1700
+  opened_how: building
+  opened_source: Wikidata Q684846, inception (P571) 1700, the house's; no date for the museum, so no limit
+  museums:
+  - musée national des châteaux de Malmaison et de Bois Préau, Rueil-Malmaison
+- id: drouot
+  name: Hôtel Drouot, Paris
+  qid: Q3145483
+  lat: 48.87278
+  lon: 2.34056
+  country: FR
+  kind: site
+  aliases:
+  - drouot
+  - hotel drouot
+  - hotel drouot richelieu
+  free:
+  - Hotel Drouot
+  - Hôtel Drouot
+- id: georges-petit
+  name: Galerie Georges Petit, Paris
+  qid: Q18662018
+  lat: 48.87505
+  lon: 2.33714
+  country: FR
+  kind: site
+  aliases:
+  - galerie george petit
+  - galerie georges petit
+  - georges petit
+  free:
+  - Galerie Georges Petit
+- id: paris
+  name: Paris
+  qid: Q90
+  lat: 48.85667
+  lon: 2.35222
+  country: FR
+  kind: town
+  aliases:
+  - aris
+  - faris
+  - paria
+  - parie
+  - pario
+  - paris
+  - peris
+  - poris
+  - taria
+  - taris
+- id: london
+  name: London
+  qid: Q84
+  lat: 51.50722
+  lon: -0.1275
+  country: GB
+  kind: town
+  aliases:
+  - london
+  - londra
+  - londres
+- id: berlin
+  name: Berlin
+  qid: Q64
+  lat: 52.51667
+  lon: 13.38333
+  country: DE
+  kind: town
+  aliases:
+  - berlin
+  - borlin
+  - derlin
+  - terlin
+- id: brussels
+  name: Brussels
+  qid: Q239
+  lat: 50.84667
+  lon: 4.35167
+  country: BE
+  kind: town
+  aliases:
+  - brussel
+  - brussels
+  - bruxelles
+- id: rome
+  name: Rome
+  qid: Q220
+  lat: 41.89306
+  lon: 12.48278
+  country: IT
+  kind: town
+  aliases:
+  - rom
+  - roma
+  - rome
+- id: vienna
+  name: Vienna
+  qid: Q1741
+  lat: 48.20833
+  lon: 16.3725
+  country: AT
+  kind: town
+  aliases:
+  - vienna
+  - wien
+- id: tokyo
+  name: Tokyo
+  qid: Q1490
+  lat: 35.68944
+  lon: 139.69167
+  country: JP
+  kind: town
+  aliases:
+  - tokyo
+- id: geneva
+  name: Geneva
+  qid: Q71
+  lat: 46.2
+  lon: 6.15
+  country: CH
+  kind: town
+  aliases:
+  - geneva
+  - geneve
+  - genf
+- id: shanghai
+  name: Shanghai
+  qid: Q8686
+  lat: 31.2325
+  lon: 121.46917
+  country: CN
+  kind: town
+  aliases:
+  - shanghai
+- id: amsterdam
+  name: Amsterdam
+  qid: Q727
+  lat: 52.36667
+  lon: 4.88333
+  country: NL
+  kind: town
+  aliases:
+  - amsterdam
+  - amsterdan
+  - amsterdem
+  - ansterdam
+  - ansterdem
+- id: the-hague
+  name: The Hague
+  qid: Q36600
+  lat: 52.08
+  lon: 4.31
+  country: NL
+  kind: town
+  aliases:
+  - den haag
+  - la haye
+  - s gravenhage
+  - the hague
+  - hague
+- id: lucerne
+  name: Lucerne
+  qid: Q4191
+  lat: 47.0523
+  lon: 8.3059
+  country: CH
+  kind: town
+  aliases:
+  - lucerne
+  - luzern
+- id: oslo
+  name: Oslo
+  qid: Q585
+  lat: 59.91333
+  lon: 10.73889
+  country: 'NO'
+  kind: town
+  aliases:
+  - christiania
+  - kristiania
+  - oslo
+- id: basel
+  name: Basel
+  qid: Q78
+  lat: 47.55806
+  lon: 7.58778
+  country: CH
+  kind: town
+  aliases:
+  - bale
+  - basel
+- id: st-petersburg
+  name: Saint Petersburg
+  qid: Q656
+  lat: 59.95
+  lon: 30.31667
+  country: RU
+  kind: town
+  aliases:
+  - leningrad
+  - saint petersburg
+  - st petersburg
+- id: duesseldorf
+  name: Düsseldorf
+  qid: Q1718
+  lat: 51.22556
+  lon: 6.77667
+  country: DE
+  kind: town
+  aliases:
+  - duesseldorf
+  - dusseldorf
+- id: kyoto
+  name: Kyoto
+  qid: Q34600
+  lat: 35.01161
+  lon: 135.76811
+  country: JP
+  kind: town
+  aliases:
+  - kyoto
+- id: stockholm
+  name: Stockholm
+  qid: Q1754
+  lat: 59.32944
+  lon: 18.06861
+  country: SE
+  kind: town
+  aliases:
+  - stockholm
+- id: zurich
+  name: Zurich
+  qid: Q72
+  lat: 47.37444
+  lon: 8.54111
+  country: CH
+  kind: town
+  aliases:
+  - zuerich
+  - zurich
+- id: madrid
+  name: Madrid
+  qid: Q2807
+  lat: 40.41694
+  lon: -3.70333
+  country: ES
+  kind: town
+  aliases:
+  - madrid
+- id: genoa
+  name: Genoa
+  qid: Q1449
+  lat: 44.40722
+  lon: 8.93389
+  country: IT
+  kind: town
+  aliases:
+  - genes
+  - genoa
+  - genova
+- id: montreal
+  name: Montreal
+  qid: Q340
+  lat: 45.50334
+  lon: -73.58684
+  country: CA
+  kind: town
+  aliases:
+  - montreal
+- id: florence
+  name: Florence
+  qid: Q2044
+  lat: 43.77139
+  lon: 11.25417
+  country: IT
+  kind: town
+  aliases:
+  - firenze
+  - florence
+  - florenz
+- id: copenhagen
+  name: Copenhagen
+  qid: Q1748
+  lat: 55.67611
+  lon: 12.56889
+  country: DK
+  kind: town
+  aliases:
+  - copenhagen
+  - copenhague
+  - kobenhavn
+  - kopenhagen
+- id: lausanne
+  name: Lausanne
+  qid: Q807
+  lat: 46.53333
+  lon: 6.63333
+  country: CH
+  kind: town
+  aliases:
+  - lausanne
+- id: budapest
+  name: Budapest
+  qid: Q1781
+  lat: 47.49833
+  lon: 19.04083
+  country: HU
+  kind: town
+  aliases:
+  - budapes
+  - budapest
+- id: le-havre
+  name: Le Havre
+  qid: Q42810
+  lat: 49.49417
+  lon: 0.10806
+  country: FR
+  kind: town
+  aliases:
+  - le havre
+- id: cologne
+  name: Cologne
+  qid: Q365
+  lat: 50.94222
+  lon: 6.95778
+  country: DE
+  kind: town
+  aliases:
+  - cologne
+  - koeln
+  - koln
+- id: bordeaux
+  name: Bordeaux
+  qid: Q1479
+  lat: 44.83778
+  lon: -0.57944
+  country: FR
+  kind: town
+  aliases:
+  - bordeaux
+- id: antwerp
+  name: Antwerp
+  qid: Q12892
+  lat: 51.22111
+  lon: 4.39972
+  country: BE
+  kind: town
+  aliases:
+  - antwerp
+  - antwerpen
+  - anvers
+- id: delft
+  name: Delft
+  qid: Q690
+  lat: 52.01167
+  lon: 4.35917
+  country: NL
+  kind: town
+  aliases:
+  - delft
+- id: nice
+  name: Nice
+  qid: Q33959
+  lat: 43.70194
+  lon: 7.26833
+  country: FR
+  kind: town
+  aliases:
+  - nice
+- id: rotterdam
+  name: Rotterdam
+  qid: Q34370
+  lat: 51.92
+  lon: 4.48
+  country: NL
+  kind: town
+  aliases:
+  - rotterdam
+- id: dresden
+  name: Dresden
+  qid: Q1731
+  lat: 51.04933
+  lon: 13.73814
+  country: DE
+  kind: town
+  aliases:
+  - dresde
+  - dresden
+- id: neuilly
+  name: Neuilly-sur-Seine
+  qid: Q48958
+  lat: 48.88722
+  lon: 2.2675
+  country: FR
+  kind: town
+  aliases:
+  - neuilly
+  - neuilly sur seine
+- id: milan
+  name: Milan
+  qid: Q490
+  lat: 45.46694
+  lon: 9.19
+  country: IT
+  kind: town
+  aliases:
+  - mailand
+  - milan
+  - milano
+- id: barcelona
+  name: Barcelona
+  qid: Q1492
+  lat: 41.3825
+  lon: 2.17694
+  country: ES
+  kind: town
+  aliases:
+  - barcelona
+  - barcelone
+- id: amagasaki
+  name: Amagasaki
+  qid: Q213318
+  lat: 34.73383
+  lon: 135.40633
+  country: JP
+  kind: town
+  aliases:
+  - amagasaki
+- id: bern
+  name: Bern
+  qid: Q70
+  lat: 46.94798
+  lon: 7.44743
+  country: CH
+  kind: town
+  aliases:
+  - bern
+  - berne
+- id: barmen
+  name: Barmen
+  qid: Q13388983
+  lat: 51.2694
+  lon: 7.19167
+  country: DE
+  kind: town
+  aliases:
+  - barmen
+- id: giverny
+  name: Giverny
+  qid: Q165061
+  lat: 49.07611
+  lon: 1.52917
+  country: FR
+  kind: town
+  aliases:
+  - giverny
+- id: lugano
+  name: Lugano
+  qid: Q7024
+  lat: 46.01028
+  lon: 8.9625
+  country: CH
+  kind: town
+  aliases:
+  - lugano
+- id: toronto
+  name: Toronto
+  qid: Q172
+  lat: 43.67028
+  lon: -79.38667
+  country: CA
+  kind: town
+  aliases:
+  - toronto
+- id: busan
+  name: Busan
+  qid: Q16520
+  lat: 35.18
+  lon: 129.075
+  country: KR
+  kind: town
+  aliases:
+  - busan
+- id: pau
+  name: Pau
+  qid: Q132671
+  lat: 43.30083
+  lon: -0.37
+  country: FR
+  kind: town
+  aliases:
+  - pau
+- id: buenos-aires
+  name: Buenos Aires
+  qid: Q1486
+  lat: -34.59972
+  lon: -58.38194
+  country: AR
+  kind: town
+  aliases:
+  - buenos aires
+- id: innsbruck
+  name: Innsbruck
+  qid: Q1735
+  lat: 47.26833
+  lon: 11.39333
+  country: AT
+  kind: town
+  aliases:
+  - innsbruck
+- id: breda
+  name: Breda
+  qid: Q40844
+  lat: 51.58889
+  lon: 4.77583
+  country: NL
+  kind: town
+  aliases:
+  - breda
+- id: bremen
+  name: Bremen
+  qid: Q24879
+  lat: 53.07583
+  lon: 8.80722
+  country: DE
+  kind: town
+  aliases:
+  - breme
+  - bremen
+- id: hamburg
+  name: Hamburg
+  qid: Q1055
+  lat: 53.55
+  lon: 10
+  country: DE
+  kind: town
+  aliases:
+  - hambourg
+  - hamburg
+- id: glasgow
+  name: Glasgow
+  qid: Q4093
+  lat: 55.86111
+  lon: -4.25
+  country: GB
+  kind: town
+  aliases:
+  - glasgow
+- id: egmond
+  name: Egmond aan Zee
+  qid: Q1616324
+  lat: 52.6186
+  lon: 4.6242
+  country: NL
+  kind: town
+  aliases:
+  - egmond aan zee
+- id: ghent
+  name: Ghent
+  qid: Q1296
+  lat: 51.05361
+  lon: 3.72528
+  country: BE
+  kind: town
+  aliases:
+  - gand
+  - gent
+  - ghent
+- id: lyon
+  name: Lyon
+  qid: Q456
+  lat: 45.7675
+  lon: 4.835
+  country: FR
+  kind: town
+  aliases:
+  - lyon
+  - lyons
+- id: fribourg
+  name: Fribourg
+  qid: Q36378
+  lat: 46.8
+  lon: 7.15
+  country: CH
+  kind: town
+  aliases:
+  - fribourg
+- id: marseille
+  name: Marseille
+  qid: Q23482
+  lat: 43.29667
+  lon: 5.37639
+  country: FR
+  kind: town
+  aliases:
+  - marseille
+  - marseilles
+- id: seoul
+  name: Seoul
+  qid: Q8684
+  lat: 37.56
+  lon: 126.99
+  country: KR
+  kind: town
+  aliases:
+  - seoul
+- id: winterthur
+  name: Winterthur
+  qid: Q9125
+  lat: 47.4992
+  lon: 8.72671
+  country: CH
+  kind: town
+  aliases:
+  - winterthur
+- id: wassenaar
+  name: Wassenaar
+  qid: Q505601
+  lat: 52.14528
+  lon: 4.40056
+  country: NL
+  kind: town
+  aliases:
+  - wassenaar
+- id: naples
+  name: Naples
+  qid: Q2634
+  lat: 40.83583
+  lon: 14.24861
+  country: IT
+  kind: town
+  aliases:
+  - naples
+  - napoli
+  - neapel
+- id: dublin
+  name: Dublin
+  qid: Q1761
+  lat: 53.34972
+  lon: -6.26028
+  country: IE
+  kind: town
+  aliases:
+  - dublin
+- id: ostend
+  name: Ostend
+  qid: Q12996
+  lat: 51.22583
+  lon: 2.91944
+  country: BE
+  kind: town
+  aliases:
+  - ostend
+  - ostende
+- id: suresnes
+  name: Suresnes
+  qid: Q193929
+  lat: 48.87111
+  lon: 2.22694
+  country: FR
+  kind: town
+  aliases:
+  - suresnes
+- id: amiens
+  name: Amiens
+  qid: Q41604
+  lat: 49.89194
+  lon: 2.29778
+  country: FR
+  kind: town
+  aliases:
+  - amiens
+- id: essen
+  name: Essen
+  qid: Q2066
+  lat: 51.45083
+  lon: 7.01306
+  country: DE
+  kind: town
+  aliases:
+  - essen
+- id: grasse
+  name: Grasse
+  qid: Q173705
+  lat: 43.65806
+  lon: 6.92528
+  country: FR
+  kind: town
+  aliases:
+  - grasse
+- id: bangkok
+  name: Bangkok
+  qid: Q1861
+  lat: 13.75
+  lon: 100.51667
+  country: TH
+  kind: town
+  aliases:
+  - bangkok
+- id: cannes
+  name: Cannes
+  qid: Q39984
+  lat: 43.5525
+  lon: 7.02139
+  country: FR
+  kind: town
+  aliases:
+  - cannes
+- id: hagen
+  name: Hagen
+  qid: Q2871
+  lat: 51.35944
+  lon: 7.475
+  country: DE
+  kind: town
+  aliases:
+  - hagen
+- id: reims
+  name: Reims
+  qid: Q41876
+  lat: 49.26528
+  lon: 4.02861
+  country: FR
+  kind: town
+  aliases:
+  - reims
+  - rheims
+- id: edinburgh
+  name: Edinburgh
+  qid: Q23436
+  lat: 55.95333
+  lon: -3.18917
+  country: GB
+  kind: town
+  aliases:
+  - edinburgh
+- id: edgbaston
+  name: Edgbaston
+  qid: Q3047556
+  lat: 52.45805
+  lon: -1.91905
+  country: GB
+  kind: town
+  aliases:
+  - edgbaston
+- id: moscow
+  name: Moscow
+  qid: Q649
+  lat: 55.75056
+  lon: 37.6175
+  country: RU
+  kind: town
+  aliases:
+  - moscou
+  - moscow
+  - moskau
+- id: zehlendorf
+  name: Zehlendorf
+  qid: Q324402
+  lat: 52.434
+  lon: 13.259
+  country: DE
+  kind: town
+  aliases:
+  - zehlendorf
+- id: auvers
+  name: Auvers-sur-Oise
+  qid: Q212406
+  lat: 49.07167
+  lon: 2.17417
+  country: FR
+  kind: town
+  aliases:
+  - auvers sur oise
+- id: ottawa
+  name: Ottawa
+  qid: Q1930
+  lat: 45.42472
+  lon: -75.695
+  country: CA
+  kind: town
+  aliases:
+  - ottawa
+- id: breslau
+  name: Breslau (Wrocław)
+  qid: Q1799
+  lat: 51.11
+  lon: 17.0325
+  country: PL
+  kind: town
+  aliases:
+  - breslau
+  - wroclaw
+- id: koenigsberg
+  name: Königsberg
+  qid: Q4120832
+  lat: 54.71147
+  lon: 20.50931
+  country: SU
+  kind: town
+  aliases:
+  - koenigsberg
+  - konigsberg
+- id: liverpool
+  name: Liverpool
+  qid: Q24826
+  lat: 53.40722
+  lon: -2.99167
+  country: GB
+  kind: town
+  aliases:
+  - liverpool
+- id: nantes
+  name: Nantes
+  qid: Q12191
+  lat: 47.21722
+  lon: -1.55389
+  country: FR
+  kind: town
+  aliases:
+  - nantes
+- id: dessau
+  name: Dessau
+  qid: Q487070
+  lat: 51.83417
+  lon: 12.24611
+  country: DE
+  kind: town
+  aliases:
+  - dessau
+- id: elberfeld
+  name: Elberfeld
+  qid: Q702259
+  lat: 51.25722
+  lon: 7.14917
+  country: DE
+  kind: town
+  aliases:
+  - elberfeld
+- id: luebeck
+  name: Lübeck
+  qid: Q2843
+  lat: 53.86972
+  lon: 10.68639
+  country: DE
+  kind: town
+  aliases:
+  - lubeck
+  - luebeck
+- id: dortmund
+  name: Dortmund
+  qid: Q1295
+  lat: 51.51389
+  lon: 7.46528
+  country: DE
+  kind: town
+  aliases:
+  - dortmund
+- id: hannover
+  name: Hannover
+  qid: Q1715
+  lat: 52.37444
+  lon: 9.73861
+  country: DE
+  kind: town
+  aliases:
+  - hannover
+- id: guestrow
+  name: Güstrow
+  qid: Q16147
+  lat: 53.79389
+  lon: 12.17639
+  country: DE
+  kind: town
+  aliases:
+  - guestrow
+  - gustrow
+- id: saint-germain-en-laye
+  name: Saint-Germain-en-Laye
+  qid: Q185075
+  lat: 48.89639
+  lon: 2.09056
+  country: FR
+  kind: town
+  aliases:
+  - saint germain en laye
+- id: braunschweig
+  name: Braunschweig
+  qid: Q2773
+  lat: 52.26917
+  lon: 10.52111
+  country: DE
+  kind: town
+  aliases:
+  - braunschweig
+- id: baden-baden
+  name: Baden-Baden
+  qid: Q4100
+  lat: 48.76194
+  lon: 8.24083
+  country: DE
+  kind: town
+  aliases:
+  - baden baden
+- id: kaposvar
+  name: Kaposvár
+  qid: Q184998
+  lat: 46.36667
+  lon: 17.78333
+  country: HU
+  kind: town
+  aliases:
+  - kaposvar
+- id: montevideo
+  name: Montevideo
+  qid: Q1335
+  lat: -34.90592
+  lon: -56.19131
+  country: UY
+  kind: town
+  aliases:
+  - montevideo
+- id: liege
+  name: Liège
+  qid: Q3992
+  lat: 50.63972
+  lon: 5.57056
+  country: BE
+  kind: town
+  aliases:
+  - liege
+  - luik
+- id: kuesnacht
+  name: Küsnacht
+  qid: Q69216
+  lat: 47.31806
+  lon: 8.5825
+  country: CH
+  kind: town
+  aliases:
+  - kuesnacht
+  - kusnacht
+- id: driburg
+  name: Bad Driburg
+  qid: Q242195
+  lat: 51.73333
+  lon: 9.01667
+  country: DE
+  kind: town
+  aliases:
+  - bad driburg
+  - driburg
+- id: warsaw
+  name: Warsaw
+  qid: Q270
+  lat: 52.23
+  lon: 21.01111
+  country: PL
+  kind: town
+  aliases:
+  - varsovie
+  - warsaw
+  - warschau
+- id: krakow
+  name: Kraków
+  qid: Q31487
+  lat: 50.06139
+  lon: 19.93722
+  country: PL
+  kind: town
+  aliases:
+  - cracovie
+  - cracow
+  - krakau
+  - krakow
+- id: prague
+  name: Prague
+  qid: Q1085
+  lat: 50.0875
+  lon: 14.42139
+  country: CZ
+  kind: town
+  aliases:
+  - prag
+  - prague
+  - praha
+- id: strasbourg
+  name: Strasbourg
+  qid: Q6602
+  lat: 48.57333
+  lon: 7.75222
+  country: FR
+  kind: town
+  aliases:
+  - strasbourg
+  - strasburg
+  - strassburg
+- id: frankfurt-main
+  name: Frankfurt am Main
+  qid: Q1794
+  lat: 50.11056
+  lon: 8.68222
+  country: DE
+  kind: town
+  aliases:
+  - frankfort sur le main
+  - frankfurt
+  - frankfurt a m
+  - frankfurt am main
+- id: frankfurt-oder
+  name: Frankfurt (Oder)
+  qid: Q4024
+  lat: 52.34208
+  lon: 14.55167
+  country: DE
+  kind: town
+  aliases:
+  - frankfurt
+  - frankfurt an der oder
+  - frankfurt oder
+- id: cambridge-gb
+  name: Cambridge, England
+  qid: Q350
+  lat: 52.20806
+  lon: 0.1225
+  country: GB
+  kind: town
+  aliases:
+  - cambridge
+- id: manchester-gb
+  name: Manchester, England
+  qid: Q18125
+  lat: 53.47944
+  lon: -2.24528
+  country: GB
+  kind: town
+  aliases:
+  - manchester
+- id: birmingham-gb
+  name: Birmingham, England
+  qid: Q2256
+  lat: 52.48
+  lon: -1.9025
+  country: GB
+  kind: town
+  aliases:
+  - birmingham
+- id: greenwich-gb
+  name: Greenwich, England
+  qid: Q179385
+  lat: 51.48
+  lon: 0
+  country: GB
+  kind: town
+  aliases:
+  - greenwich
+- id: worcester-gb
+  name: Worcester, England
+  qid: Q1646181
+  lat: 52.19111
+  lon: -2.22056
+  country: GB
+  kind: town
+  aliases:
+  - worcester
+- id: newport-gb
+  name: Newport, Wales
+  qid: Q101254
+  lat: 51.58861
+  lon: -2.99778
+  country: GB
+  kind: town
+  aliases:
+  - newport
+- id: leipzig
+  name: Leipzig
+  qid: Q2079
+  lat: 51.34063
+  lon: 12.37473
+  country: DE
+  kind: town
+  aliases:
+  - leipzig
+- id: bologna
+  name: Bologna
+  qid: Q1891
+  lat: 44.49389
+  lon: 11.34278
+  country: IT
+  kind: town
+  aliases:
+  - bologna
+  - bologne
+- id: seville
+  name: Seville
+  qid: Q8717
+  lat: 37.38861
+  lon: -5.995
+  country: ES
+  kind: town
+  aliases:
+  - sevilla
+  - seville
+- id: jerusalem
+  name: Jerusalem
+  qid: Q1218
+  lat: 31.77668
+  lon: 35.23416
+  country: IL
+  kind: town
+  aliases:
+  - jerusalem
+- id: belgrade
+  name: Belgrade
+  qid: Q3711
+  lat: 44.81778
+  lon: 20.45694
+  country: RS
+  kind: town
+  aliases:
+  - belgrade
+- id: maastricht
+  name: Maastricht
+  qid: Q1309
+  lat: 50.86667
+  lon: 5.68333
+  country: NL
+  kind: town
+  aliases:
+  - maastricht
+- id: jena
+  name: Jena
+  qid: Q3150
+  lat: 50.92722
+  lon: 11.58639
+  country: DE
+  kind: town
+  aliases:
+  - jena
+- id: brighton
+  name: Brighton
+  qid: Q131491
+  lat: 50.82083
+  lon: -0.1375
+  country: GB
+  kind: town
+  aliases:
+  - brighton
+- id: leeds
+  name: Leeds
+  qid: Q39121
+  lat: 53.7975
+  lon: -1.54361
+  country: GB
+  kind: town
+  aliases:
+  - leeds
+- id: new-york
+  name: New York
+  qid: Q60
+  lat: 40.71278
+  lon: -74.00611
+  country: US
+  kind: town
+  state: US-NY
+  aliases:
+  - new york
+  - new york cit
+  - new york city
+  - nyc
+- id: cleveland
+  name: Cleveland
+  qid: Q37320
+  lat: 41.49917
+  lon: -81.69472
+  country: US
+  kind: town
+  state: US-OH
+  aliases:
+  - cleveland
+- id: baltimore
+  name: Baltimore
+  qid: Q5092
+  lat: 39.28639
+  lon: -76.615
+  country: US
+  kind: town
+  state: US-MD
+  aliases:
+  - baltimore
+- id: chicago
+  name: Chicago
+  qid: Q1297
+  lat: 41.88194
+  lon: -87.62778
+  country: US
+  kind: town
+  state: US-IL
+  aliases:
+  - chicago
+- id: solon
+  name: Solon
+  qid: Q978968
+  lat: 41.39
+  lon: -81.4422
+  country: US
+  kind: town
+  state: US-OH
+  aliases:
+  - solon
+- id: philadelphia
+  name: Philadelphia
+  qid: Q1345
+  lat: 39.95278
+  lon: -75.16361
+  country: US
+  kind: town
+  state: US-PA
+  aliases:
+  - philadelphia
+  - philadelphie
+- id: san-francisco
+  name: San Francisco
+  qid: Q62
+  lat: 37.775
+  lon: -122.41944
+  country: US
+  kind: town
+  state: US-CA
+  aliases:
+  - san francisco
+- id: washington
+  name: Washington
+  qid: Q61
+  lat: 38.895
+  lon: -77.03667
+  country: US
+  kind: town
+  state: US-DC
+  aliases:
+  - washington
+  - washington d c
+  - washington dc
+- id: upperville
+  name: Upperville
+  qid: Q2499804
+  lat: 38.9939
+  lon: -77.8847
+  country: US
+  kind: town
+  state: US-VA
+  aliases:
+  - upperville
+- id: los-angeles
+  name: Los Angeles
+  qid: Q65
+  lat: 34.05223
+  lon: -118.24368
+  country: US
+  kind: town
+  state: US-CA
+  aliases:
+  - los angeles
+- id: boston
+  name: Boston
+  qid: Q100
+  lat: 42.36028
+  lon: -71.05778
+  country: US
+  kind: town
+  state: US-MA
+  aliases:
+  - boston
+- id: shaker-heights
+  name: Shaker Heights
+  qid: Q1065497
+  lat: 41.47639
+  lon: -81.55167
+  country: US
+  kind: town
+  state: US-OH
+  aliases:
+  - shaker heights
+- id: malibu
+  name: Malibu
+  qid: Q387047
+  lat: 34.035
+  lon: -118.695
+  country: US
+  kind: town
+  state: US-CA
+  aliases:
+  - malibu
+- id: detroit
+  name: Detroit
+  qid: Q12439
+  lat: 42.33167
+  lon: -83.0475
+  country: US
+  kind: town
+  state: US-MI
+  aliases:
+  - detroit
+- id: sands-point
+  name: Sands Point
+  qid: Q3451876
+  lat: 40.8486
+  lon: -73.7117
+  country: US
+  kind: town
+  state: US-NY
+  aliases:
+  - sands point
+- id: brooklyn
+  name: Brooklyn
+  qid: Q18419
+  lat: 40.65083
+  lon: -73.94972
+  country: US
+  kind: town
+  state: US-NY
+  aliases:
+  - brooklyn
+- id: providence
+  name: Providence
+  qid: Q18383
+  lat: 41.82399
+  lon: -71.41283
+  country: US
+  kind: town
+  state: US-RI
+  aliases:
+  - providence
+- id: santa-barbara
+  name: Santa Barbara
+  qid: Q159288
+  lat: 34.42583
+  lon: -119.71417
+  country: US
+  kind: town
+  state: US-CA
+  aliases:
+  - santa barabara
+  - santa barbara
+- id: pittsburgh
+  name: Pittsburgh
+  qid: Q1342
+  lat: 40.44167
+  lon: -80
+  country: US
+  kind: town
+  state: US-PA
+  aliases:
+  - pittsburg
+  - pittsburgh
+- id: worcester-ma
+  name: Worcester, Massachusetts
+  qid: Q49179
+  lat: 42.27139
+  lon: -71.79889
+  country: US
+  kind: town
+  state: US-MA
+  aliases:
+  - worcester
+- id: cincinnati
+  name: Cincinnati
+  qid: Q43196
+  lat: 39.1
+  lon: -84.5125
+  country: US
+  kind: town
+  state: US-OH
+  aliases:
+  - cincinnati
+- id: cambridge-ma
+  name: Cambridge, Massachusetts
+  qid: Q49111
+  lat: 42.375
+  lon: -71.10611
+  country: US
+  kind: town
+  state: US-MA
+  aliases:
+  - cambridge
+- id: greenwich-ct
+  name: Greenwich, Connecticut
+  qid: Q49202
+  lat: 41.02649
+  lon: -73.62846
+  country: US
+  kind: town
+  state: US-CT
+  aliases:
+  - greenwich
+- id: newport-ri
+  name: Newport, Rhode Island
+  qid: Q54264
+  lat: 41.49167
+  lon: -71.31194
+  country: US
+  kind: town
+  state: US-RI
+  aliases:
+  - newport
+- id: manchester-nh
+  name: Manchester, New Hampshire
+  qid: Q48370
+  lat: 42.99083
+  lon: -71.46361
+  country: US
+  kind: town
+  state: US-NH
+  aliases:
+  - manchester
+- id: birmingham-al
+  name: Birmingham, Alabama
+  qid: Q79867
+  lat: 33.5175
+  lon: -86.80944
+  country: US
+  kind: town
+  state: US-AL
+  aliases:
+  - birmingham
+- id: beverly-hills
+  name: Beverly Hills
+  qid: Q127856
+  lat: 34.07306
+  lon: -118.39944
+  country: US
+  kind: town
+  state: US-CA
+  aliases:
+  - beverly hills
+- id: brookline
+  name: Brookline
+  qid: Q49142
+  lat: 42.33167
+  lon: -71.12167
+  country: US
+  kind: town
+  state: US-MA
+  aliases:
+  - brookline
+- id: cleveland-heights
+  name: Cleveland Heights
+  qid: Q248922
+  lat: 41.50972
+  lon: -81.56333
+  country: US
+  kind: town
+  state: US-OH
+  aliases:
+  - cleveland heights
+- id: minneapolis
+  name: Minneapolis
+  qid: Q36091
+  lat: 44.98194
+  lon: -93.26917
+  country: US
+  kind: town
+  state: US-MN
+  aliases:
+  - minneapolis
+- id: chevy-chase
+  name: Chevy Chase
+  qid: Q5094454
+  lat: 38.98194
+  lon: -77.08333
+  country: US
+  kind: town
+  state: US-MD
+  aliases:
+  - chevy chase
+- id: palm-beach
+  name: Palm Beach
+  qid: Q695411
+  lat: 26.70556
+  lon: -80.03639
+  country: US
+  kind: town
+  state: US-FL
+  aliases:
+  - palm beach
+- id: seattle
+  name: Seattle
+  qid: Q5083
+  lat: 47.605
+  lon: -122.33
+  country: US
+  kind: town
+  state: US-WA
+  aliases:
+  - seattle
+- id: west-islip
+  name: West Islip
+  qid: Q3459327
+  lat: 40.715
+  lon: -73.2978
+  country: US
+  kind: town
+  state: US-NY
+  aliases:
+  - west islip
+- id: oyster-bay
+  name: Oyster Bay
+  qid: Q129361
+  lat: 40.7594
+  lon: -73.5028
+  country: US
+  kind: town
+  state: US-NY
+  aliases:
+  - oyster bay
+- id: pasadena
+  name: Pasadena
+  qid: Q485176
+  lat: 34.1475
+  lon: -118.14389
+  country: US
+  kind: town
+  state: US-CA
+  aliases:
+  - pasadena
+- id: mount-kisco
+  name: Mount Kisco
+  qid: Q2412514
+  lat: 41.20389
+  lon: -73.73056
+  country: US
+  kind: town
+  state: US-NY
+  aliases:
+  - mount kisco
+- id: north-amherst
+  name: North Amherst
+  qid: Q9050690
+  lat: 42.4061
+  lon: -72.5211
+  country: US
+  kind: town
+  state: US-MA
+  aliases:
+  - north amherst
+- id: atlanta
+  name: Atlanta
+  qid: Q23556
+  lat: 33.75444
+  lon: -84.38972
+  country: US
+  kind: town
+  state: US-GA
+  aliases:
+  - atlanta
+- id: miami
+  name: Miami
+  qid: Q8652
+  lat: 25.77417
+  lon: -80.19361
+  country: US
+  kind: town
+  state: US-FL
+  aliases:
+  - miami
+- id: taos
+  name: Taos
+  qid: Q876315
+  lat: 36.40725
+  lon: -105.57328
+  country: US
+  kind: town
+  state: US-NM
+  aliases:
+  - taos
+- id: kansas-city
+  name: Kansas City
+  qid: Q41819
+  lat: 39.05
+  lon: -94.58333
+  country: US
+  kind: town
+  state: US-MO
+  aliases:
+  - kansas city
+- id: akron
+  name: Akron
+  qid: Q163132
+  lat: 41.07306
+  lon: -81.51778
+  country: US
+  kind: town
+  state: US-OH
+  aliases:
+  - akron
+- id: winnetka
+  name: Winnetka
+  qid: Q1016595
+  lat: 42.10611
+  lon: -87.73778
+  country: US
+  kind: town
+  state: US-IL
+  aliases:
+  - winnetka
+- id: milwaukee
+  name: Milwaukee
+  qid: Q37836
+  lat: 43.05
+  lon: -87.95
+  country: US
+  kind: town
+  state: US-WI
+  aliases:
+  - milwaukee
+- id: gates-mills
+  name: Gates Mills
+  qid: Q2666663
+  lat: 41.5325
+  lon: -81.4106
+  country: US
+  kind: town
+  state: US-OH
+  aliases:
+  - gates mills
+- id: new-orleans
+  name: New Orleans
+  qid: Q34404
+  lat: 29.97611
+  lon: -90.07833
+  country: US
+  kind: town
+  state: US-LA
+  aliases:
+  - new orleans
+- id: sarasota
+  name: Sarasota
+  qid: Q491540
+  lat: 27.33722
+  lon: -82.53528
+  country: US
+  kind: town
+  state: US-FL
+  aliases:
+  - sarasota
+- id: jenkintown
+  name: Jenkintown
+  qid: Q1183952
+  lat: 40.0961
+  lon: -75.1294
+  country: US
+  kind: town
+  state: US-PA
+  aliases:
+  - jenkintown
+- id: cold-spring
+  name: Cold Spring
+  qid: Q1016615
+  lat: 41.4189
+  lon: -73.9544
+  country: US
+  kind: town
+  state: US-NY
+  aliases:
+  - cold spring
+- id: woods-hole
+  name: Woods Hole
+  qid: Q747172
+  lat: 41.5267
+  lon: -70.6631
+  country: US
+  kind: town
+  state: US-MA
+  aliases:
+  - woods hole
+- id: new-haven
+  name: New Haven
+  qid: Q49145
+  lat: 41.30833
+  lon: -72.925
+  country: US
+  kind: town
+  state: US-CT
+  aliases:
+  - new haven
+- id: savannah
+  name: Savannah
+  qid: Q83813
+  lat: 32.05083
+  lon: -81.10389
+  country: US
+  kind: town
+  state: US-GA
+  aliases:
+  - savannah
+- id: owings-mills
+  name: Owings Mills
+  qid: Q755623
+  lat: 39.41054
+  lon: -76.7917
+  country: US
+  kind: town
+  state: US-MD
+  aliases:
+  - owings mills
+- id: cedar-rapids
+  name: Cedar Rapids
+  qid: Q486439
+  lat: 41.98333
+  lon: -91.66861
+  country: US
+  kind: town
+  state: US-IA
+  aliases:
+  - cedar rapids
+- id: sewickley
+  name: Sewickley
+  qid: Q1187224
+  lat: 40.53639
+  lon: -80.18444
+  country: US
+  kind: town
+  state: US-PA
+  aliases:
+  - sewickley
+- id: montclair
+  name: Montclair
+  qid: Q678437
+  lat: 40.8244
+  lon: -74.2123
+  country: US
+  kind: town
+  state: US-NJ
+  aliases:
+  - montclair
+- id: evanston
+  name: Evanston
+  qid: Q462799
+  lat: 42.04722
+  lon: -87.685
+  country: US
+  kind: town
+  state: US-IL
+  aliases:
+  - evanston
+- id: provincetown
+  name: Provincetown
+  qid: Q49154
+  lat: 42.05833
+  lon: -70.17917
+  country: US
+  kind: town
+  state: US-MA
+  aliases:
+  - provincetown
+- id: sedona
+  name: Sedona
+  qid: Q80041
+  lat: 34.86
+  lon: -111.78917
+  country: US
+  kind: town
+  state: US-AZ
+  aliases:
+  - sedona
+- id: dallas
+  name: Dallas
+  qid: Q16557
+  lat: 32.77917
+  lon: -96.80889
+  country: US
+  kind: town
+  state: US-TX
+  aliases:
+  - dallas
+- id: ann-arbor
+  name: Ann Arbor
+  qid: Q485172
+  lat: 42.28139
+  lon: -83.74833
+  country: US
+  kind: town
+  state: US-MI
+  aliases:
+  - ann arbor
+- id: glencoe
+  name: Glencoe
+  qid: Q2482588
+  lat: 42.1314
+  lon: -87.7608
+  country: US
+  kind: town
+  state: US-IL
+  aliases:
+  - glencoe
+- id: newburyport
+  name: Newburyport
+  qid: Q54134
+  lat: 42.8125
+  lon: -70.87722
+  country: US
+  kind: town
+  state: US-MA
+  aliases:
+  - newburyport
+- id: ashtabula
+  name: Ashtabula
+  qid: Q726287
+  lat: 41.87722
+  lon: -80.79694
+  country: US
+  kind: town
+  state: US-OH
+  aliases:
+  - ashtabula
+- id: waite-hill
+  name: Waite Hill
+  qid: Q928980
+  lat: 41.61556
+  lon: -81.38833
+  country: US
+  kind: town
+  state: US-OH
+  aliases:
+  - waite hill
+- id: villanova
+  name: Villanova
+  qid: Q7930873
+  lat: 40.0372
+  lon: -75.3492
+  country: US
+  kind: town
+  state: US-PA
+  aliases:
+  - villanova
+- id: west-chester
+  name: West Chester
+  qid: Q1010244
+  lat: 39.9586
+  lon: -75.605
+  country: US
+  kind: town
+  state: US-PA
+  aliases:
+  - west chester
+- id: houston
+  name: Houston
+  qid: Q16555
+  lat: 29.76278
+  lon: -95.38306
+  country: US
+  kind: town
+  state: US-TX
+  aliases:
+  - houston
+- id: denver
+  name: Denver
+  qid: Q16554
+  lat: 39.73917
+  lon: -104.98472
+  country: US
+  kind: town
+  state: US-CO
+  aliases:
+  - denver
+- id: nashville
+  name: Nashville
+  qid: Q23197
+  lat: 36.16222
+  lon: -86.77444
+  country: US
+  kind: town
+  state: US-TN
+  aliases:
+  - nashville
+- id: indianapolis
+  name: Indianapolis
+  qid: Q6346
+  lat: 39.76861
+  lon: -86.15806
+  country: US
+  kind: town
+  state: US-IN
+  aliases:
+  - indianapolis
+- id: buffalo
+  name: Buffalo
+  qid: Q40435
+  lat: 42.88639
+  lon: -78.87806
+  country: US
+  kind: town
+  state: US-NY
+  aliases:
+  - buffalo
+- id: louisville
+  name: Louisville
+  qid: Q43668
+  lat: 38.25611
+  lon: -85.75139
+  country: US
+  kind: town
+  state: US-KY
+  aliases:
+  - louisville
+- id: fr-saint-omer
+  name: Saint-Omer
+  qid: Q208793
+  lat: 50.74833
+  lon: 2.26083
+  country: FR
+  kind: town
+  aliases:
+  - saint omer
+- id: fr-senlis
+  name: Senlis
+  qid: Q126668
+  lat: 49.20722
+  lon: 2.58667
+  country: FR
+  kind: town
+  aliases:
+  - senlis
+- id: fr-castres
+  name: Castres
+  qid: Q188776
+  lat: 43.60583
+  lon: 2.24
+  country: FR
+  kind: town
+  aliases:
+  - castres
+- id: fr-verdun
+  name: Verdun
+  qid: Q154748
+  lat: 49.15972
+  lon: 5.38278
+  country: FR
+  kind: town
+  aliases:
+  - verdun
+- id: fr-sceaux
+  name: Sceaux
+  qid: Q370498
+  lat: 48.77861
+  lon: 2.29056
+  country: FR
+  kind: town
+  aliases:
+  - sceaux
+- id: fr-lavaur
+  name: Lavaur
+  qid: Q514994
+  lat: 43.69889
+  lon: 1.81889
+  country: FR
+  kind: town
+  aliases:
+  - lavaur
+- id: fr-bernay
+  name: Bernay
+  qid: Q18105
+  lat: 49.08861
+  lon: 0.59833
+  country: FR
+  kind: town
+  aliases:
+  - bernay
+- id: fr-vernon
+  name: Vernon
+  qid: Q236736
+  lat: 49.09167
+  lon: 1.485
+  country: FR
+  kind: town
+  aliases:
+  - vernon
+- id: fr-vitre
+  name: Vitré
+  qid: Q234704
+  lat: 48.12333
+  lon: -1.20944
+  country: FR
+  kind: town
+  aliases:
+  - vitre
+- id: fr-flers
+  name: Flers
+  qid: Q534812
+  lat: 48.74833
+  lon: -0.56944
+  country: FR
+  kind: town
+  aliases:
+  - flers
+- id: fr-peronne
+  name: Péronne
+  qid: Q217768
+  lat: 49.92917
+  lon: 2.9325
+  country: FR
+  kind: town
+  aliases:
+  - peronne
+- id: fr-abbeville
+  name: Abbeville
+  qid: Q28520
+  lat: 50.10528
+  lon: 1.83528
+  country: FR
+  kind: town
+  aliases:
+  - abbeville
+- id: fr-valence
+  name: Valence
+  qid: Q8848
+  lat: 44.9325
+  lon: 4.89083
+  country: FR
+  kind: town
+  aliases:
+  - valence
+- id: fr-rochefort
+  name: Rochefort
+  qid: Q207587
+  lat: 45.94194
+  lon: -0.96694
+  country: FR
+  kind: town
+  aliases:
+  - rochefort
+- id: fr-clamecy
+  name: Clamecy
+  qid: Q213294
+  lat: 47.46
+  lon: 3.51944
+  country: FR
+  kind: town
+  aliases:
+  - clamecy
+- id: fr-saint-etienne
+  name: Saint-Étienne
+  qid: Q42716
+  lat: 45.43389
+  lon: 4.38972
+  country: FR
+  kind: town
+  aliases:
+  - saint etienne
+- id: fr-romans
+  name: Romans-sur-Isère
+  qid: Q239078
+  lat: 45.04556
+  lon: 5.05083
+  country: FR
+  kind: town
+  aliases:
+  - romans
+  - romans sur isere
+- id: fr-saint-claude
+  name: Saint-Claude
+  qid: Q212444
+  lat: 46.38722
+  lon: 5.86333
+  country: FR
+  kind: town
+  aliases:
+  - saint claude
+- id: fr-moulins
+  name: Moulins
+  qid: Q184883
+  lat: 46.56472
+  lon: 3.3325
+  country: FR
+  kind: town
+  aliases:
+  - moulins
+- id: fr-montreuil
+  name: Montreuil
+  qid: Q193370
+  lat: 48.86028
+  lon: 2.44306
+  country: FR
+  kind: town
+  aliases:
+  - montreuil
+- id: fr-port-louis
+  name: Port-Louis
+  qid: Q128223
+  lat: 47.70667
+  lon: -3.35333
+  country: FR
+  kind: town
+  aliases:
+  - port louis
+- id: fr-la-rochelle
+  name: La Rochelle
+  qid: Q82185
+  lat: 46.15944
+  lon: -1.15139
+  country: FR
+  kind: town
+  aliases:
+  - la rochelle
+- id: fr-saint-nazaire
+  name: Saint-Nazaire
+  qid: Q152027
+  lat: 47.27361
+  lon: -2.21389
+  country: FR
+  kind: town
+  aliases:
+  - saint nazaire
+- id: fr-bouxwiller
+  name: Bouxwiller
+  qid: Q22740
+  lat: 48.82528
+  lon: 7.48278
+  country: FR
+  kind: town
+  aliases:
+  - bouxwiller
+- id: fr-vire
+  name: Vire Normandie
+  qid: Q220684
+  lat: 48.83861
+  lon: -0.88917
+  country: FR
+  kind: town
+  aliases:
+  - vire
+  - vire normandie
+- id: fr-cherbourg
+  name: Cherbourg-en-Cotentin
+  qid: Q21008210
+  lat: 49.63889
+  lon: -1.625
+  country: FR
+  kind: town
+  aliases:
+  - cherbourg
+  - cherbourg en cotentin
+- id: fr-hauts-de-bienne
+  name: Hauts-de-Bienne
+  qid: Q21979682
+  lat: 46.52278
+  lon: 6.02306
+  country: FR
+  kind: town
+  aliases:
+  - hauts de bienne
+- id: fr-villeneuve-avignon
+  name: Villeneuve-lès-Avignon
+  qid: Q269113
+  lat: 43.96639
+  lon: 4.79583
+  country: FR
+  kind: town
+  aliases:
+  - villeneuve les avignon
+  - villeneuve lez avignon
+- id: fr-moret
+  name: Moret-Loing-et-Orvanne
+  qid: Q28484568
+  lat: 48.36469
+  lon: 2.82417
+  country: FR
+  kind: town
+  aliases:
+  - moret loing et orvanne
+- id: fr-val-de-moder
+  name: Val-de-Moder
+  qid: Q21979620
+  lat: 48.84528
+  lon: 7.61167
+  country: FR
+  kind: town
+  aliases:
+  - val de moder
+- id: fr-elbeuf
+  name: Elbeuf
+  qid: Q733414
+  lat: 49.28583
+  lon: 1.00833
+  country: FR
+  kind: town
+  aliases:
+  - elbeuf
+  - elbeuf sur seine
+- id: fr-chateau-gontier
+  name: Château-Gontier-sur-Mayenne
+  qid: Q59344205
+  lat: 47.82861
+  lon: -0.70278
+  country: FR
+  kind: town
+  aliases:
+  - chateau gontier sur mayenne
+- id: fr-noyant
+  name: Noyant-Villages
+  qid: Q28003541
+  lat: 47.51278
+  lon: 0.11639
+  country: FR
+  kind: town
+  aliases:
+  - noyant villages
+- id: fr-romorantin
+  name: Romorantin-Lanthenay
+  qid: Q214600
+  lat: 47.35833
+  lon: 1.74278
+  country: FR
+  kind: town
+  aliases:
+  - romorantin lantenay
+  - romorantin lanthenay
+- id: karlsruhe
+  name: Karlsruhe
+  qid: Q1040
+  lat: 49.01667
+  lon: 8.4
+  country: DE
+  kind: town
+  aliases:
+  - karlsruhe
+- id: fort-worth
+  name: Fort Worth
+  qid: Q16558
+  lat: 32.75639
+  lon: -97.3325
+  country: US
+  kind: town
+  state: US-TX
+  aliases:
+  - fort worth
+- id: fr-versailles
+  name: Versailles
+  qid: Q621
+  lat: 48.805
+  lon: 2.135
+  country: FR
+  kind: town
+- id: fr-rouen
+  name: Rouen
+  qid: Q30974
+  lat: 49.44306
+  lon: 1.1025
+  country: FR
+  kind: town
+- id: fr-dijon
+  name: Dijon
+  qid: Q7003
+  lat: 47.32306
+  lon: 5.04194
+  country: FR
+  kind: town
+- id: fr-douai
+  name: Douai
+  qid: Q193826
+  lat: 50.37083
+  lon: 3.07917
+  country: FR
+  kind: town
+- id: fr-lille
+  name: Lille
+  qid: Q648
+  lat: 50.63194
+  lon: 3.0575
+  country: FR
+  kind: town
+- id: fr-besancon
+  name: Besançon
+  qid: Q37776
+  lat: 47.24222
+  lon: 6.02139
+  country: FR
+  kind: town
+- id: fr-troyes
+  name: Troyes
+  qid: Q5489
+  lat: 48.29889
+  lon: 4.07806
+  country: FR
+  kind: town
+- id: fr-chambery
+  name: Chambéry
+  qid: Q165090
+  lat: 45.56639
+  lon: 5.92083
+  country: FR
+  kind: town
+- id: fr-grenoble
+  name: Grenoble
+  qid: Q1289
+  lat: 45.18694
+  lon: 5.72639
+  country: FR
+  kind: town
+- id: fr-caen
+  name: Caen
+  qid: Q41185
+  lat: 49.18139
+  lon: -0.36361
+  country: FR
+  kind: town
+- id: fr-tours
+  name: Tours
+  qid: Q288
+  lat: 47.39278
+  lon: 0.68833
+  country: FR
+  kind: town
+- id: fr-montauban
+  name: Montauban
+  qid: Q172593
+  lat: 44.01722
+  lon: 1.355
+  country: FR
+  kind: town
+- id: fr-rennes
+  name: Rennes
+  qid: Q647
+  lat: 48.11417
+  lon: -1.68083
+  country: FR
+  kind: town
+- id: fr-le-mans
+  name: Le Mans
+  qid: Q1476
+  lat: 48.00417
+  lon: 0.19694
+  country: FR
+  kind: town
+- id: fr-valenciennes
+  name: Valenciennes
+  qid: Q163795
+  lat: 50.35806
+  lon: 3.52333
+  country: FR
+  kind: town
+- id: fr-quimper
+  name: Quimper
+  qid: Q342
+  lat: 47.99583
+  lon: -4.09778
+  country: FR
+  kind: town
+- id: fr-le-puy-en-velay
+  name: Le Puy-en-Velay
+  qid: Q184359
+  lat: 45.04333
+  lon: 3.885
+  country: FR
+  kind: town
+- id: fr-toulouse
+  name: Toulouse
+  qid: Q7880
+  lat: 43.60444
+  lon: 1.44333
+  country: FR
+  kind: town
+- id: fr-chantilly
+  name: Chantilly
+  qid: Q126675
+  lat: 49.18694
+  lon: 2.46083
+  country: FR
+  kind: town
+- id: fr-fontainebleau
+  name: Fontainebleau
+  qid: Q182872
+  lat: 48.40889
+  lon: 2.70167
+  country: FR
+  kind: town
+- id: fr-compiegne
+  name: Compiègne
+  qid: Q180871
+  lat: 49.41417
+  lon: 2.82222
+  country: FR
+  kind: town
+- id: fr-dole
+  name: Dole
+  qid: Q205586
+  lat: 47.09222
+  lon: 5.48972
+  country: FR
+  kind: town
+- id: fr-martigues
+  name: Martigues
+  qid: Q237516
+  lat: 43.40528
+  lon: 5.0475
+  country: FR
+  kind: town
+- id: fr-bourg-en-bresse
+  name: Bourg-en-Bresse
+  qid: Q133069
+  lat: 46.20472
+  lon: 5.22806
+  country: FR
+  kind: town
+- id: fr-autun
+  name: Autun
+  qid: Q190827
+  lat: 46.95111
+  lon: 4.29861
+  country: FR
+  kind: town
+- id: fr-loches
+  name: Loches
+  qid: Q213349
+  lat: 47.12861
+  lon: 0.99528
+  country: FR
+  kind: town
+- id: fr-beauvais
+  name: Beauvais
+  qid: Q174257
+  lat: 49.43417
+  lon: 2.0875
+  country: FR
+  kind: town
+- id: fr-bar-le-duc
+  name: Bar-le-Duc
+  qid: Q185721
+  lat: 48.77167
+  lon: 5.16722
+  country: FR
+  kind: town
+- id: fr-angers
+  name: Angers
+  qid: Q38380
+  lat: 47.47111
+  lon: -0.55194
+  country: FR
+  kind: town
+- id: fr-macon
+  name: Mâcon
+  qid: Q174247
+  lat: 46.30667
+  lon: 4.83194
+  country: FR
+  kind: town
+- id: fr-avignon
+  name: Avignon
+  qid: Q6397
+  lat: 43.94861
+  lon: 4.80833
+  country: FR
+  kind: town
+- id: fr-fecamp
+  name: Fécamp
+  qid: Q269732
+  lat: 49.7575
+  lon: 0.37917
+  country: FR
+  kind: town
+- id: fr-soissons
+  name: Soissons
+  qid: Q167152
+  lat: 49.38111
+  lon: 3.3225
+  country: FR
+  kind: town
+- id: fr-narbonne
+  name: Narbonne
+  qid: Q6555
+  lat: 43.18472
+  lon: 3.00361
+  country: FR
+  kind: town
+- id: fr-laval
+  name: Laval
+  qid: Q184154
+  lat: 48.07278
+  lon: -0.77
+  country: FR
+  kind: town
+- id: fr-charlieu
+  name: Charlieu
+  qid: Q688187
+  lat: 46.15944
+  lon: 4.17194
+  country: FR
+  kind: town
+- id: fr-beaune
+  name: Beaune
+  qid: Q16121
+  lat: 47.02417
+  lon: 4.83889
+  country: FR
+  kind: town
+- id: fr-dieppe
+  name: Dieppe
+  qid: Q183557
+  lat: 49.925
+  lon: 1.075
+  country: FR
+  kind: town
+- id: fr-carcassonne
+  name: Carcassonne
+  qid: Q6582
+  lat: 43.21583
+  lon: 2.35139
+  country: FR
+  kind: town
+- id: fr-noyon
+  name: Noyon
+  qid: Q49831
+  lat: 49.58111
+  lon: 2.99889
+  country: FR
+  kind: town
+- id: fr-epinal
+  name: Epinal
+  qid: Q173695
+  lat: 48.17361
+  lon: 6.45167
+  country: FR
+  kind: town
+- id: fr-nimes
+  name: Nîmes
+  qid: Q42807
+  lat: 43.83833
+  lon: 4.35972
+  country: FR
+  kind: town
+- id: fr-creil
+  name: Creil
+  qid: Q331087
+  lat: 49.25778
+  lon: 2.48278
+  country: FR
+  kind: town
+- id: fr-clermont-ferrand
+  name: Clermont-Ferrand
+  qid: Q42168
+  lat: 45.77972
+  lon: 3.08694
+  country: FR
+  kind: town
+- id: fr-rueil-malmaison
+  name: Rueil-Malmaison
+  qid: Q193920
+  lat: 48.87778
+  lon: 2.18833
+  country: FR
+  kind: town
+- id: fr-rodez
+  name: Rodez
+  qid: Q188780
+  lat: 44.35
+  lon: 2.57417
+  country: FR
+  kind: town
+- id: fr-vendome
+  name: Vendôme
+  qid: Q214575
+  lat: 47.79278
+  lon: 1.06556
+  country: FR
+  kind: town
+- id: fr-perpignan
+  name: Perpignan
+  qid: Q6730
+  lat: 42.6975
+  lon: 2.89472
+  country: FR
+  kind: town
+- id: fr-blerancourt
+  name: Blérancourt
+  qid: Q669867
+  lat: 49.51611
+  lon: 3.15056
+  country: FR
+  kind: town
+- id: fr-bayeux
+  name: Bayeux
+  qid: Q183910
+  lat: 49.27861
+  lon: -0.70389
+  country: FR
+  kind: town
+- id: fr-villefranche-sur-saone
+  name: Villefranche-sur-Saône
+  qid: Q208770
+  lat: 45.98944
+  lon: 4.71972
+  country: FR
+  kind: town
+- id: fr-remiremont
+  name: Remiremont
+  qid: Q504853
+  lat: 48.01694
+  lon: 6.59
+  country: FR
+  kind: town
+- id: fr-pont-aven
+  name: Pont-Aven
+  qid: Q238377
+  lat: 47.85556
+  lon: -3.74722
+  country: FR
+  kind: town
+- id: fr-auxerre
+  name: Auxerre
+  qid: Q167600
+  lat: 47.7975
+  lon: 3.56694
+  country: FR
+  kind: town
+- id: fr-eu
+  name: Eu
+  qid: Q211593
+  lat: 50.04722
+  lon: 1.41972
+  country: FR
+  kind: town
+- id: fr-saint-brieuc
+  name: Saint-Brieuc
+  qid: Q29234
+  lat: 48.51361
+  lon: -2.76028
+  country: FR
+  kind: town
+- id: fr-chalons-en-champagne
+  name: Châlons-en-Champagne
+  qid: Q47135
+  lat: 48.95667
+  lon: 4.36444
+  country: FR
+  kind: town
+- id: fr-aix-en-provence
+  name: Aix-en-Provence
+  qid: Q47465
+  lat: 43.52778
+  lon: 5.44556
+  country: FR
+  kind: town
+- id: fr-saint-lo
+  name: Saint-Lô
+  qid: Q181704
+  lat: 49.11444
+  lon: -1.09167
+  country: FR
+  kind: town
+- id: fr-blois
+  name: Blois
+  qid: Q160927
+  lat: 47.59306
+  lon: 1.32722
+  country: FR
+  kind: town
+- id: fr-saint-tropez
+  name: Saint-Tropez
+  qid: Q1813
+  lat: 43.26972
+  lon: 6.63861
+  country: FR
+  kind: town
+- id: fr-la-roche-sur-yon
+  name: La Roche-sur-Yon
+  qid: Q190118
+  lat: 46.66972
+  lon: -1.42778
+  country: FR
+  kind: town
+- id: fr-chateauroux
+  name: Châteauroux
+  qid: Q174251
+  lat: 46.80972
+  lon: 1.69028
+  country: FR
+  kind: town
+- id: fr-orleans
+  name: Orléans
+  qid: Q6548
+  lat: 47.90222
+  lon: 1.90417
+  country: FR
+  kind: town
+- id: fr-libourne
+  name: Libourne
+  qid: Q6544
+  lat: 44.91528
+  lon: -0.24389
+  country: FR
+  kind: town
+- id: fr-l-isle-adam
+  name: L'Isle-Adam
+  qid: Q911450
+  lat: 49.11111
+  lon: 2.22278
+  country: FR
+  kind: town
+- id: fr-saint-vaast-la-hougue
+  name: Saint-Vaast-la-Hougue
+  qid: Q627585
+  lat: 49.58806
+  lon: -1.2675
+  country: FR
+  kind: town
+- id: fr-nancy
+  name: Nancy
+  qid: Q40898
+  lat: 48.69278
+  lon: 6.18361
+  country: FR
+  kind: town
+- id: fr-arbois
+  name: Arbois
+  qid: Q330888
+  lat: 46.90278
+  lon: 5.77389
+  country: FR
+  kind: town
+- id: fr-colmar
+  name: Colmar
+  qid: Q130994
+  lat: 48.08111
+  lon: 7.355
+  country: FR
+  kind: town
+- id: fr-vannes
+  name: Vannes
+  qid: Q6593
+  lat: 47.655
+  lon: -2.76167
+  country: FR
+  kind: town
+- id: fr-salins-les-bains
+  name: Salins-les-Bains
+  qid: Q820042
+  lat: 46.94111
+  lon: 5.87833
+  country: FR
+  kind: town
+- id: fr-paray-le-monial
+  name: Paray-le-Monial
+  qid: Q654255
+  lat: 46.45111
+  lon: 4.11944
+  country: FR
+  kind: town
+- id: fr-sens
+  name: Sens
+  qid: Q212420
+  lat: 48.19722
+  lon: 3.28333
+  country: FR
+  kind: town
+- id: fr-carpentras
+  name: Carpentras
+  qid: Q202560
+  lat: 44.055
+  lon: 5.04806
+  country: FR
+  kind: town
+- id: fr-saint-quentin
+  name: Saint-Quentin
+  qid: Q182744
+  lat: 49.84778
+  lon: 3.28556
+  country: FR
+  kind: town
+- id: fr-gray
+  name: Gray
+  qid: Q265332
+  lat: 47.44417
+  lon: 5.59139
+  country: FR
+  kind: town
+- id: fr-meudon
+  name: Meudon
+  qid: Q234735
+  lat: 48.8075
+  lon: 2.24028
+  country: FR
+  kind: town
+- id: fr-ornans
+  name: Ornans
+  qid: Q499537
+  lat: 47.10528
+  lon: 6.14306
+  country: FR
+  kind: town
+- id: fr-bourges
+  name: Bourges
+  qid: Q132404
+  lat: 47.07944
+  lon: 2.39583
+  country: FR
+  kind: town
+- id: fr-bry-sur-marne
+  name: Bry-sur-Marne
+  qid: Q369954
+  lat: 48.84111
+  lon: 2.52222
+  country: FR
+  kind: town
+- id: fr-nevers
+  name: Nevers
+  qid: Q166997
+  lat: 46.9925
+  lon: 3.15667
+  country: FR
+  kind: town
+- id: fr-cambrai
+  name: Cambrai
+  qid: Q181285
+  lat: 50.17583
+  lon: 3.23472
+  country: FR
+  kind: town
+- id: fr-lisieux
+  name: Lisieux
+  qid: Q188743
+  lat: 49.14556
+  lon: 0.22556
+  country: FR
+  kind: town
+- id: fr-cosne-cours-sur-loire
+  name: Cosne-Cours-sur-Loire
+  qid: Q476253
+  lat: 47.41028
+  lon: 2.925
+  country: FR
+  kind: town
+- id: fr-nemours
+  name: Nemours
+  qid: Q321067
+  lat: 48.26861
+  lon: 2.69361
+  country: FR
+  kind: town
+- id: fr-charleville-mezieres
+  name: Charleville-Mézières
+  qid: Q47383
+  lat: 49.76
+  lon: 4.71944
+  country: FR
+  kind: town
+- id: fr-arles
+  name: Arles
+  qid: Q48292
+  lat: 43.67694
+  lon: 4.62861
+  country: FR
+  kind: town
+- id: fr-saint-cloud
+  name: Saint-Cloud
+  qid: Q189153
+  lat: 48.84639
+  lon: 2.21528
+  country: FR
+  kind: town
+- id: fr-dunkerque
+  name: Dunkerque
+  qid: Q45797
+  lat: 51.03778
+  lon: 2.37639
+  country: FR
+  kind: town
+- id: fr-evreux
+  name: Evreux
+  qid: Q171800
+  lat: 49.02333
+  lon: 1.1525
+  country: FR
+  kind: town
+- id: fr-villeneuve-d-ascq
+  name: Villeneuve d'Ascq
+  qid: Q43295
+  lat: 50.62278
+  lon: 3.14417
+  country: FR
+  kind: town
+- id: fr-la-chatre
+  name: La Châtre
+  qid: Q213313
+  lat: 46.58222
+  lon: 1.98722
+  country: FR
+  kind: town
+- id: fr-ceret
+  name: Céret
+  qid: Q6643
+  lat: 42.48806
+  lon: 2.75139
+  country: FR
+  kind: town
+- id: fr-chartres
+  name: Chartres
+  qid: Q130272
+  lat: 48.44667
+  lon: 1.48833
+  country: FR
+  kind: town
+- id: fr-voiron
+  name: Voiron
+  qid: Q238205
+  lat: 45.36333
+  lon: 5.59
+  country: FR
+  kind: town
+- id: fr-menton
+  name: Menton
+  qid: Q180083
+  lat: 43.77472
+  lon: 7.49972
+  country: FR
+  kind: town
+- id: fr-beziers
+  name: Béziers
+  qid: Q174019
+  lat: 43.34333
+  lon: 3.21611
+  country: FR
+  kind: town
+- id: fr-agen
+  name: Agen
+  qid: Q6625
+  lat: 44.20306
+  lon: 0.61861
+  country: FR
+  kind: town
+- id: fr-louviers
+  name: Louviers
+  qid: Q474480
+  lat: 49.21528
+  lon: 1.16556
+  country: FR
+  kind: town
+- id: fr-bourbon-lancy
+  name: Bourbon-Lancy
+  qid: Q829308
+  lat: 46.61944
+  lon: 3.77333
+  country: FR
+  kind: town
+- id: fr-chalon-sur-saone
+  name: Chalon-sur-Saône
+  qid: Q203645
+  lat: 46.78111
+  lon: 4.85389
+  country: FR
+  kind: town
+- id: fr-montargis
+  name: Montargis
+  qid: Q212352
+  lat: 47.99694
+  lon: 2.7325
+  country: FR
+  kind: town
+- id: fr-roubaix
+  name: Roubaix
+  qid: Q34001
+  lat: 50.69
+  lon: 3.18167
+  country: FR
+  kind: town
+- id: fr-perigueux
+  name: Périgueux
+  qid: Q6588
+  lat: 45.18417
+  lon: 0.71806
+  country: FR
+  kind: town
+- id: fr-alencon
+  name: Alençon
+  qid: Q181269
+  lat: 48.42972
+  lon: 0.09194
+  country: FR
+  kind: town
+- id: fr-tournus
+  name: Tournus
+  qid: Q501900
+  lat: 46.56167
+  lon: 4.91222
+  country: FR
+  kind: town
+- id: fr-le-cateau-cambresis
+  name: Le Cateau-Cambrésis
+  qid: Q329103
+  lat: 50.10528
+  lon: 3.54111
+  country: FR
+  kind: town
+- id: fr-charolles
+  name: Charolles
+  qid: Q213509
+  lat: 46.43444
+  lon: 4.27528
+  country: FR
+  kind: town
+- id: fr-soullans
+  name: Soullans
+  qid: Q1413483
+  lat: 46.79583
+  lon: -1.9
+  country: FR
+  kind: town
+- id: fr-auxonne
+  name: Auxonne
+  qid: Q20161
+  lat: 47.19389
+  lon: 5.38778
+  country: FR
+  kind: town
+- id: fr-bastia
+  name: Bastia
+  qid: Q134698
+  lat: 42.7
+  lon: 9.44944
+  country: FR
+  kind: town
+- id: fr-bayonne
+  name: Bayonne
+  qid: Q134674
+  lat: 43.4925
+  lon: -1.47639
+  country: FR
+  kind: town
+- id: fr-hyeres
+  name: Hyères
+  qid: Q192574
+  lat: 43.11889
+  lon: 6.12861
+  country: FR
+  kind: town
+- id: fr-denain
+  name: Denain
+  qid: Q212959
+  lat: 50.32861
+  lon: 3.395
+  country: FR
+  kind: town
+- id: fr-saint-remy-de-provence
+  name: Saint-Rémy-de-Provence
+  qid: Q221507
+  lat: 43.78944
+  lon: 4.83167
+  country: FR
+  kind: town
+- id: fr-meaux
+  name: Meaux
+  qid: Q207620
+  lat: 48.95944
+  lon: 2.88778
+  country: FR
+  kind: town
+- id: fr-saint-amand-les-eaux
+  name: Saint-Amand-les-Eaux
+  qid: Q626309
+  lat: 50.44806
+  lon: 3.42694
+  country: FR
+  kind: town
+- id: fr-tulle
+  name: Tulle
+  qid: Q157713
+  lat: 45.26778
+  lon: 1.77056
+  country: FR
+  kind: town
+- id: fr-montpellier
+  name: Montpellier
+  qid: Q6441
+  lat: 43.61092
+  lon: 3.87723
+  country: FR
+  kind: town
+- id: fr-tarbes
+  name: Tarbes
+  qid: Q184023
+  lat: 43.23278
+  lon: 0.07444
+  country: FR
+  kind: town
+- id: fr-cagnes-sur-mer
+  name: Cagnes-sur-Mer
+  qid: Q193832
+  lat: 43.66361
+  lon: 7.14833
+  country: FR
+  kind: town
+- id: fr-hazebrouck
+  name: Hazebrouck
+  qid: Q11131
+  lat: 50.72444
+  lon: 2.53833
+  country: FR
+  kind: town
+- id: fr-chateau-thierry
+  name: Château-Thierry
+  qid: Q194145
+  lat: 49.04639
+  lon: 3.40306
+  country: FR
+  kind: town
+- id: fr-villers-cotterets
+  name: Villers-Cotterets
+  qid: Q213883
+  lat: 49.25306
+  lon: 3.09028
+  country: FR
+  kind: town
+- id: fr-bourgoin-jallieu
+  name: Bourgoin-Jallieu
+  qid: Q208893
+  lat: 45.59083
+  lon: 5.27917
+  country: FR
+  kind: town
+- id: fr-thonon-les-bains
+  name: Thonon-les-Bains
+  qid: Q206165
+  lat: 46.37056
+  lon: 6.47972
+  country: FR
+  kind: town
+- id: fr-brest
+  name: Brest
+  qid: Q12193
+  lat: 48.39056
+  lon: -4.48611
+  country: FR
+  kind: town
+- id: fr-pontoise
+  name: Pontoise
+  qid: Q201352
+  lat: 49.05083
+  lon: 2.10083
+  country: FR
+  kind: town
+- id: fr-granville
+  name: Granville
+  qid: Q333559
+  lat: 48.83806
+  lon: -1.58694
+  country: FR
+  kind: town
+- id: fr-langres
+  name: Langres
+  qid: Q203293
+  lat: 47.8625
+  lon: 5.33306
+  country: FR
+  kind: town
+- id: fr-metz
+  name: Metz
+  qid: Q22690
+  lat: 49.11972
+  lon: 6.17694
+  country: FR
+  kind: town
+- id: fr-le-creusot
+  name: Le Creusot
+  qid: Q329664
+  lat: 46.80056
+  lon: 4.44028
+  country: FR
+  kind: town
+- id: fr-brive-la-gaillarde
+  name: Brive-la-Gaillarde
+  qid: Q6393
+  lat: 45.15889
+  lon: 1.53306
+  country: FR
+  kind: town
+- id: fr-cognac
+  name: Cognac
+  qid: Q285
+  lat: 45.69583
+  lon: -0.32917
+  country: FR
+  kind: town
+- id: fr-niort
+  name: Niort
+  qid: Q184159
+  lat: 46.325
+  lon: -0.46222
+  country: FR
+  kind: town
+- id: fr-riom
+  name: Riom
+  qid: Q207575
+  lat: 45.89361
+  lon: 3.1125
+  country: FR
+  kind: town
+- id: fr-biot
+  name: Biot
+  qid: Q243012
+  lat: 43.62861
+  lon: 7.09556
+  country: FR
+  kind: town
+- id: fr-sainte-menehould
+  name: Sainte-Menehould
+  qid: Q213307
+  lat: 49.09
+  lon: 4.89722
+  country: FR
+  kind: town
+- id: fr-varzy
+  name: Varzy
+  qid: Q27934
+  lat: 47.35889
+  lon: 3.38639
+  country: FR
+  kind: town
+- id: fr-pont-audemer
+  name: Pont-Audemer
+  qid: Q367667
+  lat: 49.35417
+  lon: 0.51389
+  country: FR
+  kind: town
+- id: fr-argenteuil
+  name: Argenteuil
+  qid: Q181946
+  lat: 48.94778
+  lon: 2.24889
+  country: FR
+  kind: town
+- id: fr-mantes-la-jolie
+  name: Mantes-la-Jolie
+  qid: Q207253
+  lat: 48.99056
+  lon: 1.71667
+  country: FR
+  kind: town
+- id: fr-les-sables-d-olonne
+  name: Les Sables d'Olonne
+  qid: Q211923
+  lat: 46.5
+  lon: -1.78333
+  country: FR
+  kind: town
+- id: fr-vesoul
+  name: Vesoul
+  qid: Q203309
+  lat: 47.62222
+  lon: 6.15528
+  country: FR
+  kind: town
+- id: fr-roanne
+  name: Roanne
+  qid: Q3581
+  lat: 46.03611
+  lon: 4.06806
+  country: FR
+  kind: town
+- id: fr-belfort
+  name: Belfort
+  qid: Q171545
+  lat: 47.6375
+  lon: 6.86278
+  country: FR
+  kind: town
+- id: fr-cassel
+  name: Cassel
+  qid: Q11160
+  lat: 50.8
+  lon: 2.48722
+  country: FR
+  kind: town
+- id: fr-melun
+  name: Melun
+  qid: Q41139
+  lat: 48.53972
+  lon: 2.65917
+  country: FR
+  kind: town
+- id: fr-cholet
+  name: Cholet
+  qid: Q185066
+  lat: 47.05889
+  lon: -0.87972
+  country: FR
+  kind: town
+- id: fr-auch
+  name: Auch
+  qid: Q181725
+  lat: 43.64528
+  lon: 0.58861
+  country: FR
+  kind: town
+- id: fr-annecy
+  name: Annecy
+  qid: Q50189
+  lat: 45.89917
+  lon: 6.12944
+  country: FR
+  kind: town
+- id: fr-toulon
+  name: Toulon
+  qid: Q44160
+  lat: 43.125
+  lon: 5.93056
+  country: FR
+  kind: town
+- id: fr-arras
+  name: Arras
+  qid: Q131329
+  lat: 50.28917
+  lon: 2.78
+  country: FR
+  kind: town
+- id: fr-vizille
+  name: Vizille
+  qid: Q636262
+  lat: 45.07833
+  lon: 5.77194
+  country: FR
+  kind: town
+- id: fr-digne-les-bains
+  name: Digne-les-Bains
+  qid: Q181306
+  lat: 44.0925
+  lon: 6.23556
+  country: FR
+  kind: town
+- id: fr-ecouen
+  name: Ecouen
+  qid: Q273695
+  lat: 49.01861
+  lon: 2.38111
+  country: FR
+  kind: town
+- id: fr-bagnols-sur-ceze
+  name: Bagnols-sur-Cèze
+  qid: Q274183
+  lat: 44.1625
+  lon: 4.62
+  country: FR
+  kind: town
+- id: fr-montbrison
+  name: Montbrison
+  qid: Q213288
+  lat: 45.6075
+  lon: 4.06528
+  country: FR
+  kind: town
+- id: fr-saint-amand-montrond
+  name: Saint-Amand-Montrond
+  qid: Q209109
+  lat: 46.72278
+  lon: 2.505
+  country: FR
+  kind: town
+- id: fr-maubeuge
+  name: Maubeuge
+  qid: Q138648
+  lat: 50.27694
+  lon: 3.9725
+  country: FR
+  kind: town
+- id: fr-dreux
+  name: Dreux
+  qid: Q142410
+  lat: 48.73639
+  lon: 1.36556
+  country: FR
+  kind: town
+- id: fr-concarneau
+  name: Concarneau
+  qid: Q17393
+  lat: 47.87528
+  lon: -3.91889
+  country: FR
+  kind: town
+- id: fr-les-andelys
+  name: Les Andelys
+  qid: Q209770
+  lat: 49.24556
+  lon: 1.41167
+  country: FR
+  kind: town
+- id: fr-nerac
+  name: Nérac
+  qid: Q210769
+  lat: 44.13611
+  lon: 0.33944
+  country: FR
+  kind: town
+- id: fr-plombieres-les-bains
+  name: Plombières-les-Bains
+  qid: Q632969
+  lat: 47.96639
+  lon: 6.46306
+  country: FR
+  kind: town
+- id: fr-honfleur
+  name: Honfleur
+  qid: Q231720
+  lat: 49.41889
+  lon: 0.23306
+  country: FR
+  kind: town
+- id: fr-calais
+  name: Calais
+  qid: Q6454
+  lat: 50.9475
+  lon: 1.85556
+  country: FR
+  kind: town
+- id: fr-tourcoing
+  name: Tourcoing
+  qid: Q182481
+  lat: 50.7225
+  lon: 3.16028
+  country: FR
+  kind: town
+- id: fr-poitiers
+  name: Poitiers
+  qid: Q6616
+  lat: 46.58111
+  lon: 0.33528
+  country: FR
+  kind: town
+- id: fr-saint-malo
+  name: Saint-Malo
+  qid: Q163108
+  lat: 48.64944
+  lon: -2.02611
+  country: FR
+  kind: town
+- id: fr-lons-le-saunier
+  name: Lons-le-Saunier
+  qid: Q203529
+  lat: 46.67444
+  lon: 5.55389
+  country: FR
+  kind: town
+- id: fr-marly-le-roi
+  name: Marly-le-Roi
+  qid: Q656505
+  lat: 48.86694
+  lon: 2.09417
+  country: FR
+  kind: town
+- id: fr-nuits-saint-georges
+  name: Nuits-Saint-Georges
+  qid: Q16622
+  lat: 47.1375
+  lon: 4.95028
+  country: FR
+  kind: town
+- id: fr-brunoy
+  name: Brunoy
+  qid: Q212541
+  lat: 48.69806
+  lon: 2.50333
+  country: FR
+  kind: town
+- id: fr-chateauneuf-sur-loire
+  name: Châteauneuf-sur-Loire
+  qid: Q819934
+  lat: 47.86528
+  lon: 2.22222
+  country: FR
+  kind: town
+- id: fr-crecy-la-chapelle
+  name: Crécy-la-Chapelle
+  qid: Q839527
+  lat: 48.85889
+  lon: 2.9075
+  country: FR
+  kind: town
+- id: fr-chinon
+  name: Chinon
+  qid: Q194138
+  lat: 47.16694
+  lon: 0.24278
+  country: FR
+  kind: town
+- id: fr-saint-die-des-vosges
+  name: Saint-Dié-des-Vosges
+  qid: Q34427
+  lat: 48.28417
+  lon: 6.94917
+  country: FR
+  kind: town
+- id: fr-nogent-le-rotrou
+  name: Nogent-le-Rotrou
+  qid: Q214432
+  lat: 48.32167
+  lon: 0.82167
+  country: FR
+  kind: town
+- id: fr-louhans-chateaurenaud
+  name: Louhans-Châteaurenaud
+  qid: Q460787
+  lat: 46.62639
+  lon: 5.22472
+  country: FR
+  kind: town
+- id: fr-epernay
+  name: Epernay
+  qid: Q205537
+  lat: 49.04
+  lon: 3.95917
+  country: FR
+  kind: town
+- id: fr-albertville
+  name: Albertville
+  qid: Q159469
+  lat: 45.67583
+  lon: 6.3925
+  country: FR
+  kind: town
+- id: fr-saumur
+  name: Saumur
+  qid: Q193821
+  lat: 47.25917
+  lon: -0.07806
+  country: FR
+  kind: town
+- id: fr-saverne
+  name: Saverne
+  qid: Q22741
+  lat: 48.74139
+  lon: 7.36194
+  country: FR
+  kind: town
+- id: fr-aurillac
+  name: Aurillac
+  qid: Q174234
+  lat: 44.92528
+  lon: 2.43972
+  country: FR
+  kind: town
+- id: fr-limoges
+  name: Limoges
+  qid: Q45656
+  lat: 45.83444
+  lon: 1.26167
+  country: FR
+  kind: town
+- id: fr-mirande
+  name: Mirande
+  qid: Q501104
+  lat: 43.51472
+  lon: 0.40417
+  country: FR
+  kind: town
+- id: fr-pithiviers
+  name: Pithiviers
+  qid: Q217159
+  lat: 48.17194
+  lon: 2.25194
+  country: FR
+  kind: town
+- id: fr-luneville
+  name: Lunéville
+  qid: Q208794
+  lat: 48.58944
+  lon: 6.50167
+  country: FR
+  kind: town
+- id: fr-bagneres-de-bigorre
+  name: Bagnères-de-Bigorre
+  qid: Q208264
+  lat: 43.06417
+  lon: 0.14972
+  country: FR
+  kind: town
+- id: fr-avallon
+  name: Avallon
+  qid: Q207572
+  lat: 47.49
+  lon: 3.90833
+  country: FR
+  kind: town
+- id: fr-martainville-epreville
+  name: Martainville-Epreville
+  qid: Q289329
+  lat: 49.46
+  lon: 1.29111
+  country: FR
+  kind: town
+- id: fr-issoudun
+  name: Issoudun
+  qid: Q210772
+  lat: 46.94806
+  lon: 1.99333
+  country: FR
+  kind: town
+- id: fr-champlitte
+  name: Champlitte
+  qid: Q833791
+  lat: 47.61611
+  lon: 5.51417
+  country: FR
+  kind: town
+- id: fr-sarlat-la-caneda
+  name: Sarlat-la-Canéda
+  qid: Q6381
+  lat: 44.89
+  lon: 1.21667
+  country: FR
+  kind: town
+- id: fr-montmorency
+  name: Montmorency
+  qid: Q316891
+  lat: 48.98972
+  lon: 2.32194
+  country: FR
+  kind: town
+- id: fr-antibes
+  name: Antibes
+  qid: Q126898
+  lat: 43.58
+  lon: 7.12306
+  country: FR
+  kind: town
+- id: fr-rochechouart
+  name: Rochechouart
+  qid: Q383152
+  lat: 45.82306
+  lon: 0.82083
+  country: FR
+  kind: town
+- id: fr-lagny-sur-marne
+  name: Lagny-sur-Marne
+  qid: Q9155
+  lat: 48.87806
+  lon: 2.70667
+  country: FR
+  kind: town
+- id: fr-barcelonnette
+  name: Barcelonnette
+  qid: Q207577
+  lat: 44.38583
+  lon: 6.6525
+  country: FR
+  kind: town
+- id: fr-pontarlier
+  name: Pontarlier
+  qid: Q214540
+  lat: 46.90611
+  lon: 6.35472
+  country: FR
+  kind: town
+- id: fr-lezoux
+  name: Lezoux
+  qid: Q1221375
+  lat: 45.8275
+  lon: 3.38
+  country: FR
+  kind: town
+- id: fr-gueret
+  name: Guéret
+  qid: Q188511
+  lat: 46.17056
+  lon: 1.86833
+  country: FR
+  kind: town
+- id: fr-pointe-a-pitre
+  name: Pointe-à-Pitre
+  qid: Q335322
+  lat: 16.24111
+  lon: -61.53306
+  country: FR
+  kind: town
+- id: fr-mehun-sur-yevre
+  name: Mehun-sur-Yèvre
+  qid: Q606352
+  lat: 47.14528
+  lon: 2.21583
+  country: FR
+  kind: town
+- id: fr-varennes-en-argonne
+  name: Varennes-en-Argonne
+  qid: Q59220
+  lat: 49.22806
+  lon: 5.03583
+  country: FR
+  kind: town
+- id: fr-sampigny
+  name: Sampigny
+  qid: Q816511
+  lat: 48.825
+  lon: 5.51139
+  country: FR
+  kind: town
+- id: fr-cayenne
+  name: Cayenne
+  qid: Q44401
+  lat: 4.93861
+  lon: -52.335
+  country: FR
+  kind: town
+- id: fr-vallauris
+  name: Vallauris
+  qid: Q234205
+  lat: 43.57972
+  lon: 7.05333
+  country: FR
+  kind: town
+- id: fr-cambo-les-bains
+  name: Cambo-les-Bains
+  qid: Q197014
+  lat: 43.35778
+  lon: -1.40167
+  country: FR
+  kind: town
+- id: fr-saint-ouen-sur-seine
+  name: Saint-Ouen-sur-Seine
+  qid: Q208889
+  lat: 48.90694
+  lon: 2.33306
+  country: FR
+  kind: town
+- id: fr-boulogne-sur-mer
+  name: Boulogne-sur-Mer
+  qid: Q81997
+  lat: 50.72556
+  lon: 1.61389
+  country: FR
+  kind: town
+- id: fr-vaucouleurs
+  name: Vaucouleurs
+  qid: Q59221
+  lat: 48.60167
+  lon: 5.665
+  country: FR
+  kind: town
+- id: fr-villefranche-sur-mer
+  name: Villefranche-sur-Mer
+  qid: Q207080
+  lat: 43.70417
+  lon: 7.31167
+  country: FR
+  kind: town
+- id: fr-mer
+  name: Mer
+  qid: Q732823
+  lat: 47.69861
+  lon: 1.50778
+  country: FR
+  kind: town
+- id: fr-issy-les-moulineaux
+  name: Issy-les-Moulineaux
+  qid: Q135265
+  lat: 48.82306
+  lon: 2.26917
+  country: FR
+  kind: town
+- id: fr-doullens
+  name: Doullens
+  qid: Q69055
+  lat: 50.15667
+  lon: 2.34028
+  country: FR
+  kind: town
+- id: fr-albi
+  name: Albi
+  qid: Q132801
+  lat: 43.92806
+  lon: 2.14583
+  country: FR
+  kind: town
+- id: fr-ajaccio
+  name: Ajaccio
+  qid: Q40104
+  lat: 41.92556
+  lon: 8.73639
+  country: FR
+  kind: town
+- id: fr-bergues
+  name: Bergues
+  qid: Q244934
+  lat: 50.96861
+  lon: 2.43417
+  country: FR
+  kind: town
+- id: fr-etampes
+  name: Étampes
+  qid: Q205584
+  lat: 48.435
+  lon: 2.16222
+  country: FR
+  kind: town
+- id: fr-mulhouse
+  name: Mulhouse
+  qid: Q79815
+  lat: 47.74861
+  lon: 7.33917
+  country: FR
+  kind: town
+- id: fr-draguignan
+  name: Draguignan
+  qid: Q194141
+  lat: 43.53944
+  lon: 6.46611
+  country: FR
+  kind: town
+- id: fr-cahors
+  name: Cahors
+  qid: Q23047
+  lat: 44.4475
+  lon: 1.44056
+  country: FR
+  kind: town
+- id: fr-laon
+  name: Laon
+  qid: Q167141
+  lat: 49.56444
+  lon: 3.62056
+  country: FR
+  kind: town
+- id: fr-sete
+  name: Sète
+  qid: Q191141
+  lat: 43.40444
+  lon: 3.69667
+  country: FR
+  kind: town
+- id: fr-pont-saint-esprit
+  name: Pont-Saint-Esprit
+  qid: Q243074
+  lat: 44.25639
+  lon: 4.64833
+  country: FR
+  kind: town
+- id: fr-gien
+  name: Gien
+  qid: Q475599
+  lat: 47.69806
+  lon: 2.625
+  country: FR
+  kind: town

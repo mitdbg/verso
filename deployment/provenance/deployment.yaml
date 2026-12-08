@@ -1,0 +1,54 @@
+name: provenance
+description: >
+  Paintings lost or moved in the Second World War, and what later records say
+  about them (PACT provenance-deployment). Publishes US National Archives
+  property cards, Wikidata items that state a wartime number, museum paintings
+  with their ownership events, and dealer ledger entries as document versions,
+  and checks them against each other with the Concord pack wartime_provenance.
+  Every approved check is deterministic and makes no model call.
+
+schema_dir: schemas
+source_registry: source_registry.yaml
+
+# The database is the deployment's own PostgreSQL server (provenance-pg on the host).
+postgres:
+  dsn: ${OKG_DSN}
+
+# Publishing 1.5 million more documents runs single statements past the 900 s default
+# (lane m2 run r9 review: r8 took 507 s for 535,908 nodes). The publish is one transaction.
+publisher:
+  hard_statement_timeout_seconds: 7200
+
+modules:
+  - document_versions
+  - concord
+  - compliance
+  - packs:wartime_provenance
+
+module_providers:
+  packs: pack_modules
+
+release:
+  channel: dev
+  kind: standalone
+
+nomos:
+  rollout:
+    status: deferred
+    reason: >-
+      A research deployment on one host, used to prepare a demonstration. It has
+      no outside users and holds public records only.
+    owner:
+      name: provenance
+      contact: provenance@okg.example
+    review_by: "2027-03-01"
+
+concord:
+  rules: graph
+  packs: [wartime_provenance]
+  compiler: concord-general
+  store: provenance
+  options:
+    check_plugins: provenance_checks.plugins:PLUGINS
+    packages: [provenance_checks]
+    model: stand_in
