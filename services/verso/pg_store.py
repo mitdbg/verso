@@ -768,18 +768,23 @@ class PgWorkFinder:
                     {
                         "id": r["id"],
                         "title": r["title"] or "Untitled",
-                        "artist": r["artist"] or "",
+                        "artist": r["artist"] or None,
                         "artist_note": r["artist_note"] or "",
+                        "catalogue_name": (r["artist_note"] or None) if not r["artist"] else None,
                         "kind": r["primary_kind"],
                         "kind_label": r["kind_label"],
                         "records": list(r["record_ids"] or [r["id"]]),
+                        "source": list(r["source_kinds"] or [r["primary_kind"]]),
                         "sources": list(r["source_kinds"] or [r["primary_kind"]]),
-                        "place": r["primary_place_name"] or "",
-                        "place_id": r["primary_place_id"] or "",
+                        "place": r["primary_place_name"] or None,
+                        "place_id": r["primary_place_id"] or None,
                         "held_now": bool(r["held_now"]),
                         "picture": r["picture_file"] or None,
+                        "first": r.get("min_year"),
+                        "last": r.get("max_year"),
                         "refs": r["refs"] if isinstance(r["refs"], list) else [],
-                        "differs": bool(r["has_differs"]),
+                        "has_differs": bool(r["has_differs"]),
+                        "work": bool(r["is_work"]),
                         "is_work": bool(r["is_work"]),
                     }
                     for r in rows
@@ -914,21 +919,27 @@ class PgWorkFinder:
         items = []
         for r in rows:
             refs = r["refs"] if isinstance(r["refs"], list) else []
+            src_list = list(r["source_kinds"] or [r["primary_kind"]])
             items.append({
                 "id": r["id"],
                 "title": r["title"] or "Untitled",
-                "artist": r["artist"] or "",
+                "artist": r["artist"] or None,
                 "artist_note": r["artist_note"] or "",
+                "catalogue_name": (r["artist_note"] or None) if not r["artist"] else None,
                 "kind": r["primary_kind"],
                 "kind_label": r["kind_label"],
                 "records": list(r["record_ids"] or [r["id"]]),
-                "sources": list(r["source_kinds"] or [r["primary_kind"]]),
-                "place": r["primary_place_name"] or "",
-                "place_id": r["primary_place_id"] or "",
+                "source": src_list,
+                "sources": src_list,
+                "place": r["primary_place_name"] or None,
+                "place_id": r["primary_place_id"] or None,
                 "held_now": bool(r["held_now"]),
                 "picture": r["picture_file"] or None,
+                "first": r.get("min_year"),
+                "last": r.get("max_year"),
                 "refs": refs,
-                "differs": bool(r["has_differs"]),
+                "has_differs": bool(r["has_differs"]),
+                "work": bool(r["is_work"]),
                 "is_work": bool(r["is_work"]),
             })
 

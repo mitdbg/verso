@@ -160,7 +160,11 @@ export function nameOf(w: FilterWork): { name: string; note: string } {
   return { name: "", note: "" };
 }
 /** The records behind a row: the kinds read together for a work, or the one kind of a record that belongs to no work. */
-export const recordsOf = (w: FilterWork): string => w.work === false ? w.kind_label || "Record" : w.source.join(" · ");
+export const recordsOf = (w: FilterWork): string => {
+  if (w.work === false) return w.kind_label || "Record";
+  const srcs = w.source ?? (w as unknown as { sources?: string[] }).sources ?? [];
+  return srcs.length > 0 ? srcs.join(" · ") : (w.kind_label || "Record");
+};
 
 /** A number search lists exact matches first, then text matches; each part opens with a heading on every page it runs onto. */
 export function grouped<T extends { exact?: boolean }>(items: T[], exact: number, total: number): (T & { heading?: string })[] {

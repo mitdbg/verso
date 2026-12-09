@@ -175,9 +175,9 @@ export function MatchQueueView({
     }
   }, [active, saving, note, reviewer]);
 
-  const onKeyDown = (e: KeyboardEvent<HTMLTableSectionElement>) => {
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    const here = (e.target as HTMLElement).closest("tr")?.getAttribute("data-id") || active?.link_id || "";
+    const here = (e.target as HTMLElement).closest("[data-id]")?.getAttribute("data-id") || active?.link_id || "";
     const idx = items.findIndex(i => i.link_id === here);
     const next = items[idx + (e.key === "ArrowDown" ? 1 : -1)];
     if (!next) return;
@@ -236,66 +236,49 @@ export function MatchQueueView({
               actions={[{ label: "Show all leads", onClick: () => { setDecisionFilter("all"); onPage(1); } }]}
             />
           ) : (
-            <table className="pv-rev-table pv-mq-table">
-              <thead>
-                <tr>
-                  <th>Record A</th>
-                  <th>Candidate B</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody onKeyDown={onKeyDown}>
-                {items.map(item => (
-                  <tr
+            <div className="pv-mq-list" role="listbox" aria-label="Candidate pairs" onKeyDown={onKeyDown}>
+              {items.map(item => {
+                const isCur = active?.link_id === item.link_id;
+                const primaryTitle = item.b.title || item.a.title || item.link_id;
+                const secondaryTitle = item.a.title && item.a.title !== primaryTitle ? item.a.title : item.b.id;
+                return (
+                  <button
                     key={item.link_id}
+                    type="button"
+                    role="option"
+                    aria-selected={isCur}
                     data-id={item.link_id}
-                    tabIndex={0}
-                    className={active?.link_id === item.link_id ? "is-cur" : undefined}
-                    aria-current={active?.link_id === item.link_id ? "true" : undefined}
+                    className={`pv-mq-card${isCur ? " is-cur" : ""}`}
                     onClick={() => onSelect(item.link_id)}
-                    onKeyDown={e => { if (e.key === "Enter") onSelect(item.link_id); }}
                   >
-                    <td className="pv-title">
-                      <div className="pv-mq-row-cell">
+                    {(item.a.picture_file || item.b.picture_file) && (
+                      <span className="pv-mq-thumbs" aria-hidden="true">
                         {item.a.picture_file && (
-                          <img
-                            className="pv-mq-thumb"
-                            src={provenance.imageUrl(item.a.picture_file)}
-                            alt=""
-                            loading="lazy"
-                          />
+                          <img className="pv-mq-thumb" src={provenance.imageUrl(item.a.picture_file)} alt="" loading="lazy" />
                         )}
-                        <div>
-                          <span>{item.a.title || item.a.id}</span>
-                          <small>{[item.a.artist, item.a.kind_label].filter(Boolean).join(" · ")}</small>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="pv-title">
-                      <div className="pv-mq-row-cell">
                         {item.b.picture_file && (
-                          <img
-                            className="pv-mq-thumb"
-                            src={provenance.imageUrl(item.b.picture_file)}
-                            alt=""
-                            loading="lazy"
-                          />
+                          <img className="pv-mq-thumb" src={provenance.imageUrl(item.b.picture_file)} alt="" loading="lazy" />
                         )}
-                        <div>
-                          <span>{item.b.title || item.b.id}</span>
-                          <small>{[item.b.artist, item.b.kind_label].filter(Boolean).join(" · ")}</small>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <span className={`pv-mq-status is-${item.decision}`}>
-                        {DECISION_LABEL[item.decision]}
                       </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    )}
+                    <span className="pv-mq-card-body">
+                      <span className="pv-mq-card-top">
+                        <strong className="pv-mq-card-title">{primaryTitle}</strong>
+                        <span className={`pv-mq-status is-${item.decision}`}>
+                          {DECISION_LABEL[item.decision]}
+                        </span>
+                      </span>
+                      <span className="pv-mq-card-sub">{secondaryTitle}</span>
+                      <span className="pv-mq-card-meta">
+                        {[item.b.artist || item.a.artist, `${item.a.kind_label || item.a.kind} ↔ ${item.b.kind_label || item.b.kind}`]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           )}
           {total > PAGE_SIZE && (
             <Foot
