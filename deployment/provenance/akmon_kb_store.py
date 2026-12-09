@@ -54,6 +54,11 @@ from provenance_sources.open_museum_adapters import (
     RkdCollectorsSource,
     SmkPublicDomainSource,
 )
+from provenance_sources.mosaic_gap_sources import (
+    Diplomatie209SupSource,
+    LexikonAuthoritySource,
+    PinakothekBstgsSource,
+)
 
 DEFAULT_BATCH_SIZE = 20_000
 
@@ -685,6 +690,9 @@ def main() -> None:
                 "aic_openaccess": lambda: AicOpenAccessSource(deployment="provenance", raw_root=args.raw_root),
                 "smk_public_domain": lambda: SmkPublicDomainSource(deployment="provenance", raw_root=args.raw_root),
                 "rkd_collectors": lambda: RkdCollectorsSource(deployment="provenance", raw_root=args.raw_root),
+                "diplomatie_209sup": lambda: Diplomatie209SupSource(deployment="provenance", raw_root=args.raw_root),
+                "lexikon_provenienzforschung": lambda: LexikonAuthoritySource(deployment="provenance", raw_root=args.raw_root),
+                "pinakothek_bstgs": lambda: PinakothekBstgsSource(deployment="provenance", raw_root=args.raw_root),
             }
             for key in wanted:
                 if key not in adapter_map:

@@ -231,7 +231,7 @@ CREATE TABLE IF NOT EXISTS verso_serve.event_parties (
 -- ---- Global Authority IDs (Getty ULAN/TGN/AAT & DNB GND) & Legal Corpus (MOSAIC Workstream 3) ----
 
 CREATE TABLE IF NOT EXISTS verso_serve.authorities (
-    scheme TEXT NOT NULL CHECK (scheme IN ('ulan', 'tgn', 'aat', 'gnd', 'wikidata')),
+    scheme TEXT NOT NULL CHECK (scheme IN ('ulan', 'tgn', 'aat', 'gnd', 'wikidata', 'lexikon_at')),
     external_id TEXT NOT NULL,
     entity_class TEXT NOT NULL CHECK (entity_class IN ('person', 'organization', 'place', 'object_type', 'material', 'concept')),
     preferred_label TEXT NOT NULL,
@@ -390,6 +390,15 @@ CREATE INDEX IF NOT EXISTS idx_vs_works_title ON verso_serve.works (lower(left(t
 CREATE INDEX IF NOT EXISTS idx_vs_works_artist ON verso_serve.works (lower(left(artist, 200)), id);
 CREATE INDEX IF NOT EXISTS idx_vs_works_place_name ON verso_serve.works (lower(left(primary_place_name, 200)), id);
 CREATE INDEX IF NOT EXISTS idx_vs_works_is_work_title ON verso_serve.works (lower(left(title, 200)), id) WHERE is_work = TRUE;
+CREATE INDEX IF NOT EXISTS idx_vs_works_featured ON verso_serve.works (
+    (CASE WHEN has_image THEN 0 ELSE 1 END),
+    (CASE WHEN array_length(source_kinds, 1) > 1 THEN 0 ELSE 1 END),
+    (CASE WHEN has_differs THEN 0 ELSE 1 END),
+    (CASE WHEN primary_kind IN ('notice', 'museum', 'card', 'err_card', 'dhm_linz', 'goering_record', 'ruling', 'diplomatie_209sup') THEN 0 ELSE 1 END),
+    (CASE WHEN artist <> '' THEN 0 ELSE 1 END),
+    lower(left(title, 120)),
+    id
+) WHERE is_work = TRUE;
 CREATE INDEX IF NOT EXISTS idx_vs_works_held ON verso_serve.works (held_id) WHERE held_id <> '';
 CREATE INDEX IF NOT EXISTS idx_vs_works_years ON verso_serve.works (min_year, max_year);
 CREATE INDEX IF NOT EXISTS idx_vs_works_image ON verso_serve.works (has_image) WHERE has_image = TRUE;
