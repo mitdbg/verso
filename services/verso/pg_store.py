@@ -1527,7 +1527,7 @@ class PgWorkIndex:
                 FROM verso_serve.records r
                 LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
                 WHERE {where}
-                ORDER BY (rev.record_id IS NOT NULL), r.id
+                ORDER BY (rev.record_id IS NOT NULL), r.has_image DESC, r.id
                 LIMIT %s OFFSET %s
                 """,
                 params + [limit, offset],
@@ -1619,56 +1619,140 @@ class PgFindingsStore:
         findings_list = [r["body"] if isinstance(r["body"], dict) else json.loads(r["body"]) for r in rows]
         return {"bundle": {**meta, "findings": findings_list}}
 
+    _AKMON_CONCORD_CHECKS: dict[str, dict[str, Any]] = {
+        "knoedler-1933-1945-transfer": {
+            "key": "knoedler-1933-1945-transfer",
+            "slug": "knoedler-wartime",
+            "name": "Knoedler 1933–1945 transfers",
+            "question": "Does a Knoedler stock book entry record a 1933–1945 transaction involving a wartime dealer or collection requiring provenance review?",
+            "compares": ["Getty Knoedler stock books", "1933–1945 dealer roster"],
+            "caution": "A stock book entry between 1933 and 1945 is a research lead, not a determination of forced sale or confiscation. Read the full ledger entry and check archival sources.",
+            "coverage": False,
+            "could_not_check": [],
+            "out_of_scope_reason": None,
+        },
+        "museum-war-gap-1933-1945": {
+            "key": "museum-war-gap-1933-1945",
+            "slug": "museum-war-gap",
+            "name": "Museum 1933–1945 provenance gaps",
+            "question": "Does an open-access museum provenance text (Cleveland, AIC, SMK) record ownership before 1933 and after 1945 without documenting 1933–1945?",
+            "compares": ["Open museum provenance text", "1933–1945 chronology"],
+            "caution": "An undocumented interval in a published catalogue may reflect incomplete digitization or unpublished curatorial files rather than a wartime transfer.",
+            "coverage": False,
+            "could_not_check": [],
+            "out_of_scope_reason": None,
+        },
+    }
+
+    def _effective_checks(self, conn: Any, meta: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
+        live_rows = conn.execute(
+            "SELECT check_key, count(*) AS n FROM verso_serve.findings GROUP BY check_key"
+        ).fetchall()
+        live_counts = {str(r["check_key"]): int(r["n"]) for r in live_rows}
+        total = sum(live_counts.values())
+
+        base_checks: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for raw in meta.get("checks") or []:
+            if not isinstance(raw, dict) or not raw.get("key"):
+                continue
+            k = str(raw["key"])
+            seen.add(k)
+            c = dict(raw)
+            counts = dict(c.get("counts") or {})
+            if k in live_counts:
+                counts["finding"] = live_counts[k]
+            c["counts"] = counts
+            base_checks.append(c)
+
+        for k, n in sorted(live_counts.items()):
+            if k in seen:
+                continue
+            defn = self._AKMON_CONCORD_CHECKS.get(k)
+            if defn:
+                c = {
+                    **defn,
+                    "asked": n,
+                    "decided": n,
+                    "counts": {"finding": n, "pass": 0, "could_not_check": 0, "out_of_scope": 0},
+                }
+            else:
+                slug = re.sub(r"[^a-z0-9-]+", "-", k.lower()).strip("-") or k
+                c = {
+                    "key": k,
+                    "slug": slug,
+                    "name": k.replace("-", " ").capitalize(),
+                    "question": "Deterministic Concord provenance check.",
+                    "compares": ["Provenance records"],
+                    "caution": "A deterministic research lead — inspect the cited source records.",
+                    "coverage": False,
+                    "asked": n,
+                    "decided": n,
+                    "counts": {"finding": n, "pass": 0, "could_not_check": 0, "out_of_scope": 0},
+                    "could_not_check": [],
+                    "out_of_scope_reason": None,
+                }
+            base_checks.append(c)
+        return base_checks, total
+
     def summary(self) -> dict[str, Any]:
         meta = self._bundle_meta()
         with self.pg.pool.connection() as conn:
-            tot_row = conn.execute("SELECT count(*) AS n FROM verso_serve.findings").fetchone()
-        checks = meta.get("checks") or []
+            checks, total = self._effective_checks(conn, meta)
+            gen_row = conn.execute(
+                "SELECT value FROM verso_serve.meta WHERE key = 'akmon_generation_id'"
+            ).fetchone()
+        gen = (gen_row["value"] if gen_row else None) or meta.get("generation", "")
         return {
-            "generation": meta.get("generation", ""),
+            "generation": str(gen),
             "exported_at": meta.get("exported_at", ""),
-            "findings": int(tot_row["n"]) if tot_row else 0,
+            "findings": total,
             "checks": checks,
             "records": meta.get("records") or {},
         }
 
     def findings(self, *, check: str = "", q: str = "", offset: int = 0, limit: int = 25) -> dict[str, Any]:
         meta = self._bundle_meta()
-        checks = meta.get("checks") or []
-        slug_to_key = {c.get("slug"): c.get("key") for c in checks if isinstance(c, dict)}
-        valid_keys = {c.get("key") for c in checks if isinstance(c, dict)}
-        check_key = ""
-        if check:
-            check_key = slug_to_key.get(check, check)
-            if valid_keys and check_key not in valid_keys:
-                raise PF.UnknownCheck(check)
-
-        clauses: list[str] = []
-        params: list[Any] = []
-        if check_key:
-            clauses.append("check_key = %s")
-            params.append(check_key)
-        tsq = _parse_tsquery(q) if q else ""
-        if tsq:
-            clauses.append("(search_vec @@ to_tsquery('simple', %s) OR title ILIKE %s OR summary ILIKE %s)")
-            params.extend([tsq, f"%{q}%", f"%{q}%"])
-        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-
         with self.pg.pool.connection() as conn:
+            checks, _ = self._effective_checks(conn, meta)
+            slug_to_key = {c.get("slug"): c.get("key") for c in checks if isinstance(c, dict)}
+            valid_keys = {c.get("key") for c in checks if isinstance(c, dict)}
+            check_key = ""
+            if check:
+                check_key = slug_to_key.get(check, check)
+                if valid_keys and check_key not in valid_keys:
+                    raise PF.UnknownCheck(check)
+
+            clauses: list[str] = []
+            params: list[Any] = []
+            if check_key:
+                clauses.append("check_key = %s")
+                params.append(check_key)
+            tsq = _parse_tsquery(q) if q else ""
+            if tsq:
+                clauses.append("(search_vec @@ to_tsquery('simple', %s) OR title ILIKE %s OR summary ILIKE %s)")
+                params.extend([tsq, f"%{q}%", f"%{q}%"])
+            where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+
             tot_row = conn.execute(f"SELECT count(*) AS n FROM verso_serve.findings {where}", params).fetchone()
             rows = conn.execute(
                 f"SELECT id, check_key, artifact, title, artist, summary FROM verso_serve.findings {where} ORDER BY id LIMIT %s OFFSET %s",
                 params + [limit, offset],
             ).fetchall()
+            # Preserve per-check counts for the search query (without check filter) so tabs stay accurate!
+            q_clauses = [c for c in clauses if c != "check_key = %s"]
+            q_params = params[1:] if check_key else params
+            q_where = f"WHERE {' AND '.join(q_clauses)}" if q_clauses else ""
             by_check_rows = conn.execute(
-                f"SELECT check_key, count(*) AS n FROM verso_serve.findings {where} GROUP BY check_key",
-                params,
+                f"SELECT check_key, count(*) AS n FROM verso_serve.findings {q_where} GROUP BY check_key",
+                q_params,
             ).fetchall()
 
         total = int(tot_row["n"]) if tot_row else 0
+        matched = sum(int(r["n"]) for r in by_check_rows)
         return {
             "total": total,
-            "matched": total,
+            "matched": matched,
             "by_check": {r["check_key"]: int(r["n"]) for r in by_check_rows},
             "items": [
                 {
@@ -1685,14 +1769,83 @@ class PgFindingsStore:
 
     def finding(self, finding_id: str) -> dict[str, Any] | None:
         meta = self._bundle_meta()
-        checks_by_key = {c.get("key"): c for c in (meta.get("checks") or []) if isinstance(c, dict)}
         with self.pg.pool.connection() as conn:
-            row = conn.execute("SELECT body FROM verso_serve.findings WHERE id = %s", (finding_id,)).fetchone()
-        if not row:
-            return None
-        f = row["body"] if isinstance(row["body"], dict) else json.loads(row["body"])
-        chk_info = checks_by_key.get(f.get("check")) or {"key": f.get("check", ""), "name": f.get("check", ""), "question": "", "caution": "", "asked": 0, "decided": 0}
-        return {**f, "check_info": chk_info}
+            checks, _ = self._effective_checks(conn, meta)
+            checks_by_key = {c.get("key"): c for c in checks if isinstance(c, dict)}
+            row = conn.execute(
+                "SELECT id, check_key, artifact, title, artist, summary, body FROM verso_serve.findings WHERE id = %s",
+                (finding_id,),
+            ).fetchone()
+            if not row:
+                return None
+            f = row["body"] if isinstance(row["body"], dict) else json.loads(row["body"])
+            chk_key = str(f.get("check") or row["check_key"] or "")
+            artifact = str(f.get("artifact") or row["artifact"] or f.get("record_id") or "")
+            title = str(f.get("title") or row["title"] or artifact or finding_id)
+            artist = str(f.get("artist") or row["artist"] or "")
+            summary = str(f.get("summary") or row["summary"] or "")
+            sides = list(f.get("sides") or [])
+
+            # Hydrate a rich source side for Akmon-native Concord findings that reference a record_id
+            rec_id = str(f.get("record_id") or artifact or "")
+            if not sides and rec_id:
+                rrow = conn.execute(
+                    "SELECT id, kind, kind_label, title, artist, source, picture_file, body FROM verso_serve.records WHERE id = %s",
+                    (rec_id,),
+                ).fetchone()
+                if rrow:
+                    rbody = rrow["body"] if isinstance(rrow["body"], dict) else json.loads(rrow["body"] or "{}")
+                    src = rrow["source"] if isinstance(rrow["source"], dict) else json.loads(rrow["source"] or "{}")
+                    facts = [
+                        [str(fld.get("label") or ""), str(fld.get("value") or "")[:1200]]
+                        for fld in (rbody.get("fields") or [])
+                        if isinstance(fld, dict) and fld.get("label") and fld.get("value")
+                    ][:12]
+                    imgs = []
+                    if rrow["picture_file"]:
+                        imgs.append({
+                            "file": str(rrow["picture_file"]),
+                            "caption": str(rrow["title"] or rec_id),
+                            "source": str(src.get("name") or rrow["kind_label"] or ""),
+                            "rights": str(src.get("licence") or ""),
+                        })
+                    sides = [
+                        {
+                            "label": str(rrow["kind_label"] or rrow["kind"] or "Source record"),
+                            "record": str(rrow["id"]),
+                            "says": summary,
+                            "ref": str(src.get("ref") or rrow["id"]),
+                            "url": str(src.get("url") or ""),
+                            "url_label": str(src.get("name") or "Original source"),
+                            "images": imgs,
+                            "quotes": [],
+                            "facts": facts,
+                            "steps": [],
+                            "cards": [],
+                            "others": [],
+                        }
+                    ]
+
+        chk_info = checks_by_key.get(chk_key) or {
+            "key": chk_key,
+            "slug": chk_key,
+            "name": chk_key.replace("-", " ").capitalize(),
+            "question": "",
+            "caution": "A deterministic research lead — inspect the cited source records.",
+            "asked": 1,
+            "decided": 1,
+        }
+        return {
+            **f,
+            "id": str(row["id"]),
+            "check": chk_key,
+            "artifact": artifact,
+            "title": title,
+            "artist": artist,
+            "summary": summary,
+            "sides": sides,
+            "check_info": chk_info,
+        }
 
     def artifact(self, artifact_id: str) -> dict[str, Any] | None:
         artifacts = self._bundle_meta().get("artifacts") or {}

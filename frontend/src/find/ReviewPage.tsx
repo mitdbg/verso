@@ -66,10 +66,11 @@ function Detail({ id }: { id: string }) {
   const record = f ? recordIdOf(f.artifact) : "";
   const records = f ? recordsOf(f) : [];
   const pinned = record ? caseItems.some(i => i.key === record || i.ids.includes(record)) : false;
-  const askHref = f ? `/provenance/ask?q=${encodeURIComponent(`Explain the discrepancy "${f.check_info.name}" for "${f.title || record}" (${record || f.id}) and cite both sides.`)}` : "";
+  const chkName = f?.check_info?.name || f?.check || "Finding";
+  const askHref = f ? `/provenance/ask?q=${encodeURIComponent(`Explain the discrepancy "${chkName}" for "${f.title || record}" (${record || f.id}) and cite both sides.`)}` : "";
   return <aside className="pv-preview pv-rev-detail" aria-label="Finding">
     <div className="pv-preview-top">
-      <span className="pv-tag">{f ? f.check_info.name : "Finding"}</span>
+      <span className="pv-tag">{chkName}</span>
     </div>
     {load.missing ? <p className="pv-empty-line">This finding is not in the current data release.</p>
       : load.error ? <p className="pv-problem pv-problem-flush" role="alert">Couldn’t load this finding. <button type="button" className="pv-link" onClick={load.retry}>Retry</button></p>
@@ -81,7 +82,7 @@ function Detail({ id }: { id: string }) {
         <p className="pv-preview-actions" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {record && <a className="pv-btn is-primary" href={fileUrl(record)}>Open dossier</a>}
           {records.length > 1 && <a className="pv-btn" href={compareUrl({ ids: records.slice(0, 6), view: "fields", differ: false })}>Compare {Math.min(6, records.length)}</a>}
-          {record && <button type="button" className={`pv-btn${pinned ? " is-pinned" : ""}`} onClick={() => pinned ? void removeFromCase(record) : void pinToCase({ id: record, title: f.title || record, artist: f.artist || "", kind: f.check_info.name })}>{pinned ? "Pinned ✓" : "Pin to Case"}</button>}
+          {record && <button type="button" className={`pv-btn${pinned ? " is-pinned" : ""}`} onClick={() => pinned ? void removeFromCase(record) : void pinToCase({ id: record, title: f.title || record, artist: f.artist || "", kind: chkName })}>{pinned ? "Pinned ✓" : "Pin to Case"}</button>}
           {askHref && <a className="pv-btn" href={askHref}>Ask about finding</a>}
         </p>
         {f.window && openYears(f.window) && <p className="pv-meta">No firm date: {openYears(f.window)} · years checked {f.window.from}–{f.window.to}</p>}
@@ -91,8 +92,10 @@ function Detail({ id }: { id: string }) {
           <h3 className="pv-h3">Related findings</h3>
           <ul className="pv-list">{f.related.map(r => <li key={r.finding}><a href={reviewUrl({ ...EMPTY_REVIEW, id: r.finding })}>{r.text}</a><small>{r.note}</small></li>)}</ul>
         </>}
-        <h3 className="pv-h3">About this check</h3>
-        <p className="pv-rev-note">{f.check_info.question} {decidedLine(f.check_info)}. {plainWords(f.check_info.caution)}</p>
+        {f.check_info && <>
+          <h3 className="pv-h3">About this check</h3>
+          <p className="pv-rev-note">{[f.check_info.question, f.check_info.asked ? `${decidedLine(f.check_info)}.` : "", plainWords(f.check_info.caution || "")].filter(Boolean).join(" ")}</p>
+        </>}
       </>}
   </aside>;
 }
@@ -147,6 +150,8 @@ export function ReviewPage() {
   // While the next answer loads the list on screen is still the last one: its count line keeps the words it was for.
   const answeredQ = useRef(state.q);
   if (list.data) answeredQ.current = state.q;
+  const onMatchSelect = useCallback((id: string) => go({ id }, false), [go]);
+  const onMatchPage = useCallback((p: number) => go({ page: p, id: "" }), [go]);
   const visCount = matchCounts.data?.counts_by_kind?.visual_candidate ?? 0;
   const candCount = matchCounts.data?.counts_by_kind?.candidate_match ?? 0;
   const headLine = mode === "visual"
@@ -195,8 +200,8 @@ export function ReviewPage() {
           q={state.q}
           selectedId={state.id}
           page={state.page}
-          onSelect={id => go({ id }, false)}
-          onPage={p => go({ page: p, id: "" })}
+          onSelect={onMatchSelect}
+          onPage={onMatchPage}
         />
       ) : (
         <>
