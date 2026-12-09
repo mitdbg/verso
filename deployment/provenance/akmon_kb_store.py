@@ -772,7 +772,14 @@ def main() -> None:
                 status="published",
                 metadata={"source": "akmon_kb_store", "summary": summary},
             )
-            print(f"[akmon-kb] PUBLISHED Akmon generation: {gen_id} (total elapsed {time.monotonic()-t0:.1f}s)", flush=True)
+            # Materialize Akmon effective-attribute overlay marker so MCP expand/inspect/filter
+            # can read this generation cleanly without overlay_generation_unmaterialized.
+            from okg.substrate.attributes import materialize_effective_attributes_for_generation
+
+            with psycopg.connect(args.dsn) as mconn:
+                ov = materialize_effective_attributes_for_generation(mconn, generation_id=gen_id)
+                summary["overlay_materialization"] = ov
+            print(f"[akmon-kb] PUBLISHED Akmon generation: {gen_id} (overlay={ov.get('reason')}, total elapsed {time.monotonic()-t0:.1f}s)", flush=True)
             summary["published_generation_id"] = gen_id
     finally:
         store.close()

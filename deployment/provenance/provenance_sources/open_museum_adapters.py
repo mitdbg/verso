@@ -244,7 +244,8 @@ def parse_aic_item(item: Mapping[str, Any]) -> dict[str, Any] | None:
     if not oid:
         return None
     title = str(item.get("title") or f"AIC object {oid}").strip()
-    artist = str(item.get("artist_title") or item.get("artist_display") or "").strip().splitlines()[0]
+    artist_raw = str(item.get("artist_title") or item.get("artist_display") or "").strip()
+    artist = artist_raw.splitlines()[0] if artist_raw else ""
     acc = str(item.get("main_reference_number") or "").strip()
     dims = str(item.get("dimensions") or "").strip()
     fields = [{"label": "Institution", "value": "Art Institute of Chicago"}]

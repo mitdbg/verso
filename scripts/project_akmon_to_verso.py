@@ -484,12 +484,182 @@ def project_from_akmon_generation(
                             ))
                     pg.commit()
 
+                # 5b. Concord Findings (all findings from Akmon -> verso_serve.findings)
+                cf_rows = session.query(
+                    "SELECT node_id, attrs FROM okg.graph_nodes WHERE subtype = 'concord_finding'"
+                )
+                if cf_rows:
+                    pg.execute("TRUNCATE verso_serve.findings")
+                    check_counts: dict[str, int] = {}
+                    with pg.cursor().copy(
+                        "COPY verso_serve.findings (id, check_key, artifact, title, artist, summary, body) FROM STDIN"
+                    ) as cp:
+                        for row in cf_rows:
+                            a = _parse_json(row["attrs"], {})
+                            fid = str(a.get("finding_id") or str(row["node_id"]).removeprefix("concord:"))
+                            ck = str(a.get("check_key") or "unknown")
+                            check_counts[ck] = check_counts.get(ck, 0) + 1
+                            body = _parse_json(a.get("body_json"), None)
+                            if not isinstance(body, dict) or not body:
+                                body = {
+                                    "id": fid,
+                                    "check": ck,
+                                    "artifact": str(a.get("artifact") or ""),
+                                    "title": str(a.get("title") or fid),
+                                    "artist": str(a.get("artist") or ""),
+                                    "summary": str(a.get("summary") or ""),
+                                    "records": _parse_json(a.get("record_ids_json"), []),
+                                    "evidence": _parse_json(a.get("evidence_json"), []),
+                                }
+                            cp.write_row((
+                                fid,
+                                ck,
+                                str(a.get("artifact") or ""),
+                                str(a.get("title") or fid),
+                                str(a.get("artist") or ""),
+                                str(a.get("summary") or ""),
+                                json.dumps(body, ensure_ascii=False),
+                            ))
+                    pg.execute(
+                        "UPDATE verso_serve.findings SET search_vec = to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(artist,'') || ' ' || coalesce(summary,'') || ' ' || coalesce(artifact,''))"
+                    )
+                    pg.execute(
+                        """
+                        INSERT INTO verso_serve.findings_meta (key, value)
+                        VALUES ('checks', %s::jsonb)
+                        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+                        """,
+                        (json.dumps(check_counts, sort_keys=True),),
+                    )
+                    pg.commit()
+
+                if not full_rebuild:
+                    # 5c. Incremental upsert of open-museum provenance_record nodes into records/numbers/works
+                    new_open_rows = session.query(
+                        """
+                        SELECT node_id, attrs FROM okg.graph_nodes
+                        WHERE subtype = 'provenance_record'
+                          AND attrs->>'kind' IN ('met_open', 'cleveland_open', 'aic_open', 'smk_open')
+                        """
+                    )
+                    if new_open_rows:
+                        print(f"[project-akmon] Upserting {len(new_open_rows):,} open-museum records into verso_serve...", flush=True)
+                        has_search_text = bool(
+                            pg.execute(
+                                """
+                                SELECT 1 FROM information_schema.columns
+                                WHERE table_schema='verso_serve' AND table_name='works' AND column_name='search_text'
+                                """
+                            ).fetchone()
+                        )
+                        rec_batch: list[tuple[Any, ...]] = []
+                        num_batch: list[tuple[str, str, str, str, str]] = []
+                        work_batch: list[tuple[Any, ...]] = []
+                        open_ids: list[str] = []
+                        for row in new_open_rows:
+                            a = _parse_json(row["attrs"], {})
+                            body = _parse_json(a.get("body_json"), {})
+                            rid = str(a.get("record_id") or str(row["node_id"]).removeprefix("provrec:"))
+                            kind = str(a.get("kind") or "")
+                            klabel = str(a.get("kind_label") or kind)
+                            title = str(a.get("title") or rid)
+                            artist = str(a.get("artist") or "")
+                            src = body.get("source") if isinstance(body.get("source"), dict) else {"name": str(a.get("source_name") or "")}
+                            thumb = body.get("thumb") if isinstance(body.get("thumb"), dict) else None
+                            open_ids.append(rid)
+                            rec_batch.append((
+                                rid, kind, klabel, title, artist,
+                                json.dumps(src, ensure_ascii=False),
+                                json.dumps(thumb, ensure_ascii=False) if thumb else None,
+                                str(a.get("has_image") or "").lower() == "true",
+                                str(a.get("picture_file") or ""),
+                                json.dumps(body, ensure_ascii=False),
+                            ))
+                            nums = _parse_json(a.get("numbers_json"), [])
+                            refs: list[dict[str, Any]] = []
+                            for n in nums:
+                                if isinstance(n, dict) and n.get("kind") and n.get("norm"):
+                                    num_batch.append((rid, str(n["kind"]), str(n["norm"]), str(n.get("verbatim") or n["norm"]), str(n.get("how") or "stated")))
+                                    refs.append({"kind": str(n["kind"]), "norm": str(n["norm"]), "verbatim": str(n.get("verbatim") or n["norm"])})
+                            held_name = str(src.get("name") or klabel)
+                            work_batch.append((
+                                rid, True, title, artist, "", kind, klabel,
+                                [rid], [kind], [], [], "", "",
+                                False, "", held_name, None, None,
+                                False, "", False, [],
+                                json.dumps(refs, ensure_ascii=False),
+                                f"{title} {artist} {held_name} {rid}".strip(),
+                            ))
+                        with pg.cursor() as cur:
+                            cur.executemany(
+                                """
+                                INSERT INTO verso_serve.records (id, kind, kind_label, title, artist, source, thumb, has_image, picture_file, body, search_vec)
+                                VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s::jsonb,
+                                        to_tsvector('simple', coalesce(%s,'') || ' ' || coalesce(%s,'') || ' ' || %s))
+                                ON CONFLICT (id) DO UPDATE SET
+                                    kind=EXCLUDED.kind, kind_label=EXCLUDED.kind_label, title=EXCLUDED.title,
+                                    artist=EXCLUDED.artist, source=EXCLUDED.source, body=EXCLUDED.body,
+                                    search_vec=EXCLUDED.search_vec
+                                """,
+                                [(*r, r[3], r[4], r[0]) for r in rec_batch],
+                            )
+                            if num_batch:
+                                cur.execute("DELETE FROM verso_serve.numbers WHERE record_id = ANY(%s)", (open_ids,))
+                                with cur.copy("COPY verso_serve.numbers (record_id, kind, norm, verbatim, how) FROM STDIN") as cp:
+                                    for nr in num_batch:
+                                        cp.write_row(nr)
+                            if has_search_text:
+                                cur.executemany(
+                                    """
+                                    INSERT INTO verso_serve.works (
+                                        id, is_work, title, artist, artist_note, primary_kind, kind_label,
+                                        record_ids, source_kinds, place_ids, place_kinds, primary_place_id,
+                                        primary_place_name, held_now, held_id, held_name, min_year, max_year,
+                                        has_image, picture_file, has_differs, differs_checks, refs, search_text, search_vec
+                                    )
+                                    VALUES (
+                                        %s, %s, %s, %s, %s, %s, %s,
+                                        %s, %s, %s, %s, %s,
+                                        %s, %s, %s, %s, %s, %s,
+                                        %s, %s, %s, %s, %s::jsonb, %s,
+                                        to_tsvector('simple', coalesce(%s,'') || ' ' || coalesce(%s,'') || ' ' || coalesce(%s,'') || ' ' || %s)
+                                    )
+                                    ON CONFLICT (id) DO UPDATE SET
+                                        title=EXCLUDED.title, artist=EXCLUDED.artist, held_name=EXCLUDED.held_name,
+                                        refs=EXCLUDED.refs, search_text=EXCLUDED.search_text, search_vec=EXCLUDED.search_vec
+                                    """,
+                                    [(*w, w[2], w[3], w[15], w[0]) for w in work_batch],
+                                )
+                            else:
+                                cur.executemany(
+                                    """
+                                    INSERT INTO verso_serve.works (
+                                        id, is_work, title, artist, artist_note, primary_kind, kind_label,
+                                        record_ids, source_kinds, place_ids, place_kinds, primary_place_id,
+                                        primary_place_name, held_now, held_id, held_name, min_year, max_year,
+                                        has_image, picture_file, has_differs, differs_checks, refs, search_vec
+                                    )
+                                    VALUES (
+                                        %s, %s, %s, %s, %s, %s, %s,
+                                        %s, %s, %s, %s, %s,
+                                        %s, %s, %s, %s, %s, %s,
+                                        %s, %s, %s, %s, %s::jsonb,
+                                        to_tsvector('simple', coalesce(%s,'') || ' ' || coalesce(%s,'') || ' ' || coalesce(%s,'') || ' ' || %s)
+                                    )
+                                    ON CONFLICT (id) DO UPDATE SET
+                                        title=EXCLUDED.title, artist=EXCLUDED.artist, held_name=EXCLUDED.held_name,
+                                        refs=EXCLUDED.refs, search_vec=EXCLUDED.search_vec
+                                    """,
+                                    [(*w[:-1], w[2], w[3], w[15], w[0]) for w in work_batch],
+                                )
+                        pg.commit()
+
                 if full_rebuild:
                     # 6. Full rebuild of records, numbers, stops, works, actors/claims, and findings from Akmon
                     print("[project-akmon] Running --full-rebuild of records, stops, works, actors, and findings from Akmon...", flush=True)
                     pg.execute(
                         "TRUNCATE verso_serve.records, verso_serve.numbers, verso_serve.stops, "
-                        "verso_serve.works, verso_serve.findings, verso_serve.finding_records, "
+                        "verso_serve.works, verso_serve.findings, "
                         "verso_serve.event_parties, verso_serve.event_subjects, verso_serve.event_claims, "
                         "verso_serve.actor_kinds, verso_serve.actors, verso_serve.claim_evidence CASCADE"
                     )

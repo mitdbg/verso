@@ -28,8 +28,10 @@ storing all artifacts on CEPH (never ``/work/submit``):
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import math
+import tarfile
 import time
 from pathlib import Path
 from typing import Any
@@ -38,6 +40,49 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from PIL import Image
+
+
+class ImageStore:
+    """Fast sequential/indexed image reader supporting either ``images.tar`` or ``images/``."""
+
+    def __init__(self, work_dir: Path) -> None:
+        self.tar_path = work_dir / "images.tar"
+        self.img_dir = work_dir / "images"
+        self._tar: tarfile.TarFile | None = None
+        self._members: dict[str, tarfile.TarInfo] = {}
+        if self.tar_path.is_file():
+            self._tar = tarfile.open(self.tar_path, "r")
+            for m in self._tar.getmembers():
+                if m.isfile():
+                    self._members[Path(m.name).name] = m
+            print(f"[visual-pilot] Indexed {len(self._members):,} images from {self.tar_path.name}", flush=True)
+
+    def has(self, name: str) -> bool:
+        if self._tar is not None:
+            return name in self._members
+        return (self.img_dir / name).is_file()
+
+    def read_bytes(self, name: str) -> bytes | None:
+        if self._tar is not None:
+            m = self._members.get(name)
+            if m is None:
+                return None
+            fh = self._tar.extractfile(m)
+            return fh.read() if fh is not None else None
+        p = self.img_dir / name
+        return p.read_bytes() if p.is_file() else None
+
+    def open_pil(self, name: str) -> Image.Image | None:
+        raw = self.read_bytes(name)
+        if not raw:
+            return None
+        with Image.open(io.BytesIO(raw)) as im:
+            return im.convert("RGB")
+
+    def close(self) -> None:
+        if self._tar is not None:
+            self._tar.close()
+            self._tar = None
 
 
 def load_dinov2(device: torch.device, model_name: str = "facebook/dinov2-base"):
@@ -59,7 +104,8 @@ def crop_foreground(img: Image.Image, margin: float = 0.06) -> Image.Image:
 
 @torch.inference_mode()
 def extract_embeddings(
-    image_paths: list[Path],
+    image_names: list[str],
+    img_store: ImageStore,
     proc: Any,
     model: Any,
     device: torch.device,
@@ -79,7 +125,9 @@ def extract_embeddings(
         if not buf_imgs:
             return
         inputs = proc(images=buf_imgs, return_tensors="pt").to(device)
-        out = model(**inputs).last_hidden_state  # [B, 1 + H*W, D]
+        with torch.amp.autocast("cuda", dtype=torch.float16, enabled=(device.type == "cuda")):
+            out = model(**inputs).last_hidden_state  # [B, 1 + H*W, D]
+        out = out.float()
         cls_tok = F.normalize(out[:, 0, :], p=2, dim=-1)  # [B, D]
         patch_toks = out[:, 1:, :]  # [B, P, D]
         B, P, D = patch_toks.shape
@@ -92,26 +140,28 @@ def extract_embeddings(
         else:
             mv = cls_tok.unsqueeze(1).repeat(1, 1 + grid_size * grid_size, 1)
 
-        globals_list.append(cls_tok.float().cpu().numpy().astype(np.float16))
-        multi_list.append(mv.float().cpu().numpy().astype(np.float16))
+        globals_list.append(cls_tok.cpu().numpy().astype(np.float16))
+        multi_list.append(mv.cpu().numpy().astype(np.float16))
         valid_names.extend(buf_names)
         buf_imgs.clear()
         buf_names.clear()
 
     t0 = time.monotonic()
-    for idx, p in enumerate(image_paths):
+    for name in image_names:
         try:
-            with Image.open(p) as raw:
-                img = crop_foreground(raw.convert("RGB"))
+            raw = img_store.open_pil(name)
+            if raw is None:
+                continue
+            img = crop_foreground(raw)
             buf_imgs.append(img)
-            buf_names.append(p.name)
+            buf_names.append(name)
         except Exception:
             continue
         if len(buf_imgs) >= batch_size:
             _flush()
             if len(valid_names) % 2048 == 0:
                 rate = len(valid_names) / max(time.monotonic() - t0, 1e-3)
-                print(f"  [dinov2] {len(valid_names):,}/{len(image_paths):,} images embedded ({rate:.0f} img/s)", flush=True)
+                print(f"  [dinov2] {len(valid_names):,}/{len(image_names):,} images embedded ({rate:.0f} img/s)", flush=True)
     _flush()
 
     g_arr = np.concatenate(globals_list, axis=0) if globals_list else np.zeros((0, 768), dtype=np.float16)
@@ -175,12 +225,15 @@ def rank_gallery_gpu(
     )
 
 
-def geometric_verify_pair(img_a: Path, img_b: Path, *, max_dim: int = 640) -> dict[str, Any]:
+def geometric_verify_pair(img_store: ImageStore, name_a: str, name_b: str, *, max_dim: int = 640) -> dict[str, Any]:
     """Verify geometric correspondence using RootSIFT + USAC_MAGSAC homography."""
     import cv2
 
-    def _load_gray(p: Path):
-        im = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
+    def _load_gray(name: str):
+        raw = img_store.read_bytes(name)
+        if not raw:
+            return None
+        im = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_GRAYSCALE)
         if im is None:
             return None
         h, w = im.shape
@@ -192,7 +245,7 @@ def geometric_verify_pair(img_a: Path, img_b: Path, *, max_dim: int = 640) -> di
             im = cv2.resize(im, (max(int(w * scale), 32), max(int(h * scale), 32)), interpolation=cv2.INTER_AREA)
         return im
 
-    g1, g2 = _load_gray(img_a), _load_gray(img_b)
+    g1, g2 = _load_gray(name_a), _load_gray(name_b)
     if g1 is None or g2 is None:
         return {"verified": False, "inliers": 0, "good_matches": 0, "inlier_ratio": 0.0}
 
@@ -237,7 +290,7 @@ def main() -> None:
     args = parser.parse_args()
 
     work_dir = args.work_dir
-    img_dir = work_dir / "images"
+    img_store = ImageStore(work_dir)
     manifest = json.loads((work_dir / "manifest.json").read_text(encoding="utf-8"))
     gold_pairs = json.loads((work_dir / "gold_pairs.json").read_text(encoding="utf-8"))
 
@@ -245,7 +298,7 @@ def main() -> None:
     print(f"[visual-pilot] Device={device}, model={args.model}, manifest={len(manifest):,}, gold_pairs={len(gold_pairs):,}", flush=True)
 
     # Deduplicate image files to embed once
-    all_files = sorted({m["file"] for m in manifest if (img_dir / m["file"]).is_file()})
+    all_files = sorted({m["file"] for m in manifest if img_store.has(m["file"])})
     cache_path = work_dir / "dinov2_embeddings.npz"
     if cache_path.is_file():
         npz = np.load(cache_path, allow_pickle=True)
@@ -254,7 +307,7 @@ def main() -> None:
     else:
         proc, model = load_dinov2(device, args.model)
         g_arr, m_arr, valid_names = extract_embeddings(
-            [img_dir / f for f in all_files], proc, model, device, batch_size=args.batch_size
+            all_files, img_store, proc, model, device, batch_size=args.batch_size
         )
         np.savez_compressed(cache_path, global_cls=g_arr, multi_vec=m_arr, names=np.array(valid_names))
 
@@ -330,7 +383,7 @@ def main() -> None:
     novel_candidates: list[dict[str, Any]] = []
 
     for p in eval_pairs:
-        res = geometric_verify_pair(img_dir / p["q_file"], img_dir / p["g_file"])
+        res = geometric_verify_pair(img_store, p["q_file"], p["g_file"])
         if res["verified"]:
             gold_tp += 1
         # Hard negative: highest-ranked non-gold gallery item for the same query
@@ -339,7 +392,7 @@ def main() -> None:
             gf = gal_files[int(gi)]
             if (p["q_file"], gf) not in gold_known_set:
                 hard_neg_total += 1
-                res_neg = geometric_verify_pair(img_dir / p["q_file"], img_dir / gf)
+                res_neg = geometric_verify_pair(img_store, p["q_file"], gf)
                 if res_neg["verified"]:
                     hard_neg_fp += 1
                 break
@@ -355,7 +408,7 @@ def main() -> None:
             gf = gal_files[gi]
             if (qf, gf) in gold_known_set:
                 continue
-            geo = geometric_verify_pair(img_dir / qf, img_dir / gf)
+            geo = geometric_verify_pair(img_store, qf, gf)
             if geo["verified"]:
                 g_rec = gal_file_to_recs[gf][0]
                 novel_candidates.append({

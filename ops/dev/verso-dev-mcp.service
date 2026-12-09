@@ -11,6 +11,7 @@ Group=verso-dev
 
 EnvironmentFile=/etc/verso-dev/env
 WorkingDirectory=/srv/verso-dev/current/deployment/provenance
+Environment=OKG_DEPLOYMENTS_DIR=/srv/verso-dev/current/deployment
 Environment=OKG_MCP_NOMOS_SUBJECT=subject:mcp_client
 Environment=OKG_MCP_TOOL_ALLOWLIST=inspect,search,expand,filter,map,aggregate
 Environment=HOME=%S/verso-dev-mcp
