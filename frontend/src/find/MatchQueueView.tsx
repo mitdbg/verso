@@ -140,11 +140,13 @@ export function MatchQueueView({
     }
   }, [selectedId, items, onSelect]);
 
+  const activeId = active?.link_id ?? "";
+  const activeNote = active?.note ?? "";
   useEffect(() => {
-    if (!active) return;
-    setNote(active.note || "");
+    if (!activeId) return;
+    setNote(activeNote);
     setFeedback(null);
-  }, [active?.link_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeId, activeNote]);
 
   const submitDecision = useCallback(async (decision: MatchDecision) => {
     if (!active || saving) return;
