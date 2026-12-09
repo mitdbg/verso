@@ -26,9 +26,9 @@ import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 import "./find.css";
 
 const SHORT_CHECK_LABEL: Record<string, string> = {
-  "museum-war-gap": "Museum war gaps (1933–45)",
-  "knoedler-wartime": "Knoedler transfers (1933–45)",
-  "war-gap": "War-era ownership gap",
+  "museum-war-gap": "Museum war gaps",
+  "knoedler-wartime": "Knoedler wartime",
+  "war-gap": "War ownership gaps",
   "number": "MNR Munich numbers",
   "ledger-dates": "Ledger dates",
   "ledger-price": "Ledger prices",
@@ -37,7 +37,20 @@ const SHORT_CHECK_LABEL: Record<string, string> = {
   "artist": "Artist attribution",
 };
 
+const FULL_CHECK_LABEL: Record<string, string> = {
+  "museum-war-gap": "Museum Provenance Gaps (1933–1945)",
+  "knoedler-wartime": "Knoedler Wartime Transfers (1933–1945)",
+  "war-gap": "War-Era Ownership Gaps",
+  "number": "Munich Numbers on French Notices",
+  "ledger-dates": "Dealer Dates Against Ledger",
+  "ledger-price": "Dealer Prices Against Ledger",
+  "kind": "Object Type Discrepancies",
+  "size": "Dimension Discrepancies",
+  "artist": "Artist Attribution Discrepancies",
+};
+
 const shortLabel = (slug: string, fallback: string) => SHORT_CHECK_LABEL[slug] || fallback;
+const fullLabel = (slug: string, fallback: string) => FULL_CHECK_LABEL[slug] || fallback;
 
 const Picture = ({ image }: { image: FindingImage }) => <figure className="pv-plate-mat pv-rev-picture">
   <a href={provenance.imageUrl(image.file)} target="_blank" rel="noreferrer" title="Inspect full-resolution plate"><img src={provenance.imageUrl(image.file)} alt={image.caption} loading="lazy" /></a>
@@ -222,7 +235,7 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
   const candCount = matchCounts.data?.counts_by_kind?.candidate_match ?? 0;
   const ocrTotal = ocrCounts.data?.summary?.unreviewed ?? ocrCounts.data?.total;
   const activeCheckObj = state.check ? checks.find(c => c.slug === state.check) : undefined;
-  const activeCheckLabel = activeCheckObj ? shortLabel(activeCheckObj.slug, activeCheckObj.name) : "All Provenance Checks";
+  const activeCheckLabel = activeCheckObj ? fullLabel(activeCheckObj.slug, activeCheckObj.name) : "All Provenance Checks";
 
   const stageTitle = mode === "visual"
     ? "Visual Correspondences"

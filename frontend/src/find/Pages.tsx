@@ -90,7 +90,7 @@ export function StartPage() {
             <span>Archival sources</span>
           </a>
           <a className="pv-kpi is-accent" href={REVIEW_PATH}>
-            <strong>{differ.data ? fmt(differ.data.works_only) : "—"}</strong>
+            <strong>{differ.data ? fmt(differ.data.works_only) : "…"}</strong>
             <span>Flagged discrepancies</span>
           </a>
         </section>
@@ -101,23 +101,23 @@ export function StartPage() {
         <nav className="pv-home-ways" aria-label="Browse">
           <a href={findUrl(EMPTY_FIND)}>
             <span className="pv-way-tag">Explore</span>
-            <b>Records, Map &amp; Network</b>
-            <span>{t ? `Filter ${fmt(t.works)} works across list, geographic trail map, places gazetteer, and wartime dealer corridors` : "Filter works across table, map, places, and movement network"}</span>
+            <b>Catalogue, Map &amp; Trails</b>
+            <span>{t ? `Browse ${fmt(t.works)} catalogued works across archival lists, geographic maps, place gazetteers, and wartime corridors.` : "Browse works across archival lists, geographic maps, places, and movement corridors."}</span>
           </a>
           <a href={REVIEW_PATH}>
             <span className="pv-way-tag is-warn">Triage</span>
-            <b>Review Queue (Concord · Visual · OCR)</b>
-            <span>Inspect Concord discrepancies, side-by-side multi-vector visual leads, candidate matches, and VLM-extracted property card scans</span>
+            <b>Curatorial Review Desk</b>
+            <span>Inspect provenance discrepancies, side-by-side photographic correspondences, candidate records, and archival card transcriptions.</span>
           </a>
           <a href="/provenance/ask">
-            <span className="pv-way-tag">Graph Agent</span>
-            <b>Ask Akmon</b>
-            <span>Ask natural-language provenance questions answered through read-only Akmon MCP tools with clickable dossier citations</span>
+            <span className="pv-way-tag">Inquiry</span>
+            <b>Ask Verso</b>
+            <span>Pose research questions in plain language, answered directly from catalogued records with verifiable dossier citations.</span>
           </a>
           <a href={SOURCES_PATH}>
-            <span className="pv-way-tag">Data &amp; Law</span>
-            <b>Sources, Akmon KB &amp; Frameworks</b>
-            <span>Inspect live Akmon generation coverage, museum licences, Getty/GND authorities, and Washington/Terezín frameworks</span>
+            <span className="pv-way-tag">Reference</span>
+            <b>Sources, Authorities &amp; Law</b>
+            <span>Examine contributing archives, institutional licences, Getty and GND authority records, and restitution frameworks.</span>
           </a>
         </nav>
       </section>
@@ -180,7 +180,7 @@ export function PlacesPage() {
   return <div className="pv">
     <PvHeader current="places" search={{ q: state.q, what: "places", hint: "name or country", onLive: (q, push) => go({ q }, push) }} />
     <main className="pv-main" id="pv-main">
-      <ListHead title="Explore · Places" line={all.error ? "Couldn’t load the places." : !places ? "Loading…" : countOf(rows.length, places.length, "place", "places", state.q)}>
+      <ListHead title="Explore" line={all.error ? "Couldn’t load the places." : !places ? "Loading…" : `${countOf(rows.length, places.length, "place", "places", state.q)} across depots, museums, and towns`}>
         <ExploreSwitch current="places" />
       </ListHead>
       <Tabs label="Type" tabs={tabs.map(t => ({ key: t.kind, label: t.label, count: t.count }))} current={state.type} all={places ? anyType.length : undefined}
@@ -290,11 +290,11 @@ export function SourcesPage() {
   return <div className="pv">
     <PvHeader current="sources" />
     <main className="pv-main" id="pv-main">
-      <ListHead title="Data & Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} sources · ${fmt(t.records)} records · ${fmt(t.works)} works${stats.data?.akmon_generation_id ? ` · Akmon ${stats.data.akmon_generation_id.slice(-12)} (${fmt(stats.data.akmon_nodes ?? 0)} nodes, ${fmt(stats.data.akmon_edges ?? 0)} edges)` : t.date ? ` · data release ${t.date}` : ""}`}>
+      <ListHead title="Data & Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} contributing sources · ${fmt(t.records)} indexed records · ${fmt(t.works)} linked works${stats.data?.akmon_nodes ? ` · ${fmt(stats.data.akmon_nodes)} graph nodes, ${fmt(stats.data.akmon_edges ?? 0)} edges` : t.date ? ` · release ${t.date}` : ""}`}>
         <DataSwitch current="sources" />
       </ListHead>
       {stats.data && stats.data.record_links_total > 0 && (
-        <section className="pv-kpi-strip" aria-label="Knowledge base link structure" style={{ margin: "0 24px 16px" }}>
+        <section className="pv-kpi-strip pv-sources-kpis" aria-label="Knowledge base link structure">
           <div className="pv-kpi">
             <strong>{fmt(stats.data.cross_source_works)}</strong>
             <span>Cross-source linked works</span>

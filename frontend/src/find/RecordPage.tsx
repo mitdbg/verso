@@ -157,6 +157,24 @@ const DEFAULT_CARD_OCR_FIELDS = [
   "material",
 ];
 
+const DOSSIER_OCR_LABELS: Record<string, string> = {
+  presumed_owner: "Presumed Owner",
+  history_ownership: "Ownership History",
+  depot_possessor: "Depot / Possessor",
+  subject: "Subject",
+  classification: "Classification",
+  measurements: "Dimensions",
+  material: "Medium / Material",
+  artist: "Artist",
+  title: "Title",
+  munich_no: "Munich No.",
+  linz_no: "Linz No.",
+  err_no: "ERR No.",
+};
+
+const ocrFieldTitle = (k: string) =>
+  DOSSIER_OCR_LABELS[k] || k.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+
 function StructuredOcrPanel({ r }: { r: FileRecord }) {
   const ocrFields = r.fields.filter(f =>
     /^(?:ocr|lora|presumed owner \(ocr\)|history.*ocr|dhm)/i.test(f.label),
@@ -250,7 +268,7 @@ function StructuredOcrPanel({ r }: { r: FileRecord }) {
               .filter(([, v]) => v)
               .map(([k, v]) => (
                 <div key={k}>
-                  <dt>{k.replace(/_/g, " ")}</dt>
+                  <dt>{ocrFieldTitle(k)}</dt>
                   <dd>{v}</dd>
                 </div>
               ))}
@@ -281,7 +299,7 @@ function StructuredOcrPanel({ r }: { r: FileRecord }) {
         <div className="pv-ocr-edit-grid">
           {Object.entries(draft).map(([k, v]) => (
             <div key={k} className="pv-ocr-edit-row">
-              <label htmlFor={`ocr-${r.id}-${k}`}>{k.replace(/_/g, " ")}</label>
+              <label htmlFor={`ocr-${r.id}-${k}`}>{ocrFieldTitle(k)}</label>
               {k.includes("history") || v.length > 90 ? (
                 <textarea
                   id={`ocr-${r.id}-${k}`}

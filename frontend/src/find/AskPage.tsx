@@ -153,10 +153,10 @@ export function AskPage({ store = provenanceAsk }: { store?: AskStore }) {
   return <StoreContext.Provider value={store}><AssistantRuntimeProvider runtime={runtime}><div className="pv">
     <PvHeader current="ask" />
     <main className="pv-main" id="pv-main">
-      <ListHead title="Ask" line="Answers are written from the records in the graph and cite each record they use.">
+      <ListHead title="Ask" line="Answers are drawn directly from catalogued provenance records with clickable dossier citations.">
         <button type="button" className="pv-btn" onClick={() => go("")} disabled={!messages.length && !lost}>New conversation</button>
       </ListHead>
-      <div className="pv-body pv-ask-body">
+      <div className={`pv-body pv-ask-body${rows.length > 0 ? " has-rows" : ""}`}>
         <div className="pv-table pv-ask-kept">
           <table className="pv-ask-table">
             <thead><tr><th>Conversations</th><th className="pv-ask-when">Asked</th></tr></thead>
@@ -228,7 +228,7 @@ function AccessForm({ onUnlocked }: { onUnlocked: () => unknown }) {
   };
   return <form className="pv-ask-access" onSubmit={submit}>
     <h2>An access code is needed</h2>
-    <p>Answers cost money to produce, so the server asks for a code first. The person who runs it can give you one. Records, Review, Places and Sources need no code.</p>
+    <p>Answers require an access code on this server. Explore, Triage, and Data are open without a code.</p>
     <div className="pv-ask-access-row">
       <label htmlFor={id}>Access code</label>
       <input id={id} type="password" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} disabled={busy} aria-invalid={!!problem} aria-describedby={problem ? `${id}-problem` : undefined} />
