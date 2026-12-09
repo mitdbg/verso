@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLoad } from "../useLoad";
-import { countryName, fmt, works, type AuthoritiesAnswer, type FilterAnswer, type ProvConfig, type WorksPlaceAnswer } from "../provenanceWorks";
+import { countryName, fmt, works, type AuthoritiesAnswer, type FilterAnswer, type KbStatsAnswer, type ProvConfig, type WorksPlaceAnswer } from "../provenanceWorks";
 import { dateWords, EMPTY_FIND, findQuery, findUrl, nameOf, recordsOf } from "./findModel";
 import { countOf, pageOf, sortClick } from "./listModel";
 import { Empty, FilterButton, Filters, Foot, ListHead, ListSkeleton, NamedChoices, Problem, SearchBox, SortHead, Tabs } from "./parts";
@@ -303,6 +303,7 @@ export function PlacePage({ id }: { id: string }) {
 export function SourcesPage() {
   useTitle("Sources");
   const config = useConfig();
+  const stats = useLoad<KbStatsAnswer>("kb-stats", s => works.kbStats(s));
   const cfg = config.data;
   const t = cfg ? totals(cfg) : null;
   const rows = useMemo(() => cfg ? [...cfg.sources].filter(s => s.records > 0).sort((a, b) => (linkedWorks(b) ? 1 : 0) - (linkedWorks(a) ? 1 : 0) || b.records - a.records) : [], [cfg]);
@@ -312,6 +313,26 @@ export function SourcesPage() {
       <ListHead title="Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} sources · ${fmt(t.records)} records · ${fmt(t.works)} works${t.date ? ` · data release ${t.date}` : ""}`}>
         <a className="pv-btn" href={FRAMEWORKS_PATH}>Legal frameworks &amp; Getty/GND IDs</a>
       </ListHead>
+      {stats.data && stats.data.record_links_total > 0 && (
+        <section className="pv-kpi-strip" aria-label="Knowledge base link structure" style={{ margin: "0 24px 16px" }}>
+          <div className="pv-kpi">
+            <strong>{fmt(stats.data.cross_source_works)}</strong>
+            <span>Cross-source linked works</span>
+          </div>
+          <div className="pv-kpi">
+            <strong>{fmt(stats.data.record_links_total)}</strong>
+            <span>Typed cross-source links</span>
+          </div>
+          <a className="pv-kpi" href={`${NETWORK_PATH}?mode=actors`}>
+            <strong>{fmt(stats.data.event_claims)}</strong>
+            <span>Actor &amp; ERR event claims</span>
+          </a>
+          <a className="pv-kpi" href={FRAMEWORKS_PATH}>
+            <strong>{fmt(stats.data.authorities_total)}</strong>
+            <span>Getty / GND authorities</span>
+          </a>
+        </section>
+      )}
       <div className="pv-body">
         <div className="pv-table">
           {config.error ? <Problem what="the sources" retry={config.retry} /> : !cfg ? <ListSkeleton /> : <>

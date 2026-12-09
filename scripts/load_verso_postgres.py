@@ -39,13 +39,18 @@ RECORDS_DIFFER = frozenset({
 WORK_KINDS = frozenset({
     "notice", "museum", "museum_open", "card", "wikidata", "photo", "ledger",
     "ruling", "report", "commission_ruling", "lostart_report", "loss_entry",
-    "heidelberg_sale",
+    "heidelberg_sale", "dhm_linz", "err_card", "goering_record",
+    "knoedler", "belgium_looted", "agorha_rama", "agorha_rothschild",
+    "agorha_asian_art", "mkg_hamburg",
 })
 
 PRIMARY_ORDER = {
-    "notice": 0, "museum": 1, "card": 2, "ruling": 3, "commission_ruling": 3,
-    "report": 3, "lostart_report": 4, "heidelberg_sale": 4, "museum_open": 5,
-    "wikidata": 6, "ledger": 7, "photo": 8, "sale": 9, "sale_lot": 10,
+    "notice": 0, "museum": 1, "card": 2, "err_card": 2, "dhm_linz": 2,
+    "goering_record": 3, "ruling": 3, "commission_ruling": 3, "report": 3,
+    "belgium_looted": 3, "lostart_report": 4, "heidelberg_sale": 4,
+    "knoedler": 4, "agorha_rothschild": 4, "agorha_rama": 4, "agorha_asian_art": 4,
+    "museum_open": 5, "mkg_hamburg": 5, "wikidata": 6, "ledger": 7, "photo": 8,
+    "sale": 9, "sale_lot": 10,
 }
 
 _PAINTING_RE = re.compile(
@@ -1326,7 +1331,11 @@ def build_actor_network_and_seed(dsn: str) -> dict[str, int]:
                 """
                 SELECT body
                 FROM verso_serve.records
-                WHERE kind IN ('err_card', 'card', 'dhm_linz', 'goering_record', 'notice', 'ruling', 'report', 'commission_ruling')
+                WHERE kind IN (
+                    'err_card', 'card', 'dhm_linz', 'goering_record', 'notice',
+                    'ruling', 'report', 'commission_ruling',
+                    'knoedler', 'belgium_looted', 'agorha_rama', 'agorha_rothschild', 'agorha_asian_art'
+                )
                 """
             )
             for (body_raw,) in cur:

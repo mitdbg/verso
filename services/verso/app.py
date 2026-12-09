@@ -442,6 +442,66 @@ def create_app(
             limit=limit,
         )
 
+    @app.get("/api/atlas/provenance/kb-stats")
+    def provenance_kb_stats() -> dict[str, Any]:
+        if pg_db is not None:
+            with pg_db.pool.connection() as conn:
+                wrow = conn.execute(
+                    """
+                    SELECT
+                        count(*) FILTER (WHERE is_work) AS visible_works,
+                        count(*) FILTER (WHERE array_length(record_ids, 1) > 1) AS multi_record_works,
+                        count(*) FILTER (WHERE array_length(source_kinds, 1) > 1) AS cross_source_works,
+                        count(*) FILTER (WHERE is_work AND array_length(place_ids, 1) > 0) AS works_with_places
+                    FROM verso_serve.works
+                    """
+                ).fetchone()
+                links_by_type = {
+                    r["link_type"]: int(r["n"])
+                    for r in conn.execute(
+                        "SELECT link_type, count(*) AS n FROM verso_serve.record_links GROUP BY link_type ORDER BY n DESC"
+                    ).fetchall()
+                }
+                auth_by_scheme = {
+                    r["scheme"]: int(r["n"])
+                    for r in conn.execute(
+                        "SELECT scheme, count(*) AS n FROM verso_serve.authorities GROUP BY scheme ORDER BY n DESC"
+                    ).fetchall()
+                }
+                act_row = conn.execute(
+                    "SELECT (SELECT count(*) FROM verso_serve.actors) AS actors, (SELECT count(*) FROM verso_serve.event_claims) AS events"
+                ).fetchone()
+            return {
+                "visible_works": int(wrow["visible_works"]) if wrow else 0,
+                "multi_record_works": int(wrow["multi_record_works"]) if wrow else 0,
+                "cross_source_works": int(wrow["cross_source_works"]) if wrow else 0,
+                "works_with_places": int(wrow["works_with_places"]) if wrow else 0,
+                "record_links_total": sum(links_by_type.values()),
+                "record_links_by_type": links_by_type,
+                "authorities_total": sum(auth_by_scheme.values()),
+                "authorities_by_scheme": auth_by_scheme,
+                "actors": int(act_row["actors"]) if act_row else 0,
+                "event_claims": int(act_row["events"]) if act_row else 0,
+            }
+        # SQLite fallback
+        auths = AUTH.load_authority_seed_yaml()
+        by_scheme: dict[str, int] = {}
+        for a in auths:
+            sc = str(a.get("scheme") or "")
+            by_scheme[sc] = by_scheme.get(sc, 0) + 1
+        return {
+            "visible_works": 0,
+            "multi_record_works": 0,
+            "cross_source_works": 0,
+            "works_with_places": 0,
+            "record_links_total": 0,
+            "record_links_by_type": {},
+            "authorities_total": len(auths),
+            "authorities_by_scheme": by_scheme,
+            "actors": 0,
+            "event_claims": 0,
+        }
+
     # -- works on the map (works.py & workfilter.py) ----------------------------------
 
     def work_answer(read: Any) -> Any:

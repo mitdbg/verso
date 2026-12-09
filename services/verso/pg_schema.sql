@@ -309,6 +309,25 @@ CREATE TABLE IF NOT EXISTS verso_serve.record_legal_links (
     FOREIGN KEY (document_id, anchor) REFERENCES verso_serve.legal_passages(document_id, anchor) ON DELETE CASCADE
 );
 
+-- ---- First-class Typed Cross-Source Record Links (auditable KB link graph) ----
+
+CREATE TABLE IF NOT EXISTS verso_serve.record_links (
+    id TEXT PRIMARY KEY,
+    a TEXT NOT NULL,
+    b TEXT NOT NULL,
+    link_type TEXT NOT NULL CHECK (link_type IN (
+        'same_wikidata_qid', 'same_mnr_number', 'same_munich_number',
+        'same_linz_number', 'same_nk_number', 'same_err_number',
+        'same_goering_number', 'ruling_cites_number', 'same_accession'
+    )),
+    identifier_kind TEXT NOT NULL,
+    identifier_value TEXT NOT NULL,
+    tier TEXT NOT NULL CHECK (tier IN ('exact_authority', 'exact_wartime_number', 'cited_reference')),
+    disputed BOOLEAN NOT NULL DEFAULT FALSE,
+    why TEXT NOT NULL,
+    UNIQUE (a, b, link_type, identifier_value)
+);
+
 -- ---- verso_app: persistent writable researcher state (no flat JSONL files) ----
 
 CREATE TABLE IF NOT EXISTS verso_app.shortlist (
@@ -390,3 +409,6 @@ CREATE INDEX IF NOT EXISTS idx_vs_auth_links_place ON verso_serve.authority_link
 CREATE INDEX IF NOT EXISTS idx_vs_auth_links_record ON verso_serve.authority_links (record_id) WHERE record_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_vs_legal_passages_search ON verso_serve.legal_passages USING GIN (search_vec);
 CREATE INDEX IF NOT EXISTS idx_vs_record_legal_record ON verso_serve.record_legal_links (record_id);
+CREATE INDEX IF NOT EXISTS idx_vs_record_links_a ON verso_serve.record_links (a);
+CREATE INDEX IF NOT EXISTS idx_vs_record_links_b ON verso_serve.record_links (b);
+CREATE INDEX IF NOT EXISTS idx_vs_record_links_type ON verso_serve.record_links (link_type);

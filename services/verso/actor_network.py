@@ -345,6 +345,70 @@ def extract_record_claims(record: Mapping[str, Any]) -> dict[str, list[dict[str,
             cid = add_event(ev_id=ev_id, suffix="ruling:issuer", event_kind="decision", attributed_to=src_name, source_order=1)
             add_party(event_id=cid, ev_id=ev_id, role="issuing_body", written=src_name, actor_id=aid, idx=0)
 
+    # ---- 4b. Getty Knoedler Stock Books (CC0 1.0 — sellers, buyers, previous/post owners) ----
+    elif kind == "knoedler":
+        sale_date = (fields_by_label.get("sale date") or fields_by_label.get("entry date") or [None])[0]
+        for lbl, role, ev_kind, order in (
+            ("seller", "seller", "purchase", 2),
+            ("buyer", "buyer", "purchase", 3),
+            ("previous owner", "reported_owner", "archival_mention", 1),
+            ("post owner", "recipient", "transfer", 4),
+            ("present institution", "custodian", "archival_mention", 5),
+        ):
+            for i, raw_val in enumerate(fields_by_label.get(lbl, [])):
+                clean_v = _clean_party_label(raw_val)
+                if not clean_v or len(clean_v) < 2:
+                    continue
+                ev_id = add_evidence(f"field:{lbl}[{i}]", raw_val)
+                ns = "institution" if role == "custodian" else "party"
+                ekind = "organization" if role == "custodian" else "unknown"
+                aid = ensure_actor(ns, clean_v, entity_kind=ekind)
+                if role == "custodian":
+                    tag_actor_kind(aid, "museum", ev_id)
+                elif re.search(r"\b(?:knoedler|tooth|galerie|gallery|wildenstein|duveen|durand-ruel|colna|agnew|seligmann|rosenberg)\b", clean_v, re.I):
+                    tag_actor_kind(aid, "dealer", ev_id)
+                cid = add_event(ev_id=ev_id, suffix=f"kn:{lbl}:{i}", event_kind=ev_kind, date_words=sale_date, source_order=order)
+                add_party(event_id=cid, ev_id=ev_id, role=role, written=raw_val, actor_id=aid, idx=i)
+
+    # ---- 4c. Belgian Looted Art (ERR / M-Aktion Western Europe) ----
+    elif kind == "belgium_looted":
+        for i, raw_own in enumerate(fields_by_label.get("was in possession of", [])):
+            clean_o = _clean_party_label(raw_own)
+            if not clean_o or len(clean_o) < 2:
+                continue
+            ev_id = add_evidence(f"field:Was in possession of[{i}]", raw_own)
+            aid = ensure_actor("owner", clean_o, entity_kind="person")
+            cid = add_event(ev_id=ev_id, suffix=f"be:own:{i}", event_kind="reported_loss", duress="reported", source_order=1)
+            add_party(event_id=cid, ev_id=ev_id, role="reported_owner", written=raw_own, actor_id=aid, idx=i)
+        for i, raw_acq in enumerate(fields_by_label.get("last known acquirer", [])):
+            clean_a = _clean_party_label(raw_acq)
+            if not clean_a or len(clean_a) < 2:
+                continue
+            ev_id = add_evidence(f"field:Last known acquirer[{i}]", raw_acq)
+            aid = ensure_actor("agency", clean_a, entity_kind="organization")
+            tag_actor_kind(aid, "agency", ev_id)
+            cid = add_event(ev_id=ev_id, suffix=f"be:acq:{i}", event_kind="seizure", duress="reported", source_order=2)
+            add_party(event_id=cid, ev_id=ev_id, role="recipient", written=raw_acq, actor_id=aid, idx=i)
+
+    # ---- 4d. INHA AGORHA (RAMA Occupied-Paris Art Market, Rothschild, Asian Art Collectors) ----
+    elif kind in ("agorha_rama", "agorha_rothschild", "agorha_asian_art"):
+        ev_id = add_evidence("agorha:subject", title)
+        if kind == "agorha_rama":
+            aid = ensure_actor("rama", title, entity_kind="person")
+            tag_actor_kind(aid, "dealer", ev_id)
+            cid = add_event(ev_id=ev_id, suffix="rama:bio", event_kind="archival_mention", attributed_to="INHA AGORHA (RAMA)", source_order=1)
+            add_party(event_id=cid, ev_id=ev_id, role="mentioned", written=title, actor_id=aid, idx=0)
+        elif kind == "agorha_rothschild":
+            aid = ensure_actor("collection", "Rothschild collections in French public institutions", entity_kind="group")
+            tag_actor_kind(aid, "collection", ev_id)
+            cid = add_event(ev_id=ev_id, suffix="roth:coll", event_kind="archival_mention", attributed_to="INHA AGORHA (Rothschild)", source_order=1)
+            add_party(event_id=cid, ev_id=ev_id, role="collection", written=title, actor_id=aid, idx=0)
+        elif kind == "agorha_asian_art":
+            aid = ensure_actor("asian-art", title, entity_kind="person")
+            tag_actor_kind(aid, "collection", ev_id)
+            cid = add_event(ev_id=ev_id, suffix="asian:bio", event_kind="archival_mention", attributed_to="INHA AGORHA (Asian Art Collectors)", source_order=1)
+            add_party(event_id=cid, ev_id=ev_id, role="mentioned", written=title, actor_id=aid, idx=0)
+
     # ---- 5. ALIU Biographical Index mentions on ANY record (never flat "dealer" or "perpetrator") ----
     for c_idx, chk in enumerate(checks_raw):
         if not isinstance(chk, Mapping) or chk.get("check") != "dealer-named":

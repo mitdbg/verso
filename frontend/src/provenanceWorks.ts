@@ -213,6 +213,18 @@ export interface AuthoritiesAnswer {
   total?: number;
   status?: string;
 }
+export interface KbStatsAnswer {
+  visible_works: number;
+  multi_record_works: number;
+  cross_source_works: number;
+  works_with_places: number;
+  record_links_total: number;
+  record_links_by_type: Record<string, number>;
+  authorities_total: number;
+  authorities_by_scheme: Record<string, number>;
+  actors: number;
+  event_claims: number;
+}
 
 /** What a filter asks of the service, as it travels. */
 export interface WorksQuery { /** "1": only entries with an image. */ pic?: string; q: string; from: string; to: string; how: string; src: string; kind: string; place: string; differ?: string; /** One kind of difference (a check's key). */ differs?: string; /** A holder (a place id): only works a record says it holds now. */ held?: string; /** An auction sale (its record id, "sale:D-51"): only its lots. */ sale?: string; /** "1": only the records of a kind that describes an object that no work joins. */ loose?: string }
@@ -261,6 +273,8 @@ export const works = {
     fetchJson<FrameworksAnswer>(`/api/atlas/provenance/frameworks?${qs(opts)}`, signal),
   authorities: (opts: { q?: string; scheme?: string; entity_class?: string; place_id?: string; actor_id?: string; limit?: number } = {}, signal?: AbortSignal) =>
     fetchJson<AuthoritiesAnswer>(`/api/atlas/provenance/authorities?${qs(opts)}`, signal),
+  kbStats: (signal?: AbortSignal) =>
+    fetchJson<KbStatsAnswer>("/api/atlas/provenance/kb-stats", signal),
   leads: (id: string, limit = 12, signal?: AbortSignal) =>
     fetchJson<LeadsAnswer>(`/api/atlas/provenance/works/work/${id.split("/").map(encodeURIComponent).join("/")}/leads?limit=${limit}`, signal),
   ocrReview: (recordId: string, signal?: AbortSignal) =>

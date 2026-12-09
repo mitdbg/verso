@@ -1210,6 +1210,35 @@ class PgWorkIndex:
                         continue
                     shares_by_id[oid].append(f"{W.number_name(nkind)} {nverb}")
                     other_meta[oid] = self.records.row(r)
+
+            # Also include explicit typed links from verso_serve.record_links (including disputed pairs kept unmerged)
+            try:
+                rl_rows = conn.execute(
+                    """
+                    SELECT rl.a, rl.b, rl.why, rl.disputed,
+                           r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb
+                    FROM verso_serve.record_links rl
+                    JOIN verso_serve.records r
+                      ON r.id = CASE WHEN rl.a = ANY(%s) THEN rl.b ELSE rl.a END
+                    WHERE (rl.a = ANY(%s) OR rl.b = ANY(%s))
+                      AND NOT (r.id = ANY(%s))
+                    LIMIT 25
+                    """,
+                    (member_ids, member_ids, member_ids, member_ids),
+                ).fetchall()
+                for r in rl_rows:
+                    oid = r["id"]
+                    if oid in seen_other_ids:
+                        continue
+                    why_txt = r["why"] or ""
+                    if r["disputed"] and "disputed" not in why_txt.lower():
+                        why_txt = f"{why_txt} (Disputed — kept unmerged)".strip()
+                    if why_txt:
+                        shares_by_id[oid].append(why_txt)
+                    other_meta[oid] = self.records.row(r)
+            except Exception:
+                conn.rollback()
+
             for oid, shares in list(shares_by_id.items())[: WF_FILE.SHARED_LIMIT]:
                 om = other_meta[oid]
                 shared_others.append({
