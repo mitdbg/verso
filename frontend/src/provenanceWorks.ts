@@ -214,6 +214,10 @@ export interface AuthoritiesAnswer {
   status?: string;
 }
 export interface KbStatsAnswer {
+  akmon_store?: string | null;
+  akmon_generation_id?: string | null;
+  akmon_nodes?: number;
+  akmon_edges?: number;
   visible_works: number;
   multi_record_works: number;
   cross_source_works: number;

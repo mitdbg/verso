@@ -1,29 +1,10 @@
 #!/usr/bin/env python3
-"""Knowledge Base enrichment pipeline for Verso (Sources, Coverage, and Link Structure).
+"""LEGACY / DEPRECATED direct-to-verso_serve enrichment helper.
 
-Runs idempotently against PostgreSQL (``verso_serve``):
-1. **Sources:** Ingests open-licensed provenance datasets already held in raw staging:
-   - Getty Provenance Index — M. Knoedler & Co. Stock Books (CC0 1.0, privacy-filtered)
-   - Belgian Looted Art Database (Open Public Info, metadata only, ERR/M-Aktion codes)
-   - INHA AGORHA (strictly CC BY 4.0 filtered: RAMA Occupied-Paris art market, Rothschild
-     collections in French public institutions, Asian art collectors; strips street addresses & images)
-   - Museum für Kunst und Gewerbe Hamburg LIDO XML (CC0 1.0, decorative arts/furniture/Q3)
-2. **Coverage:**
-   - Resolves geographic stops for 40,835 ERR cards (Jeu de Paume, Neuschwanstein, Buxheim,
-     Alt Aussee, Kogl, Nikolsburg, Herrenchiemsee, Munich, etc.)
-   - Adds museum holding stops for 46,984 promoted open-museum paintings
-   - Expands Getty ULAN authority records from 43,927 source-stated Goupil `Artist ULAN ID` fields
-   - Indexes missing ERR / Belgian M-Aktion / LoRA OCR wartime numbers into `verso_serve.numbers`
-3. **Link Structure:**
-   - Materializes auditable typed cross-source links in `verso_serve.record_links`
-   - Safely clusters non-disputed exact cross-source identifier matches (Wikidata QID, MNR,
-     non-disputed Munich CCP) into unified multi-record works with explicit `joins.why` provenance
-   - Rebuilds the source-attributed Actor / Human Trail graph and refreshes `config_cache`
-
-Usage::
-
-    uv run python scripts/enrich_verso_kb.py --dsn "$VERSO_PG_DSN" \
-        --raw-root /srv/almagest/raw/provenance/records --all
+Akmon (``deployment/provenance/akmon_kb_store.py`` + ``provenance_sources/open_kb_sources.py``)
+is the canonical system of record; ``scripts/project_akmon_to_verso.py`` materializes
+``verso_serve`` strictly from a published Akmon generation. Pure parser helpers in this
+module remain importable for backwards compatibility with unit tests.
 """
 from __future__ import annotations
 

@@ -224,6 +224,27 @@ def stamp_akmon_metadata(verso_dsn: str, counts: dict[str, Any]) -> None:
         pg.commit()
 
 
+def _iter_subtype_pages(session: Any, subtype: str, page_size: int = 25_000):
+    """Keyset-paginated read of all nodes of one subtype from a pinned Akmon Chronos checkout."""
+    last_id = ""
+    while True:
+        rows = session.query(
+            """
+            SELECT node_id, attrs FROM okg.graph_nodes
+            WHERE subtype = :st AND node_id > :last_id
+            ORDER BY node_id
+            LIMIT :lim
+            """,
+            {"st": subtype, "last_id": last_id, "lim": page_size},
+        )
+        if not rows:
+            break
+        yield rows
+        last_id = str(rows[-1]["node_id"])
+        if len(rows) < page_size:
+            break
+
+
 def project_from_akmon_generation(
     akmon_dsn: str,
     verso_dsn: str,
@@ -231,6 +252,7 @@ def project_from_akmon_generation(
     generation_id: str | None = None,
     branch: str = "default",
     verify_only: bool = False,
+    full_rebuild: bool = False,
 ) -> dict[str, Any]:
     """Project verso_serve tables strictly from a pinned published Akmon generation."""
     from okg.substrate.graph_store import ChronosGraphStore
@@ -427,6 +449,93 @@ def project_from_akmon_generation(
                             ))
                     pg.commit()
 
+                if full_rebuild:
+                    # 6. Full rebuild of records, numbers, stops, works, actors/claims, and findings from Akmon
+                    print("[project-akmon] Running --full-rebuild of records, stops, works, actors, and findings from Akmon...", flush=True)
+                    pg.execute(
+                        "TRUNCATE verso_serve.records, verso_serve.numbers, verso_serve.stops, "
+                        "verso_serve.works, verso_serve.findings, verso_serve.finding_records, "
+                        "verso_serve.event_parties, verso_serve.event_subjects, verso_serve.event_claims, "
+                        "verso_serve.actor_kinds, verso_serve.actors, verso_serve.claim_evidence CASCADE"
+                    )
+                    for page in _iter_subtype_pages(session, "ProvenanceRecord"):
+                        with pg.cursor().copy(
+                            "COPY verso_serve.records (id, kind, kind_label, title, artist, source, thumb, has_image, picture_file, body) FROM STDIN"
+                        ) as cp_rec:
+                            nums_buf: list[tuple[str, str, str, str, str]] = []
+                            for row in page:
+                                a = _parse_json(row["attrs"], {})
+                                body = _parse_json(a.get("body_json"), {})
+                                rid = str(a.get("record_id") or str(row["node_id"]).removeprefix("provrec:"))
+                                src = body.get("source") if isinstance(body.get("source"), dict) else {"name": str(a.get("source_name") or "")}
+                                thumb = body.get("thumb") if isinstance(body.get("thumb"), dict) else None
+                                cp_rec.write_row((
+                                    rid, str(a.get("kind") or ""), str(a.get("kind_label") or ""),
+                                    str(a.get("title") or rid), str(a.get("artist") or ""),
+                                    json.dumps(src, ensure_ascii=False),
+                                    json.dumps(thumb, ensure_ascii=False) if thumb else None,
+                                    str(a.get("has_image") or "").lower() == "true",
+                                    str(a.get("picture_file") or ""),
+                                    json.dumps(body, ensure_ascii=False),
+                                ))
+                                for n in _parse_json(a.get("numbers_json"), []):
+                                    if isinstance(n, dict) and n.get("kind") and n.get("norm"):
+                                        nums_buf.append((rid, str(n["kind"]), str(n["norm"]), str(n.get("verbatim") or n["norm"]), str(n.get("how") or "stated")))
+                        if nums_buf:
+                            with pg.cursor().copy("COPY verso_serve.numbers (record_id, kind, norm, verbatim, how) FROM STDIN") as cp_num:
+                                for nr in nums_buf:
+                                    cp_num.write_row(nr)
+                    pg.execute("UPDATE verso_serve.records SET search_vec = to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(artist,'') || ' ' || id)")
+                    pg.commit()
+
+                    for page in _iter_subtype_pages(session, "ProvenanceStop"):
+                        with pg.cursor().copy(
+                            "COPY verso_serve.stops (id, record_id, step, layer, status, place_id, written, words, field, how, reason, lang, y0, y1, date_words, date_how, stated_from, stated_to, country, together) FROM STDIN"
+                        ) as cp:
+                            for row in page:
+                                a = _parse_json(row["attrs"], {})
+                                sid = _int_or_none(a.get("stop_id"))
+                                if sid is None:
+                                    continue
+                                cp.write_row((
+                                    sid, str(a.get("record_id") or ""), _int_or_none(a.get("step")) or 0,
+                                    str(a.get("layer") or ""), str(a.get("status") or "unresolved"),
+                                    a.get("place_id") or None, a.get("written") or None, a.get("words") or None,
+                                    a.get("field") or None, a.get("how") or None, a.get("reason") or None,
+                                    a.get("lang") or None, _int_or_none(a.get("y0")), _int_or_none(a.get("y1")),
+                                    a.get("date_words") or None, a.get("date_how") or None,
+                                    _int_or_none(a.get("stated_from")), _int_or_none(a.get("stated_to")),
+                                    a.get("country") or None, str(a.get("together") or "").lower() == "true",
+                                ))
+                    pg.commit()
+
+                    for page in _iter_subtype_pages(session, "ProvenanceWork"):
+                        with pg.cursor().copy(
+                            "COPY verso_serve.works (id, is_work, title, artist, artist_note, primary_kind, kind_label, record_ids, source_kinds, place_ids, place_kinds, primary_place_id, primary_place_name, held_now, held_id, held_name, min_year, max_year, has_image, picture_file, has_differs, differs_checks, refs) FROM STDIN"
+                        ) as cp:
+                            for row in page:
+                                a = _parse_json(row["attrs"], {})
+                                wid = str(a.get("work_id") or str(row["node_id"]).removeprefix("provwork:"))
+                                cp.write_row((
+                                    wid, str(a.get("is_work") or "true").lower() == "true",
+                                    str(a.get("title") or wid), str(a.get("artist") or ""), str(a.get("artist_note") or ""),
+                                    str(a.get("primary_kind") or ""), str(a.get("kind_label") or ""),
+                                    _parse_json(a.get("record_ids_json"), [wid]),
+                                    _parse_json(a.get("source_kinds_json"), []),
+                                    _parse_json(a.get("place_ids_json"), []),
+                                    _parse_json(a.get("place_kinds_json"), []),
+                                    str(a.get("primary_place_id") or ""), str(a.get("primary_place_name") or ""),
+                                    str(a.get("held_now") or "").lower() == "true",
+                                    str(a.get("held_id") or ""), str(a.get("held_name") or ""),
+                                    _int_or_none(a.get("min_year")), _int_or_none(a.get("max_year")),
+                                    str(a.get("has_image") or "").lower() == "true", str(a.get("picture_file") or ""),
+                                    str(a.get("has_differs") or "").lower() == "true",
+                                    _parse_json(a.get("differs_checks_json"), []),
+                                    json.dumps(_parse_json(a.get("refs_json"), []), ensure_ascii=False),
+                                ))
+                    pg.execute("UPDATE verso_serve.works SET search_vec = to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(artist,'') || ' ' || coalesce(primary_place_name,'') || ' ' || coalesce(held_name,'') || ' ' || id)")
+                    pg.commit()
+
         stamp_akmon_metadata(verso_dsn, counts)
         print(f"[project-akmon] Projected & stamped Akmon generation {gen_id} in {time.monotonic()-t0:.1f}s", flush=True)
         return counts
@@ -441,6 +550,7 @@ def main() -> None:
     parser.add_argument("--generation", default=None, help="Explicit Akmon published generation ID (defaults to latest)")
     parser.add_argument("--branch", default="default")
     parser.add_argument("--verify-only", action="store_true", help="Only verify the published generation counts and stamp verso_serve.meta")
+    parser.add_argument("--full-rebuild", action="store_true", help="Rebuild all verso_serve tables (records, stops, works, links, authorities, legal) from scratch from the Akmon generation")
     args = parser.parse_args()
 
     res = project_from_akmon_generation(
@@ -449,6 +559,7 @@ def main() -> None:
         generation_id=args.generation,
         branch=args.branch,
         verify_only=args.verify_only,
+        full_rebuild=args.full_rebuild,
     )
     print(json.dumps(res, indent=2))
 

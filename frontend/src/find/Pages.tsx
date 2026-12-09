@@ -310,7 +310,7 @@ export function SourcesPage() {
   return <div className="pv">
     <PvHeader current="sources" />
     <main className="pv-main" id="pv-main">
-      <ListHead title="Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} sources · ${fmt(t.records)} records · ${fmt(t.works)} works${t.date ? ` · data release ${t.date}` : ""}`}>
+      <ListHead title="Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} sources · ${fmt(t.records)} records · ${fmt(t.works)} works${stats.data?.akmon_generation_id ? ` · Akmon ${stats.data.akmon_generation_id} (${fmt(stats.data.akmon_nodes ?? 0)} nodes, ${fmt(stats.data.akmon_edges ?? 0)} edges)` : t.date ? ` · data release ${t.date}` : ""}`}>
         <a className="pv-btn" href={FRAMEWORKS_PATH}>Legal frameworks &amp; Getty/GND IDs</a>
       </ListHead>
       {stats.data && stats.data.record_links_total > 0 && (
