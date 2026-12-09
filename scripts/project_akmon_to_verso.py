@@ -182,13 +182,16 @@ def resolve_published_generation(store: ChronosGraphStore, explicit: str | None 
 
 def inspect_generation_counts(store: ChronosGraphStore, gen_id: str, *, branch: str = "default") -> dict[str, Any]:
     """Read authoritative node/edge counts by subtype & edge_type from a pinned Akmon generation."""
-    with store.checkout_generation(gen_id, branch=branch) as session:
+    session = store.checkout_generation(gen_id, branch=branch)
+    try:
         node_rows = session.query(
             "SELECT subtype, count(*) AS n FROM okg.graph_nodes GROUP BY subtype ORDER BY n DESC"
         )
         edge_rows = session.query(
             "SELECT edge_type, count(*) AS n FROM okg.graph_edges GROUP BY edge_type ORDER BY n DESC"
         )
+    finally:
+        session.close()
     nodes_by_subtype = {str(r["subtype"]): int(r["n"]) for r in node_rows}
     edges_by_type = {str(r["edge_type"]): int(r["n"]) for r in edge_rows}
     return {
@@ -271,7 +274,8 @@ def project_from_akmon_generation(
             stamp_akmon_metadata(verso_dsn, counts)
             return counts
 
-        with store.checkout_generation(gen_id, branch=branch) as session:
+        session = store.checkout_generation(gen_id, branch=branch)
+        try:
             with psycopg.connect(verso_dsn, autocommit=False) as pg:
                 pg.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
                 pg.commit()
@@ -535,6 +539,8 @@ def project_from_akmon_generation(
                                 ))
                     pg.execute("UPDATE verso_serve.works SET search_vec = to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(artist,'') || ' ' || coalesce(primary_place_name,'') || ' ' || coalesce(held_name,'') || ' ' || id)")
                     pg.commit()
+        finally:
+            session.close()
 
         stamp_akmon_metadata(verso_dsn, counts)
         print(f"[project-akmon] Projected & stamped Akmon generation {gen_id} in {time.monotonic()-t0:.1f}s", flush=True)
