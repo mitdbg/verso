@@ -23,36 +23,38 @@ export function placeId(pathname: string): string {
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
 
+/** The work id from a legacy `/provenance/work/<id>` address, or "". */
+export function legacyWorkId(pathname: string): string {
+  const m = /^\/provenance\/work\/(.+?)\/?$/.exec(pathname);
+  if (!m) return "";
+  try { return decodeURIComponent(m[1]); } catch { return m[1]; }
+}
+
 export type Page = "start" | "find" | "compare" | "file" | "review" | "ask" | "network" | "places" | "place" | "sources" | "map";
-/** The pages only the new layout has, the pages only the map layout has, and the addresses both can show. */
-const OWN: Page[] = ["find", "compare", "file", "review", "ask", "network"];
-const SHARED: Page[] = ["start", "places", "place", "sources"];
+/** Unified Verso router: every address opens in the single Verso workbench layout. */
 export function pageOf(pathname: string): Page {
   const p = trim(pathname);
+  if (p === "/" || p === START_PATH) return "start";
   if (isFindPath(p)) return "find";
   if (isComparePath(p)) return "compare";
-  if (fileId(p)) return "file";
+  if (fileId(p) || legacyWorkId(p)) return "file";
   if (isReviewPath(p)) return "review";
   if (isAskPath(p)) return "ask";
   if (isNetworkPath(p)) return "network";
-  if (p === START_PATH) return "start";
   if (p === PLACES_PATH) return "places";
   if (placeId(p)) return "place";
   if (p === SOURCES_PATH) return "sources";
   return "map";
 }
 /**
- * Which layout shows an address. A fresh load opens the new pages wherever they exist. After that, Back and Forward
- * keep the layout the reader is in for an address both can show, so a walk through the map pages stays on the map.
- * The map marks the addresses it writes, so a reload or a copied link of one opens the map again.
+ * Unified Verso layout: always "new" so root `/`, `/provenance/work/...`, and `/provenance/map`
+ * stay inside one cohesive Verso shell with zero Ancient-World split-brain reloads.
  */
-export function layoutOf(pathname: string, current: "new" | "map" | null, mapMarked = false): "new" | "map" {
-  const page = pageOf(pathname);
-  if (OWN.includes(page)) return "new";
-  if (page === "map") return "map";
-  // An address the map wrote (its history entry or its #map= part says so) is the map's, however it was reached.
-  if (mapMarked) return "map";
-  return SHARED.includes(page) && current ? current : "new";
+export function layoutOf(_pathname: string, current: "new" | "map" | null = null, mapMarked = false): "new" | "map" {
+  void _pathname;
+  void current;
+  void mapMarked;
+  return "new";
 }
 
 /** A place type in the singular, for one place's page. */

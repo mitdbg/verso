@@ -10,6 +10,7 @@ import { EMPTY_FIND, findUrl } from "./findModel";
 import { anyFindings, checkedFindings, COMPARE_MIN, compareUrl, imageSrc, parseCompare, readSelection, ROW_LABEL, shownRows, tally, tallyWords, toneOf, TONE_WORD, writeSelection, type CompareState, type Tone, isCatalogueName } from "./compareModel";
 import { PvHeader } from "./PvHeader";
 import { fileUrl } from "./recordModel";
+import { NAV_EVENT } from "./router";
 import "./find.css";
 
 const Badge = ({ tone, children }: { tone: Tone; children: ReactNode }) => <span className={`pv-badge is-${tone}`}>{children}</span>;
@@ -116,9 +117,10 @@ export function ComparePage() {
     stateRef.current = target; setState(target);
   }, []);
   useEffect(() => {
-    const pop = () => { const s = parseCompare(location.search); stateRef.current = s; setState(s); };
-    addEventListener("popstate", pop);
-    return () => removeEventListener("popstate", pop);
+    const sync = () => { const s = parseCompare(location.search); stateRef.current = s; setState(s); };
+    addEventListener("popstate", sync);
+    addEventListener(NAV_EVENT, sync);
+    return () => { removeEventListener("popstate", sync); removeEventListener(NAV_EVENT, sync); };
   }, []);
   const enough = state.ids.length >= COMPARE_MIN;
   const load = useLoad<CompareAnswer>(enough ? `compare|${state.ids.join(",")}` : null, s => workbench.compare(state.ids, s));

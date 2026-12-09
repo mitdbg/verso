@@ -20,6 +20,7 @@ import { Empty, Filters, ListHead, ListSkeleton, Problem, Tabs } from "./parts";
 import { placeUrl, typeOne } from "./placesModel";
 import { PvHeader } from "./PvHeader";
 import { fileUrl } from "./recordModel";
+import { NAV_EVENT } from "./router";
 import "./find.css";
 
 const PERIOD_TABS: { key: PeriodPreset; label: string }[] = [
@@ -49,12 +50,16 @@ export function NetworkPage() {
   }, []);
 
   useEffect(() => {
-    const pop = () => {
+    const sync = () => {
       stateRef.current = parseNetwork(location.search);
       setState(stateRef.current);
     };
-    addEventListener("popstate", pop);
-    return () => removeEventListener("popstate", pop);
+    addEventListener("popstate", sync);
+    addEventListener(NAV_EVENT, sync);
+    return () => {
+      removeEventListener("popstate", sync);
+      removeEventListener(NAV_EVENT, sync);
+    };
   }, []);
 
   const bounds = periodBounds(state.period);

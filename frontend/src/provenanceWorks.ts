@@ -66,6 +66,39 @@ export interface ProvConfig { generation: string; exported_at: string; now: numb
 export interface PersonRow { name: string; records: number }
 export interface LookupAnswer { query: string; places: { id: string; name: string; kind: string; country: string }[]; people: PersonRow[]; works: FilterWork[] }
 export interface ProvRecord { id: string; kind: string; kind_label: string; title: string; artist: string | null; source: { name: string; ref: string; url: string | null; series?: string; licence?: string; note?: string; credit?: string }; fields: { label: string; value: string; lang?: string }[]; images: { url?: string; file?: string; rights?: string; source?: string; caption: string }[]; numbers: { kind: string; verbatim: string; how: string }[]; image_note: string | null; meta: { generation: string; kind_notes?: Record<string, string> } }
+export interface LeadItem {
+  id: string;
+  title: string;
+  artist: string;
+  kind: string;
+  kind_label: string;
+  source_name: string;
+  ref: string;
+  cross_source: boolean;
+  tier: "shared_identifier" | "artist_title" | "artist_title_size" | string;
+  reasons: string[];
+  status: string;
+}
+export interface LeadsAnswer {
+  work_id: string;
+  disclaimer: string;
+  total: number;
+  leads: LeadItem[];
+}
+export interface OcrReviewEntry {
+  record_id: string;
+  status: "verified" | "corrected" | "flagged";
+  fields: Record<string, string>;
+  note: string;
+  adapter: string;
+  reviewer: string;
+  updated_at: string;
+}
+export interface OcrReviewAnswer {
+  enabled: boolean;
+  review: OcrReviewEntry | null;
+}
+
 export interface NetworkNode { id: string; name: string; kind: string; country: string; lat: number; lon: number; records: number; in_weight: number; out_weight: number }
 export interface NetworkEdge { source: string; target: string; weight: number; sample_records: string[] }
 export interface NetworkAnswer { nodes: NetworkNode[]; edges: NetworkEdge[]; summary: { nodes: number; edges: number; records: number } }
@@ -111,8 +144,28 @@ export const works = {
   list: (q: string, person: string, offset: number, limit: number, signal?: AbortSignal) => fetchJson<{ total: number; items: unknown[] }>(`/api/atlas/provenance/works/list?${qs({ q, person, offset, limit })}`, signal),
   network: (opts: { y0?: number; y1?: number; layer?: string; kind?: string; limit?: number }, signal?: AbortSignal) =>
     fetchJson<NetworkAnswer>(`/api/atlas/provenance/network?${qs(opts)}`, signal),
+  leads: (id: string, limit = 12, signal?: AbortSignal) =>
+    fetchJson<LeadsAnswer>(`/api/atlas/provenance/works/work/${id.split("/").map(encodeURIComponent).join("/")}/leads?limit=${limit}`, signal),
+  ocrReview: (recordId: string, signal?: AbortSignal) =>
+    fetchJson<OcrReviewAnswer>(`/api/atlas/provenance/ocr-reviews?record_id=${encodeURIComponent(recordId)}`, signal),
+  saveOcrReview: async (payload: { record_id: string; status: "verified" | "corrected" | "flagged"; fields: Record<string, string>; note?: string; adapter?: string }): Promise<OcrReviewEntry> => {
+    const res = await fetch("/api/atlas/provenance/ocr-reviews", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const msg = await res.text().catch(() => "");
+      throw new Error(msg || `HTTP ${res.status}`);
+    }
+    const body = (await res.json()) as { review: OcrReviewEntry };
+    return body.review;
+  },
 };
 export const csvHref = (f: WorksQuery, table: "works" | "places", sort: string, desc: boolean) => `/api/atlas/provenance/works/filter.csv?${filterQs(f)}&${qs({ table, sort, desc })}`;
+export const dossierHref = (id: string, format: "jsonld" | "markdown" = "jsonld") =>
+  `/api/atlas/provenance/works/work/${id.split("/").map(encodeURIComponent).join("/")}/dossier?format=${format}`;
+export const ocrExportHref = "/api/atlas/provenance/ocr-reviews/export.jsonl";
 
 /** A record's work on the map: the record pages link here. */
 export const workUrl = (record: string) => `/provenance/work/${record.split("/").map(encodeURIComponent).join("/")}`;

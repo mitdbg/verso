@@ -7,6 +7,7 @@ const source = (over: Partial<SourceInfo> = {}): SourceInfo => ({ kind: "card", 
 
 describe("the addresses of Art provenance", () => {
   it("names each page", () => {
+    expect(pageOf("/")).toBe("start");
     expect(pageOf("/provenance")).toBe("start");
     expect(pageOf("/provenance/")).toBe("start");
     expect(pageOf("/provenance/find")).toBe("find");
@@ -15,29 +16,19 @@ describe("the addresses of Art provenance", () => {
     expect(pageOf("/provenance/place/alt-aussee")).toBe("place");
     expect(pageOf("/provenance/sources")).toBe("sources");
     expect(pageOf("/provenance/map")).toBe("map");
-    expect(pageOf("/provenance/work/card:1")).toBe("map");
+    expect(pageOf("/provenance/work/card:1")).toBe("file");
   });
   it("reads a place's id back from its address", () => {
     expect(placeId(placeUrl("Q64 / Berlin"))).toBe("Q64 / Berlin");
     expect(placeId("/provenance/places")).toBe("");
   });
-  it("opens the new pages on a fresh load, and the map only for the map's own addresses", () => {
+  it("always opens in the unified Verso layout", () => {
+    expect(layoutOf("/", null)).toBe("new");
     expect(layoutOf("/provenance", null)).toBe("new");
     expect(layoutOf("/provenance/places", null)).toBe("new");
-    expect(layoutOf("/provenance/map", null)).toBe("map");
-    expect(layoutOf("/provenance/work/card:1", null)).toBe("map");
-  });
-  it("keeps the reader in the map on Back to an address both layouts show, and always leaves it for Find", () => {
-    expect(layoutOf("/provenance/places", "map")).toBe("map");
-    expect(layoutOf("/provenance/place/x", "new")).toBe("new");
-    expect(layoutOf("/provenance/find", "map")).toBe("new");
-    expect(layoutOf("/provenance/review", "map")).toBe("new");
-    expect(layoutOf("/provenance/works", "new")).toBe("map");
-  });
-  it("returns to the map for an address the map wrote, on a reload or from a copied link, but never for Find", () => {
-    expect(layoutOf("/provenance/places", null, true)).toBe("map");
-    expect(layoutOf("/provenance", "new", true)).toBe("map");
-    expect(layoutOf("/provenance/find", null, true)).toBe("new");
+    expect(layoutOf("/provenance/map", null)).toBe("new");
+    expect(layoutOf("/provenance/work/card:1", null)).toBe("new");
+    expect(layoutOf("/provenance/places", "map", true)).toBe("new");
   });
 });
 

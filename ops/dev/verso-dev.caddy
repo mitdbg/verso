@@ -1,0 +1,26 @@
+# Optional Caddy site block for Verso Dev (HTTPS behind Basic Auth).
+# Import into your host Caddyfile and set VERSO_DEV_HOST, VERSO_DEV_USER,
+# and VERSO_DEV_HASH (bcrypt hash) in the Caddy environment.
+
+{$VERSO_DEV_HOST} {
+	header Strict-Transport-Security "max-age=31536000"
+	header X-Robots-Tag "noindex, nofollow"
+
+	route {
+		request_header -X-Atlas-Proxy-Secret
+		request_header -X-Atlas-Reader-Address
+
+		basic_auth bcrypt "Verso Dev" {
+			{$VERSO_DEV_USER} {$VERSO_DEV_HASH}
+		}
+		request_header -Authorization
+
+		@private path /openapi.json /docs /docs/* /redoc /api/atlas/chat/access
+		respond @private 404
+
+		reverse_proxy 127.0.0.1:4175 {
+			header_up X-Atlas-Reader-Address {remote_host}
+			flush_interval -1
+		}
+	}
+}

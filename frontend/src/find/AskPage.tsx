@@ -18,6 +18,7 @@ import { ASK_API, ASK_STORE_KEY, askConversation, askState, askUrl, canRetry, ci
 import { EMPTY_FIND, findUrl } from "./findModel";
 import { Empty, ListHead } from "./parts";
 import { PvHeader } from "./PvHeader";
+import { NAV_EVENT } from "./router";
 import "./find.css";
 
 /** This page's conversations: kept apart from the Ancient world's, and sent to this knowledge base's Ask. */
@@ -81,7 +82,7 @@ export function AskPage({ store = provenanceAsk }: { store?: AskStore }) {
   const [config, setConfig] = useState<ChatConfig | null>(null);
   const [configError, setConfigError] = useState("");
   const [lost, setLost] = useState("");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => (new URLSearchParams(location.search).get("q") || "").trim());
   const box = useRef<HTMLTextAreaElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
 
@@ -102,10 +103,15 @@ export function AskPage({ store = provenanceAsk }: { store?: AskStore }) {
     setLost(store.load(id) ? "" : id);
   }, [store]);
   useEffect(() => {
-    open(askConversation(location.search));
-    const pop = () => open(askConversation(location.search));
-    addEventListener("popstate", pop);
-    return () => removeEventListener("popstate", pop);
+    const sync = () => {
+      open(askConversation(location.search));
+      const prefill = (new URLSearchParams(location.search).get("q") || "").trim();
+      if (prefill) setText(prefill);
+    };
+    sync();
+    addEventListener("popstate", sync);
+    addEventListener(NAV_EVENT, sync);
+    return () => { removeEventListener("popstate", sync); removeEventListener(NAV_EVENT, sync); };
   }, [open]);
   const go = (id: string) => { history.pushState(null, "", askUrl(id)); open(id); box.current?.focus(); };
 

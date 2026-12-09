@@ -28,8 +28,11 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import dossier as DOS
 from . import findings as PF
+from . import leads as LD
 from . import network as NET
+from . import ocr_review as OCR
 from . import placemap as PM
 from . import reader as RD
 from . import workbench as W
@@ -110,6 +113,11 @@ def create_app(
         if workbench_settings is not None and workbench_settings.notes is not None
         else None
     )
+    ocr_review_store = (
+        OCR.OcrReviewStore(workbench_settings.notes)
+        if workbench_settings is not None and workbench_settings.notes is not None
+        else None
+    )
     place_store = (
         PM.PlaceStore(finding_settings.root / "places.sqlite", record_store)
         if finding_settings is not None and record_store is not None
@@ -172,6 +180,8 @@ def create_app(
             "generation": generation,
             "provenance_findings": finding_store is not None,
             "provenance_records": record_store is not None and record_store.available(),
+            "shortlist_enabled": notes_store is not None,
+            "ocr_reviews_enabled": ocr_review_store is not None,
         }
 
     # -- provenance findings (findings.py) --------------------------------------------
@@ -540,6 +550,42 @@ def create_app(
             if f and f["check"] in RECORDS_DIFFER
         ]
 
+    @app.get("/api/atlas/provenance/works/work/{record_id:path}/dossier")
+    def provenance_work_dossier(
+        record_id: str,
+        request: Request,
+        format: str = Query("jsonld", pattern="^(jsonld|markdown)$"),
+    ) -> Response:
+        found = work_answer(lambda w: w.work(record_id))
+        if found is None:
+            raise HTTPException(404, "No record with this identifier.")
+        enriched = {**found, "differences": work_differences([r["id"] for r in found["records"]])}
+        safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", record_id).strip("_") or "dossier"
+        if format == "markdown":
+            body = DOS.build_markdown_dossier(enriched)
+            return Response(
+                body,
+                media_type="text/markdown; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="verso-{safe_name}.md"'},
+            )
+        base_url = str(request.base_url).rstrip("/")
+        payload = DOS.build_linked_art_jsonld(enriched, base_url=base_url)
+        return JSONResponse(
+            payload,
+            media_type="application/ld+json",
+            headers={"Content-Disposition": f'attachment; filename="verso-{safe_name}.jsonld"'},
+        )
+
+    @app.get("/api/atlas/provenance/works/work/{record_id:path}/leads")
+    def provenance_work_leads(
+        record_id: str,
+        limit: int = Query(15, ge=1, le=50),
+    ) -> dict[str, Any]:
+        found = work_answer(lambda w: w.work(record_id))
+        if found is None:
+            raise HTTPException(404, "No record with this identifier.")
+        return record_answer(lambda s: LD.find_candidate_leads(found, s, limit=limit))
+
     @app.get("/api/atlas/provenance/works/work/{record_id:path}")
     def provenance_works_work(record_id: str) -> dict[str, Any]:
         found = work_answer(lambda w: w.work(record_id))
@@ -590,6 +636,75 @@ def create_app(
         except W.NotesError as error:
             raise HTTPException(500, f"The shortlist could not be saved: {error}.")
         return JSONResponse(answer, headers={"Cache-Control": "no-store"})
+
+    # -- OCR verification and correction queue (ocr_review.py) ------------------------
+
+    def ocr_store_or_refuse() -> OCR.OcrReviewStore:
+        if ocr_review_store is None:
+            raise HTTPException(503, "This server has no folder for working notes, so OCR reviews cannot be saved here.")
+        return ocr_review_store
+
+    @app.get("/api/atlas/provenance/ocr-reviews")
+    def provenance_ocr_reviews(
+        record_id: str = Query("", max_length=200),
+        status: str = Query("", max_length=20),
+    ) -> JSONResponse:
+        if ocr_review_store is None:
+            return JSONResponse({"enabled": False, "items": [], "review": None}, headers={"Cache-Control": "no-store"})
+        if (problem := ocr_review_store.problem()):
+            raise HTTPException(500, f"OCR reviews could not be read: {problem}.")
+        try:
+            if record_id:
+                return JSONResponse(
+                    {"enabled": True, "review": ocr_review_store.get(record_id)},
+                    headers={"Cache-Control": "no-store"},
+                )
+            return JSONResponse(
+                {"enabled": True, "items": ocr_review_store.listing(status=status)},
+                headers={"Cache-Control": "no-store"},
+            )
+        except OCR.OcrReviewError as error:
+            raise HTTPException(500, f"OCR reviews could not be read: {error}.")
+
+    @app.get("/api/atlas/provenance/ocr-reviews/export.jsonl")
+    def provenance_ocr_reviews_export() -> Response:
+        store = ocr_store_or_refuse()
+        if (problem := store.problem()):
+            raise HTTPException(500, f"OCR reviews could not be exported: {problem}.")
+        try:
+            body = store.export_jsonl()
+        except OCR.OcrReviewError as error:
+            raise HTTPException(500, f"OCR reviews could not be exported: {error}.")
+        return Response(
+            body,
+            media_type="application/x-ndjson; charset=utf-8",
+            headers={
+                "Content-Disposition": 'attachment; filename="verso-ocr-reviews.jsonl"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @app.post("/api/atlas/provenance/ocr-reviews")
+    def provenance_ocr_review_save(request: Request, data: dict[str, Any] = Body(...)) -> JSONResponse:
+        store = ocr_store_or_refuse()
+        if (problem := store.problem()):
+            raise HTTPException(500, f"OCR review could not be saved: {problem}.")
+        origin = request.headers.get("origin")
+        if (
+            not origin
+            or urlsplit(origin).netloc != request.headers.get("host", "")
+            or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"
+        ):
+            raise HTTPException(403, "OCR reviews take changes only from Verso's own pages.")
+        if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
+            raise HTTPException(415, "Send the OCR review as JSON.")
+        try:
+            saved = store.save(data, record_store if record_store is not None and record_store.available() else None)
+        except ValueError as error:
+            raise HTTPException(422, str(error))
+        except OCR.OcrReviewError as error:
+            raise HTTPException(500, f"OCR review could not be saved: {error}.")
+        return JSONResponse({"ok": True, "review": saved}, headers={"Cache-Control": "no-store"})
 
     # -- Provenance Ask (MCP research chat) -------------------------------------------
 

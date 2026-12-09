@@ -42,21 +42,28 @@ export function tabsFor(tabs: ReturnType<typeof checkTabs>, byCheck: Record<stri
 /** A check's name, from the key a finding carries. */
 export const checkName = (key: string, checks: Pick<CheckInfo, "key" | "name">[] | undefined) => checks?.find(c => c.key === key)?.name || key;
 /** How much a check could decide: "421 of 978 compared". */
-export const decidedLine = (c: Pick<CheckInfo, "asked" | "decided">) => `${c.decided.toLocaleString("en-US")} of ${c.asked.toLocaleString("en-US")} compared`;
+export const decidedLine = (c: Pick<CheckInfo, "asked" | "decided">) => `${(c?.decided ?? 0).toLocaleString("en-US")} of ${(c?.asked ?? 0).toLocaleString("en-US")} compared`;
 
 /**
  * The record a finding is about, as the record pages name it. The findings name a Wikidata item by its Q number, a
  * French notice by its MNR number, and a museum's record as "<museum>-<its id>".
  */
 export function recordIdOf(artifact: string): string {
+  if (/^(?:notice|card|museum|wikidata|ledger|photo|commission_ruling|lostart_report):/.test(artifact)) return artifact;
   if (/^Q\d+$/.test(artifact)) return `wikidata:${artifact}`;
   if (/^MNR/i.test(artifact)) return `notice:${artifact}`;
   const m = /^([a-z]+)-(.+)$/.exec(artifact);
   return m ? `museum:${m[1]}:${m[2]}` : "";
 }
-/** Every record a finding shows, for Compare: its subject first, then each card it read; each once. */
+/** Every record a finding shows, for Compare: its subject first, then each side's record and cards; each once. */
 export function recordsOf(f: Pick<Finding, "artifact" | "sides">): string[] {
-  const ids = [recordIdOf(f.artifact), ...f.sides.flatMap(s => s.cards.map(c => `card:${c.naid}`))].filter(Boolean);
+  const ids = [
+    recordIdOf(f.artifact),
+    ...(f.sides || []).flatMap(s => [
+      (s as unknown as { record?: string }).record || "",
+      ...(s.cards || []).map(c => `card:${c.naid}`),
+    ]),
+  ].filter(Boolean);
   return [...new Set(ids)];
 }
 /** The years a history leaves open inside the years checked, as written ranges. */

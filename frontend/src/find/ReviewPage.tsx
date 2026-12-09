@@ -13,6 +13,8 @@ import { Empty, Foot, ListHead, Problem, Tabs } from "./parts";
 import { PvHeader } from "./PvHeader";
 import { fileUrl } from "./recordModel";
 import { checkName, checkTabs, tabsFor, decidedLine, EMPTY_REVIEW, openYears, parseReview, recordIdOf, recordsOf, REVIEW_PAGE, reviewUrl, type ReviewState } from "./reviewModel";
+import { NAV_EVENT } from "./router";
+import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 import "./find.css";
 
 const Picture = ({ image }: { image: FindingImage }) => <figure className="pv-rev-picture">
@@ -21,16 +23,27 @@ const Picture = ({ image }: { image: FindingImage }) => <figure className="pv-re
 </figure>;
 
 function Side({ side, openText }: { side: FindingSide; openText: boolean }) {
+  const images = side.images || [];
+  const quotes = side.quotes || [];
+  const facts = side.facts || [];
+  const steps = side.steps || [];
+  const cards = side.cards || [];
+  const others = side.others || [];
   return <section className="pv-rev-side">
     <h3 className="pv-h3">{side.label}</h3>
-    <p className="pv-rev-says">{plainWords(side.says)}</p>
+    <p className="pv-rev-says">{plainWords(side.says || "")}</p>
     <p className="pv-meta">{side.url ? <a href={side.url} target="_blank" rel="noreferrer">{side.ref || side.url_label || "Source"}</a> : side.ref}</p>
-    {side.images.slice(0, 1).map(i => <Picture key={i.file} image={i} />)}
-    {side.quotes.map((q, i) => <blockquote key={i} className="pv-rev-quote" lang={q.lang || undefined}>{q.text}{q.where && <small>{q.where}</small>}</blockquote>)}
-    {side.facts.length > 0 && <dl className="pv-kv">{side.facts.map(([k, v], i) => <div key={i}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>}
-    {side.steps && side.steps.length > 0 && <ol className="pv-rev-steps">{side.steps.map((s, i) => <li key={i} className={s.used ? "is-used" : undefined}>
+    {images.slice(0, 1).map(i => <Picture key={i.file} image={i} />)}
+    {quotes.map((q, i) => <blockquote key={i} className="pv-rev-quote" lang={q.lang || undefined}>{q.text}{q.where && <small>{q.where}</small>}</blockquote>)}
+    {facts.length > 0 && <dl className="pv-kv">{facts.map((item, i) => {
+      const [k, v] = Array.isArray(item)
+        ? item
+        : [(item as unknown as { label?: string }).label ?? "", (item as unknown as { value?: unknown }).value ?? ""];
+      return <div key={i}><dt>{k}</dt><dd>{String(v)}</dd></div>;
+    })}</dl>}
+    {steps.length > 0 && <ol className="pv-rev-steps">{steps.map((s, i) => <li key={i} className={s.used ? "is-used" : undefined}>
       <span>{s.text}</span><small>{[s.date || "Undated", s.uncertain ? "uncertain" : ""].filter(Boolean).join(" · ")}</small></li>)}</ol>}
-    {side.cards.map(c => <div key={c.naid} className="pv-rev-card">
+    {cards.map(c => <div key={c.naid} className="pv-rev-card">
       <dl className="pv-kv">
         <div><dt>Card</dt><dd><a href={fileUrl(`card:${c.naid}`)}>{c.number || c.naid}</a></dd></div>
         {c.subject && <div><dt>Subject</dt><dd>{c.subject}</dd></div>}
@@ -38,18 +51,21 @@ function Side({ side, openText }: { side: FindingSide; openText: boolean }) {
         {c.depot && <div><dt>Depot</dt><dd>{c.depot}</dd></div>}
         <div><dt>Series</dt><dd>{c.series}</dd></div>
       </dl>
-      {c.images.slice(0, 1).map(i => <Picture key={i.file} image={i} />)}
+      {(c.images || []).slice(0, 1).map(i => <Picture key={i.file} image={i} />)}
       {c.text && <details className="pv-rev-text" open={openText}><summary>Transcription</summary><pre>{c.text}</pre></details>}
     </div>)}
-    {side.others.length > 0 && <ul className="pv-list">{side.others.map(o => <li key={o.ref}><a href={o.url} target="_blank" rel="noreferrer">{o.title || o.ref}</a><small>{o.label}</small></li>)}</ul>}
+    {others.length > 0 && <ul className="pv-list">{others.map(o => <li key={o.ref}><a href={o.url} target="_blank" rel="noreferrer">{o.title || o.ref}</a><small>{o.label}</small></li>)}</ul>}
   </section>;
 }
 
 function Detail({ id }: { id: string }) {
   const load = useLoad<Finding>(`review|${id}`, s => provenance.finding(id, s));
+  const { items: caseItems } = useCaseStore();
   const f = load.data;
   const record = f ? recordIdOf(f.artifact) : "";
   const records = f ? recordsOf(f) : [];
+  const pinned = record ? caseItems.some(i => i.key === record || i.ids.includes(record)) : false;
+  const askHref = f ? `/provenance/ask?q=${encodeURIComponent(`Explain the discrepancy "${f.check_info.name}" for "${f.title || record}" (${record || f.id}) and cite both sides.`)}` : "";
   return <aside className="pv-preview pv-rev-detail" aria-label="Finding">
     <div className="pv-preview-top">
       <span className="pv-tag">{f ? f.check_info.name : "Finding"}</span>
@@ -61,12 +77,14 @@ function Detail({ id }: { id: string }) {
         <h2 className="pv-preview-title">{f.title || "Untitled"}</h2>
         <p className="pv-meta">{f.artist || "Artist not recorded"}</p>
         <p className="pv-rev-summary">{plainWords(f.summary)}</p>
-        <p className="pv-preview-actions">
-          {record && <a className="pv-btn is-primary" href={fileUrl(record)}>Open record</a>}{" "}
-          {records.length > 1 && <a className="pv-btn" href={compareUrl({ ids: records.slice(0, 6), view: "fields", differ: false })}>Compare {Math.min(6, records.length)} records</a>}
+        <p className="pv-preview-actions" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {record && <a className="pv-btn is-primary" href={fileUrl(record)}>Open dossier</a>}
+          {records.length > 1 && <a className="pv-btn" href={compareUrl({ ids: records.slice(0, 6), view: "fields", differ: false })}>Compare {Math.min(6, records.length)}</a>}
+          {record && <button type="button" className={`pv-btn${pinned ? " is-pinned" : ""}`} onClick={() => pinned ? void removeFromCase(record) : void pinToCase({ id: record, title: f.title || record, artist: f.artist || "", kind: f.check_info.name })}>{pinned ? "Pinned ✓" : "Pin to Case"}</button>}
+          {askHref && <a className="pv-btn" href={askHref}>Ask about finding</a>}
         </p>
         {f.window && openYears(f.window) && <p className="pv-meta">No firm date: {openYears(f.window)} · years checked {f.window.from}–{f.window.to}</p>}
-        <div className={`pv-rev-sides${f.sides.length > 1 ? " is-two" : ""}`}>{f.sides.map((s, i) => <Side key={i} side={s} openText={f.check === "number-artist"} />)}</div>
+        <div className={`pv-rev-sides${(f.sides || []).length > 1 ? " is-two" : ""}`}>{(f.sides || []).map((s, i) => <Side key={i} side={s} openText={f.check === "number-artist"} />)}</div>
         {f.note && <p className="pv-rev-note">{plainWords(f.note)}</p>}
         {f.related && f.related.length > 0 && <>
           <h3 className="pv-h3">Related findings</h3>
@@ -90,9 +108,10 @@ export function ReviewPage() {
     setState(target);
   }, []);
   useEffect(() => {
-    const pop = () => { stateRef.current = parseReview(location.search); setState(stateRef.current); };
-    addEventListener("popstate", pop);
-    return () => removeEventListener("popstate", pop);
+    const sync = () => { stateRef.current = parseReview(location.search); setState(stateRef.current); };
+    addEventListener("popstate", sync);
+    addEventListener(NAV_EVENT, sync);
+    return () => { removeEventListener("popstate", sync); removeEventListener(NAV_EVENT, sync); };
   }, []);
   const summary = useLoad<FindingsSummary>("review-summary", s => provenance.summary(s));
   const offset = (state.page - 1) * REVIEW_PAGE;
