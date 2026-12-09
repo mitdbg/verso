@@ -22,7 +22,7 @@ import {
 } from "../provenanceWorks";
 import { compareUrl, imageSrc } from "./compareModel";
 import { EMPTY_FIND, findUrl, plainWords } from "./findModel";
-import { citeText, compareIds, fileUrl, identLabel, placeLines, splitNotes, kindWord } from "./recordModel";
+import { citeText, compareIds, dedupePlaceLines, fileUrl, identLabel, parseProvenanceTimeline, placeLines, kindWord } from "./recordModel";
 import { PvHeader } from "./PvHeader";
 import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 import { MAP_VIEW, OCR_QUEUE_PATH } from "./placesModel";
@@ -194,6 +194,9 @@ function RecordImages({
 
 function HistoryBlock({ r }: { r: FileRecord }) {
   const h = r.history;
+  const [expanded, setExpanded] = useState(false);
+  const steps = useMemo(() => (h && h.kind !== "notice" ? parseProvenanceTimeline(h.lines) : []), [h]);
+
   if (!h) return null;
   if (h.kind === "notice") {
     return (
@@ -218,29 +221,52 @@ function HistoryBlock({ r }: { r: FileRecord }) {
       </div>
     );
   }
+
+  const MAX_VISIBLE = 8;
+  const needsFold = steps.length > MAX_VISIBLE;
+  const shown = expanded || !needsFold ? steps : steps.slice(0, MAX_VISIBLE);
+
   return (
     <div className="pv-dossier-hist">
       <h3 className="pv-h3">
-        Provenance Entries
-        <span className="pv-h2n">{[r.label, r.ref].filter(Boolean).join(" · ")}</span>
+        Ownership Chronology
+        <span className="pv-h2n">
+          {[r.label, r.ref, `${fmt(steps.length)} ${steps.length === 1 ? "step" : "steps"}`].filter(Boolean).join(" · ")}
+        </span>
       </h3>
-      <div className="pv-scroll">
-        <table className="pv-plain">
-          <thead><tr><th className="pv-col-n">#</th><th>Entry</th><th>Note</th></tr></thead>
-          <tbody>
-            {h.lines.map((line, i) => {
-              const s = splitNotes(line);
-              return (
-                <tr key={i}>
-                  <td className="pv-col-n">{i + 1}</td>
-                  <td lang={h.lang || undefined}>{s.step}</td>
-                  <td className="pv-note-cell">{s.notes.map((n, j) => <span key={j}>{n}</span>)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <ol className="pv-timeline" lang={h.lang || undefined}>
+        {shown.map(step => (
+          <li key={step.n} className={`pv-tl-item${step.wartime ? " is-wartime" : ""}${step.isEllipsis ? " is-gap" : ""}`}>
+            {step.gapBefore && (
+              <div className="pv-tl-gap-banner" role="note">
+                <span>Undocumented interval ({step.gapBefore.from}–{step.gapBefore.to}) · spans 1933–1945</span>
+              </div>
+            )}
+            <div className="pv-tl-row">
+              <span className="pv-tl-year">{step.yearLabel || "Undated"}</span>
+              <span className="pv-tl-axis" aria-hidden="true"><i /></span>
+              <div className="pv-tl-body">
+                <p className="pv-tl-text">
+                  {step.text}
+                  {step.wartime && <em className="pv-tl-war-flag">1933–1945</em>}
+                </p>
+                {step.notes.length > 0 && (
+                  <div className="pv-tl-notes">
+                    {step.notes.map((n, j) => <span key={j}>{n}</span>)}
+                  </div>
+                )}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {needsFold && (
+        <p className="pv-tl-more">
+          <button type="button" className="pv-link pv-link-flush" onClick={() => setExpanded(e => !e)}>
+            {expanded ? "Show fewer steps" : `Show all ${fmt(steps.length)} ownership steps`}
+          </button>
+        </p>
+      )}
     </div>
   );
 }
@@ -605,7 +631,7 @@ function File({ w }: { w: WorkAnswer }) {
     focal?.catalogued ||
     "";
   const others = w.file.numbers.others;
-  const places = useMemo(() => placeLines(w.stops), [w.stops]);
+  const places = useMemo(() => dedupePlaceLines(placeLines(w.stops)), [w.stops]);
   const ids = useMemo(() => compareIds(w), [w]);
   const historyRecords = useMemo(() => orderedRecords.filter(r => !!r.history), [orderedRecords]);
 

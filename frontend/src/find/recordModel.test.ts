@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FileRecord, WorkAnswer, WorkStop } from "../provenanceWorks";
-import { citeText, compareIds, fileId, fileUrl, identLabel, placeLines, sections, splitNotes } from "./recordModel";
+import { citeText, compareIds, dedupePlaceLines, fileId, fileUrl, identLabel, parseProvenanceTimeline, placeLines, sections, splitNotes } from "./recordModel";
 
 const stop = (over: Partial<WorkStop> & { words?: string; date?: string | null; written?: string }): WorkStop => ({ n: 1, place: { id: "aussee", name: "Alt Aussee", lat: 0, lon: 0, kind: "depot", country: "AT" }, also: [], now: false, paper: null,
   rows: [{ record_id: "card:1", layer: "depot", status: "placed", place_id: "aussee", written: over.written ?? "Aussee", words: over.words ?? "Depot: Aussee", field: "Depot", how: "field", lang: null, date_words: over.date === undefined ? "By 8.7.45" : over.date, date_how: null }], ...over });
@@ -91,5 +91,35 @@ describe("the links at the top of a file", () => {
     expect(sections(file({ numbers: 2, others: ["a"], stops: [stop({})] })).map(s => [s.id, s.count])).toEqual([["numbers", 2], ["others", 1], ["record-0", undefined], ["places", 1], ["cite", undefined]]);
     expect(sections(file({ numbers: 1, others: ["a"], stops: [stop({})] })).map(s => s.label)).toEqual(["Identifiers", "Related", "Munich accession card", "Locations", "Citation"]);
     expect(sections(file()).map(s => s.id)).toEqual(["record-0", "cite"]);
+  });
+});
+
+describe("structured museum provenance timeline", () => {
+  it("splits top-level semicolons while preserving semicolons inside brackets and extracts citations", () => {
+    const steps = parseProvenanceTimeline([
+      "Gustave Claudon (lent to Paris 1875); sold to Goupil & Cie, Paris, July 3, 1899 [Goupil stockbook 26031; Getty Research Institute]; sold to Alexander Young, London, 1906.",
+    ]);
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toMatchObject({ n: 1, yearLabel: "1875", wartime: false });
+    expect(steps[1]).toMatchObject({ n: 2, yearLabel: "1899", notes: ["Goupil stockbook 26031; Getty Research Institute"] });
+    expect(steps[2]).toMatchObject({ n: 3, yearLabel: "1906" });
+  });
+
+  it("flags 1933–1945 activity and marks undocumented intervals crossing 1933–1945", () => {
+    const steps = parseProvenanceTimeline([
+      "Private collection, Berlin, 1924; acquired by Museum, 1952.",
+    ]);
+    expect(steps).toHaveLength(2);
+    expect(steps[1].gapBefore).toEqual({ from: 1924, to: 1952 });
+
+    const war = parseProvenanceTimeline(["Sold via Karl Haberstock, Berlin, 1941."]);
+    expect(war[0].wartime).toBe(true);
+  });
+
+  it("deduplicates repeated place stops with identical place, date, and wording", () => {
+    const raw = placeLines([stop({ date: "1899", words: "Goupil, Paris" }), stop({ date: "1899", words: "Goupil, Paris" }), stop({ date: "1906", words: "London" })]);
+    const clean = dedupePlaceLines(raw);
+    expect(clean).toHaveLength(2);
+    expect(clean.map(c => c.n)).toEqual([1, 2]);
   });
 });

@@ -4,7 +4,7 @@
  * cards alongside primary scans: darkroom viewer on the left, structured
  * catalogue transcription sheet on the right, Save & Next (⌘↵), and JSONL export.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useLoad } from "../useLoad";
 import { fmt, ocrExportHref, works, type OcrQueueAnswer, type OcrQueueItem } from "../provenanceWorks";
 import { imageSrc } from "./compareModel";
@@ -131,6 +131,11 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
 
   const [zoom, setZoom] = useState(1);
   const [rot, setRot] = useState(0);
+  const [enhance, setEnhance] = useState(false);
+  const [invert, setInvert] = useState(false);
+  const [panning, setPanning] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const dragOrigin = useRef<{ x: number; y: number; sl: number; st: number } | null>(null);
   const [imgIdx, setImgIdx] = useState(0);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [initialDraft, setInitialDraft] = useState<Record<string, string>>({});
@@ -165,9 +170,41 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
     setNote(active.review?.note || "");
     setZoom(1);
     setRot(0);
+    setEnhance(false);
+    setInvert(false);
     setImgIdx(0);
     setFeedback(null);
   }, [active]);
+
+  const startStageDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (zoom <= 1 || !stageRef.current) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setPanning(true);
+    dragOrigin.current = {
+      x: e.clientX,
+      y: e.clientY,
+      sl: stageRef.current.scrollLeft,
+      st: stageRef.current.scrollTop,
+    };
+  };
+  const moveStageDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragOrigin.current || !stageRef.current) return;
+    stageRef.current.scrollLeft = dragOrigin.current.sl - (e.clientX - dragOrigin.current.x);
+    stageRef.current.scrollTop = dragOrigin.current.st - (e.clientY - dragOrigin.current.y);
+  };
+  const endStageDrag = () => {
+    dragOrigin.current = null;
+    setPanning(false);
+  };
+
+  const scanFilter =
+    enhance && invert
+      ? "invert(1) contrast(1.5) brightness(1.04)"
+      : enhance
+        ? "contrast(1.48) brightness(1.06) grayscale(0.6)"
+        : invert
+          ? "invert(1) contrast(1.22)"
+          : undefined;
 
   const dirty = useMemo(
     () => Object.keys(draft).some(k => (draft[k] || "") !== (initialDraft[k] || "")),
@@ -404,17 +441,43 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
                     <button type="button" className="pv-btn pv-btn-sm" onClick={() => setRot(r => (r + 90) % 360)}>
                       Rotate
                     </button>
-                    {(zoom !== 1 || rot !== 0) && (
-                      <button type="button" className="pv-link" onClick={() => { setZoom(1); setRot(0); }}>
+                    <button
+                      type="button"
+                      className={`pv-btn pv-btn-sm${enhance ? " is-primary" : ""}`}
+                      aria-pressed={enhance}
+                      title="Boost contrast for faded carbon-copy typewriting"
+                      onClick={() => setEnhance(v => !v)}
+                    >
+                      Enhance
+                    </button>
+                    <button
+                      type="button"
+                      className={`pv-btn pv-btn-sm${invert ? " is-primary" : ""}`}
+                      aria-pressed={invert}
+                      title="Invert tone for faint pencil annotations"
+                      onClick={() => setInvert(v => !v)}
+                    >
+                      Invert
+                    </button>
+                    {(zoom !== 1 || rot !== 0 || enhance || invert) && (
+                      <button type="button" className="pv-link" onClick={() => { setZoom(1); setRot(0); setEnhance(false); setInvert(false); }}>
                         Reset
                       </button>
                     )}
                   </div>
                 </div>
 
-                <div className="pv-ocrq-stage">
+                <div
+                  ref={stageRef}
+                  className={`pv-ocrq-stage${zoom > 1 ? (panning ? " is-grabbing" : " is-grab") : ""}`}
+                  onPointerDown={startStageDrag}
+                  onPointerMove={moveStageDrag}
+                  onPointerUp={endStageDrag}
+                  onPointerCancel={endStageDrag}
+                >
                   {currentImg ? (
                     <img
+                      draggable={false}
                       src={imageSrc({
                         file: currentImg.file,
                         url: currentImg.url,
@@ -425,6 +488,7 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
                       alt={currentImg.caption || active.title}
                       style={{
                         transform: `scale(${zoom}) rotate(${rot}deg)`,
+                        filter: scanFilter,
                       }}
                     />
                   ) : (
