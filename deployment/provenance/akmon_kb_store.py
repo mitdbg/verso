@@ -70,14 +70,16 @@ def _active_catalog_version_id(dsn: str) -> int | None:
     with psycopg.connect(dsn) as conn:
         row = conn.execute(
             """
-            SELECT id FROM okg.catalog_versions
-            WHERE deployment_name = 'provenance'
-            ORDER BY id DESC LIMIT 1
+            SELECT catalog_version_id FROM okg.catalog_versions
+            WHERE deployment_name = 'provenance' AND status = 'applied'
+            ORDER BY catalog_version_id DESC LIMIT 1
             """
         ).fetchone()
         if row:
             return int(row[0])
-        row2 = conn.execute("SELECT id FROM okg.catalog_versions ORDER BY id DESC LIMIT 1").fetchone()
+        row2 = conn.execute(
+            "SELECT catalog_version_id FROM okg.catalog_versions ORDER BY catalog_version_id DESC LIMIT 1"
+        ).fetchone()
         return int(row2[0]) if row2 else None
 
 
