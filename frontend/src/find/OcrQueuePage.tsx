@@ -51,9 +51,10 @@ function buildInitialDraft(item: OcrQueueItem): Record<string, string> {
   return base;
 }
 
-export function OcrQueuePage() {
+export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boolean; externalQ?: string } = {}) {
   const [status, setStatus] = useState<QueueStatus>("unreviewed");
-  const [q, setQ] = useState("");
+  const [localQ, setLocalQ] = useState("");
+  const q = embedded ? (externalQ ?? "") : localQ;
   const [offset, setOffset] = useState(0);
   const [cursor, setCursor] = useState(0);
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -68,8 +69,15 @@ export function OcrQueuePage() {
   const [feedback, setFeedback] = useState("");
 
   useEffect(() => {
-    document.title = "OCR Verification Queue · Verso";
-  }, []);
+    if (!embedded) document.title = "OCR Verification · Triage · Verso";
+  }, [embedded]);
+
+  useEffect(() => {
+    if (embedded) {
+      setOffset(0);
+      setCursor(0);
+    }
+  }, [embedded, externalQ]);
 
   const load = useLoad<OcrQueueAnswer>(
     `ocr-queue|${status}|${q}|${offset}|${reloadNonce}`,
@@ -178,44 +186,30 @@ export function OcrQueuePage() {
   const reviewedCount = summary ? summary.verified + summary.corrected + summary.flagged : 0;
   const currentImg = active?.images?.[Math.min(imgIdx, Math.max(0, (active?.images?.length ?? 1) - 1))];
 
-  return (
-    <div className="pv">
-      <PvHeader
-        current="ocr"
-        search={{
-          q,
-          what: "OCR cards",
-          hint: "card ID, artist, owner, or number",
-          onLive: words => {
-            setQ(words);
-            setOffset(0);
-            setCursor(0);
-          },
-        }}
-      />
-      <main className="pv-main pv-ocrq-page" id="pv-main">
-        <div className="pv-ocrq-head">
-          <div>
-            <h1>OCR Verification Queue</h1>
-            <p className="pv-sub">
-              Verify and correct LoRA-extracted archival property cards side by side with the original scan.
-              {summary && (
-                <>
-                  {" "}
-                  <strong>{fmt(reviewedCount)}</strong> of <strong>{fmt(summary.total_ocr)}</strong> reviewed
-                  ({fmt(summary.unreviewed)} remaining).
-                </>
-              )}
-            </p>
-          </div>
-          <div className="pv-ocrq-head-actions">
-            {data?.enabled && (
-              <a className="pv-btn" href={ocrExportHref} download>
-                Export Gold JSONL
-              </a>
+  const body = (
+    <div className={embedded ? "pv-ocrq-page pv-ocrq-embedded" : "pv-main pv-ocrq-page"} id={embedded ? undefined : "pv-main"}>
+      <div className="pv-ocrq-head">
+        <div>
+          {embedded ? <h2 className="pv-triage-h2">OCR Verification</h2> : <h1>OCR Verification Queue</h1>}
+          <p className="pv-sub">
+            Verify and correct LoRA-extracted archival property cards side by side with the original scan.
+            {summary && (
+              <>
+                {" "}
+                <strong>{fmt(reviewedCount)}</strong> of <strong>{fmt(summary.total_ocr)}</strong> reviewed
+                ({fmt(summary.unreviewed)} remaining).
+              </>
             )}
-          </div>
+          </p>
         </div>
+        <div className="pv-ocrq-head-actions">
+          {data?.enabled && (
+            <a className="pv-btn" href={ocrExportHref} download>
+              Export Gold JSONL
+            </a>
+          )}
+        </div>
+      </div>
 
         <div className="pv-ocrq-tabs" role="tablist" aria-label="OCR review status">
           {STATUS_TABS.map(tab => {
@@ -476,7 +470,26 @@ export function OcrQueuePage() {
             </nav>
           </>
         )}
-      </main>
+      </div>
+  );
+
+  if (embedded) return body;
+  return (
+    <div className="pv">
+      <PvHeader
+        current="ocr"
+        search={{
+          q: localQ,
+          what: "OCR cards",
+          hint: "card ID, artist, owner, or number",
+          onLive: words => {
+            setLocalQ(words);
+            setOffset(0);
+            setCursor(0);
+          },
+        }}
+      />
+      {body}
     </div>
   );
 }

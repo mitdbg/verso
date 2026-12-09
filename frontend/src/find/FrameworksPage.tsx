@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { useLoad } from "../useLoad";
 import { fmt, works, type AuthoritiesAnswer, type FrameworksAnswer } from "../provenanceWorks";
+import { DataSwitch } from "./parts";
 import { PvHeader } from "./PvHeader";
 import "./find.css";
 
@@ -53,19 +54,20 @@ export function FrameworksPage() {
         <div className="pv-read-page">
           <div className="pv-bar pv-bar-flush">
             <div className="pv-bar-title">
-              <h1>Legal Frameworks &amp; Global Authorities</h1>
+              <h1>Data · Legal Frameworks &amp; Authorities</h1>
               <p className="pv-sub">
                 Dated international principles, restitution commission procedures, and reconciled Getty ULAN / TGN / AAT &amp; DNB GND identifiers.
               </p>
             </div>
-            <div className="pv-seg pv-seg-words" role="tablist" aria-label="Reference section">
-              <button type="button" role="tab" aria-selected={tab === "frameworks"} aria-pressed={tab === "frameworks"} onClick={() => setTab("frameworks")}>
-                Legal frameworks
-              </button>
-              <button type="button" role="tab" aria-selected={tab === "authorities"} aria-pressed={tab === "authorities"} onClick={() => setTab("authorities")}>
-                Authority IDs (Getty / GND)
-              </button>
-            </div>
+            <DataSwitch current="frameworks" />
+          </div>
+          <div className="pv-ocrq-tabs" role="tablist" aria-label="Reference section" style={{ marginBottom: 14 }}>
+            <button type="button" role="tab" className={`pv-ocrq-tab${tab === "frameworks" ? " is-on" : ""}`} aria-selected={tab === "frameworks"} onClick={() => setTab("frameworks")}>
+              Legal frameworks
+            </button>
+            <button type="button" role="tab" className={`pv-ocrq-tab${tab === "authorities" ? " is-on" : ""}`} aria-selected={tab === "authorities"} onClick={() => setTab("authorities")}>
+              Authority IDs (Getty / GND)
+            </button>
           </div>
 
           {tab === "frameworks" ? (

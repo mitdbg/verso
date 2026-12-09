@@ -1330,3 +1330,192 @@
 .pv-mq-feedback.is-err {
   color: #991b1b;
 }
+
+/* ---------- Simplified Top Nav, Explore Switch & Unified Triage Sidebar ---------- */
+.pv-nav-sep {
+  display: inline-block;
+  width: 1px;
+  height: 18px;
+  background: var(--pv-bar-line);
+  margin: 0 6px;
+  align-self: center;
+}
+.pv .pv-nav a.pv-nav-util {
+  color: #9aa4b2;
+  font-weight: 400;
+}
+.pv .pv-nav a.pv-nav-util:hover,
+.pv .pv-nav a.pv-nav-util[aria-current] {
+  color: #ffffff;
+}
+
+.pv-explore-switch a {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pv-muted);
+  text-decoration: none;
+}
+.pv .pv-explore-switch a:hover {
+  text-decoration: none;
+  color: var(--pv-ink);
+}
+.pv .pv-explore-switch a.is-on {
+  background: var(--pv-ground);
+  color: var(--pv-ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+}
+
+/* Unified Triage Shell: calm archival sidebar + clean workspace */
+.pv-triage-shell {
+  flex-direction: row !important;
+  overflow: hidden;
+}
+.pv-triage-nav {
+  flex: 0 0 242px;
+  width: 242px;
+  overflow-y: auto;
+  background: var(--pv-fill);
+  border-right: 1px solid var(--pv-line);
+  padding: 14px 10px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.pv-triage-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pv-triage-label {
+  margin: 0 0 4px 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pv-faint);
+}
+.pv .pv-triage-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pv-soft);
+  text-decoration: none;
+  border-left: 2.5px solid transparent;
+  transition: background 110ms ease, color 110ms ease;
+}
+.pv .pv-triage-item.is-sub {
+  padding-left: 16px;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.pv .pv-triage-item span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pv .pv-triage-item b {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--pv-muted);
+}
+.pv .pv-triage-item:hover {
+  text-decoration: none;
+  background: var(--pv-fill2);
+  color: var(--pv-ink);
+}
+.pv .pv-triage-item.is-on {
+  background: var(--pv-surface);
+  color: var(--pv-ink);
+  font-weight: 600;
+  border-left-color: var(--pv-gold);
+  box-shadow: 0 1px 2px rgb(22 25 30 / 6%);
+}
+.pv .pv-triage-item.is-on b {
+  color: var(--pv-ink);
+}
+
+.pv-triage-stage {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--pv-ground);
+}
+.pv-triage-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px var(--pv-gutter) 12px;
+  border-bottom: 1px solid var(--pv-line);
+}
+.pv-triage-h1,
+.pv-triage-h2 {
+  font-family: var(--pv-serif);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+.pv-ocrq-embedded {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px var(--pv-gutter) 24px;
+}
+
+/* Tighter, crisper spacing & row highlights */
+.pv-bar {
+  padding: 14px var(--pv-gutter) 10px;
+}
+.pv-rev-table tbody tr.is-cur td:first-child {
+  box-shadow: inset 3px 0 0 var(--pv-gold);
+}
+.pv-triage-stage .pv-rev-body {
+  border-top: 0;
+}
+.pv-triage-stage .pv-rev-body .pv-table {
+  flex: 0 0 38%;
+  min-width: 300px;
+}
+
+@media (max-width: 960px) {
+  .pv-triage-shell {
+    flex-direction: column !important;
+  }
+  .pv-triage-nav {
+    flex: none;
+    width: 100%;
+    max-height: 180px;
+    border-right: 0;
+    border-bottom: 1px solid var(--pv-line);
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px var(--pv-gutter);
+  }
+  .pv-triage-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .pv-triage-label {
+    margin: 0 6px 0 0;
+  }
+}

@@ -1,16 +1,24 @@
 /**
- * Review: every place a check found two records differ, as a list, with the finding in hand beside it: what each record
- * says, in its own words, its image and its transcription. Nothing is decided or stored here; a finding is a place to look.
+ * Unified Triage Workspace (/provenance/review & /provenance/ocr-queue).
+ *
+ * Replaces three stacked horizontal tab bars and separate Review / OCR Queue
+ * pages with one calm vertical left queue sidebar:
+ *  - Link Leads: Visual Matches (multi-vector + geometric), Candidate Matches
+ *  - Concord Checks: All findings + every deterministic check
+ *  - Machine Reading: VLM LoRA OCR Verification
+ *
+ * Every lead remains unmerged and human-verifiable; zero opaque numeric scores.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { provenance, type Finding, type FindingImage, type FindingSide, type FindingsPage, type FindingsSummary, type MatchQueuePage } from "../api";
-import { fmt } from "../provenanceWorks";
+import { fmt, works, type OcrQueueAnswer } from "../provenanceWorks";
 import { useLoad } from "../useLoad";
 import { compareUrl } from "./compareModel";
 import { EMPTY_FIND, findUrl, plainWords } from "./findModel";
 import { countOf } from "./listModel";
 import { MatchQueueView } from "./MatchQueueView";
-import { Empty, Foot, ListHead, Problem, Tabs } from "./parts";
+import { OcrQueuePage } from "./OcrQueuePage";
+import { Empty, Foot, Problem } from "./parts";
 import { PvHeader } from "./PvHeader";
 import { fileUrl } from "./recordModel";
 import { checkName, checkTabs, tabsFor, decidedLine, EMPTY_REVIEW, openYears, parseReview, recordIdOf, recordsOf, REVIEW_PAGE, reviewUrl, type ReviewMode, type ReviewState } from "./reviewModel";
@@ -100,26 +108,42 @@ function Detail({ id }: { id: string }) {
   </aside>;
 }
 
-export function ReviewPage() {
-  const [state, setState] = useState<ReviewState>(() => parseReview(location.search));
+export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
+  const [state, setState] = useState<ReviewState>(() => {
+    const parsed = parseReview(location.search);
+    if (initialMode && !parsed.mode) return { ...parsed, mode: initialMode };
+    return parsed;
+  });
   const stateRef = useRef(state);
   const go = useCallback((next: Partial<ReviewState>, push = true) => {
     const was = stateRef.current;
-    // Opening another finding keeps the page of the list; any other change starts at the first page.
-    const target = { ...was, ...next, page: "page" in next ? next.page ?? 1 : "id" in next && Object.keys(next).length === 1 ? was.page : 1 };
+    const target: ReviewState = {
+      ...was,
+      ...next,
+      page: "page" in next ? next.page ?? 1 : "id" in next && Object.keys(next).length === 1 ? was.page : 1,
+    };
     stateRef.current = target;
-    if (push) history.pushState(null, "", reviewUrl(target)); else history.replaceState(null, "", reviewUrl(target));
+    if (push) history.pushState(null, "", reviewUrl(target));
+    else history.replaceState(null, "", reviewUrl(target));
     setState(target);
   }, []);
+
   useEffect(() => {
-    const sync = () => { stateRef.current = parseReview(location.search); setState(stateRef.current); };
+    const sync = () => {
+      const parsed = parseReview(location.search);
+      stateRef.current = initialMode && !parsed.mode ? { ...parsed, mode: initialMode } : parsed;
+      setState(stateRef.current);
+    };
     addEventListener("popstate", sync);
     addEventListener(NAV_EVENT, sync);
     return () => { removeEventListener("popstate", sync); removeEventListener(NAV_EVENT, sync); };
-  }, []);
+  }, [initialMode]);
+
   const mode: ReviewMode = state.mode || "findings";
   const summary = useLoad<FindingsSummary>("review-summary", s => provenance.summary(s));
   const matchCounts = useLoad<MatchQueuePage>("match-queue-counts", s => provenance.matchQueue({ kind: "all", decision: "all", q: "", offset: 0, limit: 1 }, s));
+  const ocrCounts = useLoad<OcrQueueAnswer>("triage-ocr-counts", s => works.ocrQueue({ status: "unreviewed", q: "", offset: 0, limit: 1 }, s));
+
   const offset = (state.page - 1) * REVIEW_PAGE;
   const list = useLoad<FindingsPage>(
     mode === "findings" ? `review-list|${state.check}|${state.q}|${offset}` : null,
@@ -128,15 +152,17 @@ export function ReviewPage() {
   const page = list.data ?? list.previous;
   const items = useMemo(() => page?.items || [], [page]);
   const checks = useMemo(() => checkTabs(summary.data), [summary.data]);
-  // The tabs count what each check has for the words searched, as the tabs of Records do.
   const tabs = useMemo(() => tabsFor(checks, page?.by_check, state.check), [checks, page, state.check]);
+
   useEffect(() => {
-    const label = mode === "visual" ? "Visual Matches" : mode === "candidates" ? "Candidate Matches" : "Review";
-    document.title = state.q ? `${state.q} · ${label} · Verso` : `${label} · Verso`;
+    const label = mode === "visual" ? "Visual Matches" : mode === "candidates" ? "Candidate Matches" : mode === "ocr" ? "OCR Verification" : "Concord Checks";
+    document.title = state.q ? `${state.q} · ${label} · Triage · Verso` : `${label} · Triage · Verso`;
   }, [state.q, mode]);
-  // The first finding of a list opens beside it, so the page never shows an empty half.
-  useEffect(() => { if (mode === "findings" && !state.id && list.data?.items.length) go({ id: list.data.items[0].id }, false); }, [mode, state.id, list.data, go]);
-  // The arrows move the finding in hand, as they move the row in hand in Records.
+
+  useEffect(() => {
+    if (mode === "findings" && !state.id && list.data?.items.length) go({ id: list.data.items[0].id }, false);
+  }, [mode, state.id, list.data, go]);
+
   const move = (e: KeyboardEvent<HTMLTableSectionElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     const here = (e.target as HTMLElement).closest("tr")?.getAttribute("data-id") || state.id;
@@ -146,88 +172,155 @@ export function ReviewPage() {
     const row = e.currentTarget.querySelector(`[data-id="${CSS.escape(to.id)}"]`) as HTMLElement | null;
     row?.focus({ preventScroll: true }); row?.scrollIntoView({ block: "nearest" });
   };
+
   const total = page?.total ?? 0;
-  // While the next answer loads the list on screen is still the last one: its count line keeps the words it was for.
   const answeredQ = useRef(state.q);
   if (list.data) answeredQ.current = state.q;
+
   const onMatchSelect = useCallback((id: string) => go({ id }, false), [go]);
   const onMatchPage = useCallback((p: number) => go({ page: p, id: "" }), [go]);
+
   const visCount = matchCounts.data?.counts_by_kind?.visual_candidate ?? 0;
   const candCount = matchCounts.data?.counts_by_kind?.candidate_match ?? 0;
-  const headLine = mode === "visual"
-    ? `${fmt(visCount)} unmerged multi-vector + geometric visual leads awaiting researcher review`
+  const ocrTotal = ocrCounts.data?.summary?.unreviewed ?? ocrCounts.data?.total;
+  const activeCheckLabel = state.check ? (checks.find(c => c.slug === state.check)?.name || state.check) : "All Concord findings";
+
+  const stageTitle = mode === "visual"
+    ? "Visual Matches"
     : mode === "candidates"
-      ? `${fmt(candCount)} unmerged cross-source artist + title leads awaiting researcher review`
+      ? "Candidate Matches"
+      : activeCheckLabel;
+  const stageLine = mode === "visual"
+    ? `${fmt(visCount)} unmerged multi-vector + geometric photo matches awaiting researcher verification`
+    : mode === "candidates"
+      ? `${fmt(candCount)} unmerged cross-source artist + title matches awaiting researcher verification`
       : summary.error ? "Couldn’t load the totals." : !summary.data || !page ? "Loading…"
-        : `${countOf(total, summary.data.findings, "finding", "findings", answeredQ.current)}${!answeredQ.current && !state.check ? ` · ${fmt(checks.length)} checks` : ""}`;
-  return <div className="pv">
-    <PvHeader current="review" search={{ q: state.q, what: mode === "findings" ? "findings" : "candidate matches", hint: "title, artist or number", onLive: (q, push) => go({ q, id: "" }, push) }} />
-    <main className="pv-main" id="pv-main">
-      <ListHead title="Review" line={headLine} />
-      <nav className="pv-mq-modes" aria-label="Review queue mode">
-        <a
-          href={reviewUrl({ ...EMPTY_REVIEW, mode: "findings" })}
-          className={`pv-mq-mode${mode === "findings" ? " is-on" : ""}`}
-          aria-current={mode === "findings" ? "page" : undefined}
-          onClick={e => { e.preventDefault(); go({ mode: "findings", check: "", q: "", id: "", page: 1 }); }}
-        >
-          <span>Concord Findings</span>
-          {summary.data && <b>{fmt(summary.data.findings)}</b>}
-        </a>
-        <a
-          href={reviewUrl({ ...EMPTY_REVIEW, mode: "visual" })}
-          className={`pv-mq-mode${mode === "visual" ? " is-on" : ""}`}
-          aria-current={mode === "visual" ? "page" : undefined}
-          onClick={e => { e.preventDefault(); go({ mode: "visual", check: "", q: "", id: "", page: 1 }); }}
-        >
-          <span>Visual Matches</span>
-          <b>{fmt(visCount)}</b>
-        </a>
-        <a
-          href={reviewUrl({ ...EMPTY_REVIEW, mode: "candidates" })}
-          className={`pv-mq-mode${mode === "candidates" ? " is-on" : ""}`}
-          aria-current={mode === "candidates" ? "page" : undefined}
-          onClick={e => { e.preventDefault(); go({ mode: "candidates", check: "", q: "", id: "", page: 1 }); }}
-        >
-          <span>Candidate Matches</span>
-          <b>{fmt(candCount)}</b>
-        </a>
-      </nav>
-      {mode !== "findings" ? (
-        <MatchQueueView
-          key={mode}
-          kind={mode === "visual" ? "visual_candidate" : "candidate_match"}
-          q={state.q}
-          selectedId={state.id}
-          page={state.page}
-          onSelect={onMatchSelect}
-          onPage={onMatchPage}
-        />
-      ) : (
-        <>
-          <Tabs label="Check" first={8} tabs={tabs.map(t => ({ key: t.slug, label: t.name, count: page?.by_check || !state.q ? t.count : undefined }))} current={state.check} all={page?.matched ?? summary.data?.findings}
-            hrefOf={k => reviewUrl({ ...EMPTY_REVIEW, q: state.q, check: k })} onPick={k => go({ check: k, id: "" })} />
-          <div className="pv-body pv-rev-body">
-            <div className={`pv-table${list.loading && page ? " is-updating" : ""}`}>
-              {list.error ? <Problem what="the findings" retry={list.retry} />
-                : !page ? <div className="pv-skel-block pv-rev-skel" aria-busy="true" aria-label="Loading"><i style={{ width: "70%" }} /><i style={{ width: "90%" }} /><i style={{ width: "60%" }} /></div>
-                : total === 0 ? <Empty title="No findings" text={state.q ? `No finding matches “${state.q}”${state.check ? " under this check" : ""}. The records themselves may still hold it.` : "This check found nothing."}
-                  actions={[...(state.q ? [{ label: `Search records for “${state.q}”`, href: findUrl({ ...EMPTY_FIND, q: state.q }) }] : []), { label: "All findings", onClick: () => go({ ...EMPTY_REVIEW }) }]} />
-                : <table className="pv-rev-table">
-                  <thead><tr><th>Title</th><th>Finding</th></tr></thead>
-                  <tbody onKeyDown={move}>{items.map(i => <tr key={i.id} data-id={i.id} tabIndex={0} className={i.id === state.id ? "is-cur" : undefined} aria-current={i.id === state.id ? "true" : undefined}
-                    onClick={() => go({ id: i.id }, false)} onKeyDown={e => { if (e.key === "Enter") go({ id: i.id }, false); }}>
-                    <td className="pv-title">{i.title || "Untitled"}<small>{i.artist || "Artist not recorded"}</small></td>
-                    <td>{plainWords(i.summary)}{!state.check && <small>{checkName(i.check, summary.data?.checks)}</small>}</td>
-                  </tr>)}</tbody>
-                </table>}
-              {page && total > 0 && <Foot from={offset + 1} to={Math.min(offset + REVIEW_PAGE, total)} total={total}
-                onPrev={state.page > 1 ? () => go({ page: state.page - 1, id: "" }) : undefined} onNext={offset + REVIEW_PAGE < total ? () => go({ page: state.page + 1, id: "" }) : undefined} />}
-            </div>
-            {state.id && <Detail key={state.id} id={state.id} />}
+        : `${countOf(total, summary.data.findings, "finding", "findings", answeredQ.current)}${!answeredQ.current && !state.check ? ` across ${fmt(checks.length)} checks` : ""}`;
+
+  const searchWhat = mode === "ocr" ? "OCR cards" : mode === "findings" ? "findings" : "candidate matches";
+
+  return (
+    <div className="pv">
+      <PvHeader
+        current={mode === "ocr" ? "ocr" : "review"}
+        search={{
+          q: state.q,
+          what: searchWhat,
+          hint: mode === "ocr" ? "card ID, artist, owner, or number" : "title, artist, or number",
+          onLive: (q, push) => go({ q, id: "" }, push),
+        }}
+      />
+
+      <main className="pv-main pv-triage-shell" id="pv-main">
+        <aside className="pv-triage-nav" aria-label="Triage queues">
+          <div className="pv-triage-group">
+            <p className="pv-triage-label">Link Leads</p>
+            <a
+              href={reviewUrl({ ...EMPTY_REVIEW, mode: "visual" })}
+              className={`pv-triage-item${mode === "visual" ? " is-on" : ""}`}
+              aria-current={mode === "visual" ? "page" : undefined}
+              onClick={e => { e.preventDefault(); go({ mode: "visual", check: "", q: "", id: "", page: 1 }); }}
+            >
+              <span>Visual Matches</span>
+              <b>{fmt(visCount)}</b>
+            </a>
+            <a
+              href={reviewUrl({ ...EMPTY_REVIEW, mode: "candidates" })}
+              className={`pv-triage-item${mode === "candidates" ? " is-on" : ""}`}
+              aria-current={mode === "candidates" ? "page" : undefined}
+              onClick={e => { e.preventDefault(); go({ mode: "candidates", check: "", q: "", id: "", page: 1 }); }}
+            >
+              <span>Candidate Matches</span>
+              <b>{fmt(candCount)}</b>
+            </a>
           </div>
-        </>
-      )}
-    </main>
-  </div>;
+
+          <div className="pv-triage-group">
+            <p className="pv-triage-label">Concord Checks</p>
+            <a
+              href={reviewUrl({ ...EMPTY_REVIEW, mode: "findings" })}
+              className={`pv-triage-item${mode === "findings" && !state.check ? " is-on" : ""}`}
+              aria-current={mode === "findings" && !state.check ? "page" : undefined}
+              onClick={e => { e.preventDefault(); go({ mode: "findings", check: "", id: "", page: 1 }); }}
+            >
+              <span>All Findings</span>
+              {summary.data && <b>{fmt(page?.matched ?? summary.data.findings)}</b>}
+            </a>
+            {tabs.map(t => (
+              <a
+                key={t.slug}
+                href={reviewUrl({ ...EMPTY_REVIEW, mode: "findings", q: state.q, check: t.slug })}
+                className={`pv-triage-item is-sub${mode === "findings" && state.check === t.slug ? " is-on" : ""}`}
+                aria-current={mode === "findings" && state.check === t.slug ? "page" : undefined}
+                onClick={e => { e.preventDefault(); go({ mode: "findings", check: t.slug, id: "", page: 1 }); }}
+              >
+                <span>{t.name}</span>
+                <b>{fmt(t.count)}</b>
+              </a>
+            ))}
+          </div>
+
+          <div className="pv-triage-group">
+            <p className="pv-triage-label">Machine Reading</p>
+            <a
+              href={reviewUrl({ ...EMPTY_REVIEW, mode: "ocr" })}
+              className={`pv-triage-item${mode === "ocr" ? " is-on" : ""}`}
+              aria-current={mode === "ocr" ? "page" : undefined}
+              onClick={e => { e.preventDefault(); go({ mode: "ocr", check: "", q: "", id: "", page: 1 }); }}
+            >
+              <span>OCR Verification</span>
+              {ocrTotal !== undefined && <b>{fmt(ocrTotal)}</b>}
+            </a>
+          </div>
+        </aside>
+
+        <section className="pv-triage-stage" aria-label="Active triage queue">
+          {mode === "ocr" ? (
+            <OcrQueuePage embedded externalQ={state.q} />
+          ) : (
+            <>
+              <header className="pv-triage-head">
+                <div>
+                  <h1 className="pv-triage-h1">{stageTitle}</h1>
+                  <p className="pv-sub">{stageLine}</p>
+                </div>
+              </header>
+
+              {mode === "visual" || mode === "candidates" ? (
+                <MatchQueueView
+                  key={mode}
+                  kind={mode === "visual" ? "visual_candidate" : "candidate_match"}
+                  q={state.q}
+                  selectedId={state.id}
+                  page={state.page}
+                  onSelect={onMatchSelect}
+                  onPage={onMatchPage}
+                />
+              ) : (
+                <div className="pv-body pv-rev-body">
+                  <div className={`pv-table${list.loading && page ? " is-updating" : ""}`}>
+                    {list.error ? <Problem what="the findings" retry={list.retry} />
+                      : !page ? <div className="pv-skel-block pv-rev-skel" aria-busy="true" aria-label="Loading"><i style={{ width: "70%" }} /><i style={{ width: "90%" }} /><i style={{ width: "60%" }} /></div>
+                      : total === 0 ? <Empty title="No findings" text={state.q ? `No finding matches “${state.q}”${state.check ? " under this check" : ""}. The records themselves may still hold it.` : "This check found nothing."}
+                        actions={[...(state.q ? [{ label: `Search records for “${state.q}”`, href: findUrl({ ...EMPTY_FIND, q: state.q }) }] : []), { label: "All findings", onClick: () => go({ ...EMPTY_REVIEW }) }]} />
+                      : <table className="pv-rev-table">
+                        <thead><tr><th>Title</th><th>Finding</th></tr></thead>
+                        <tbody onKeyDown={move}>{items.map(i => <tr key={i.id} data-id={i.id} tabIndex={0} className={i.id === state.id ? "is-cur" : undefined} aria-current={i.id === state.id ? "true" : undefined}
+                          onClick={() => go({ id: i.id }, false)} onKeyDown={e => { if (e.key === "Enter") go({ id: i.id }, false); }}>
+                          <td className="pv-title">{i.title || "Untitled"}<small>{i.artist || "Artist not recorded"}</small></td>
+                          <td>{plainWords(i.summary)}{!state.check && <small>{checkName(i.check, summary.data?.checks)}</small>}</td>
+                        </tr>)}</tbody>
+                      </table>}
+                    {page && total > 0 && <Foot from={offset + 1} to={Math.min(offset + REVIEW_PAGE, total)} total={total}
+                      onPrev={state.page > 1 ? () => go({ page: state.page - 1, id: "" }) : undefined} onNext={offset + REVIEW_PAGE < total ? () => go({ page: state.page + 1, id: "" }) : undefined} />}
+                  </div>
+                  {state.id && <Detail key={state.id} id={state.id} />}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </main>
+    </div>
+  );
 }

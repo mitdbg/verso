@@ -8,8 +8,8 @@ import { useLoad } from "../useLoad";
 import { countryName, fmt, works, type AuthoritiesAnswer, type FilterAnswer, type KbStatsAnswer, type ProvConfig, type WorksPlaceAnswer } from "../provenanceWorks";
 import { dateWords, EMPTY_FIND, findQuery, findUrl, nameOf, recordsOf } from "./findModel";
 import { countOf, pageOf, sortClick } from "./listModel";
-import { Empty, FilterButton, Filters, Foot, ListHead, ListSkeleton, NamedChoices, Problem, SearchBox, SortHead, Tabs } from "./parts";
-import { countryCounts, FRAMEWORKS_PATH, licenceLine, linkedWorks, listPlaces, MAP_VIEW, NETWORK_PATH, OCR_QUEUE_PATH, parsePlaces, PLACES_PAGE, PLACES_PATH, placesUrl, placeUrl, providerLine, SOURCES_PATH, totals, typeTabs, typeOne, type PlaceSort, type PlacesState } from "./placesModel";
+import { DataSwitch, Empty, ExploreSwitch, FilterButton, Filters, Foot, ListHead, ListSkeleton, NamedChoices, Problem, SearchBox, SortHead, Tabs } from "./parts";
+import { countryCounts, FRAMEWORKS_PATH, licenceLine, linkedWorks, listPlaces, MAP_VIEW, NETWORK_PATH, parsePlaces, PLACES_PAGE, PLACES_PATH, placesUrl, placeUrl, providerLine, SOURCES_PATH, totals, typeTabs, typeOne, type PlaceSort, type PlacesState } from "./placesModel";
 import { fileUrl } from "./recordModel";
 import { REVIEW_PATH } from "./reviewModel";
 import { GlobalTypeahead, PvHeader, RECORDS_HINT, type Section } from "./PvHeader";
@@ -97,47 +97,27 @@ export function StartPage() {
       )}
 
       <section className="pv-home-section">
-        <h2>Research workflows</h2>
+        <h2>Workspaces</h2>
         <nav className="pv-home-ways" aria-label="Browse">
           <a href={findUrl(EMPTY_FIND)}>
-            <span className="pv-way-tag">Workbench</span>
-            <b>Records &amp; Filters</b>
-            <span>{t ? `Filter ${fmt(t.works)} works by holder, wartime depot, date span, or image availability` : "Filter works by holder, location, source, and date"}</span>
+            <span className="pv-way-tag">Explore</span>
+            <b>Records, Map &amp; Network</b>
+            <span>{t ? `Filter ${fmt(t.works)} works across list, geographic trail map, places gazetteer, and wartime dealer corridors` : "Filter works across table, map, places, and movement network"}</span>
           </a>
           <a href={REVIEW_PATH}>
-            <span className="pv-way-tag is-warn">Concord checks</span>
-            <b>Discrepancy Review</b>
-            <span>{differ.data ? `Inspect ${fmt(differ.data.works_only)} works where two archival records disagree as written` : "Inspect where two archival records disagree, side by side"}</span>
-          </a>
-          <a href={OCR_QUEUE_PATH}>
-            <span className="pv-way-tag">Human-in-the-loop</span>
-            <b>OCR Verification Queue</b>
-            <span>Verify and correct LoRA-extracted archival property cards alongside primary scans, then export gold JSONL</span>
-          </a>
-          <a href={NETWORK_PATH}>
-            <span className="pv-way-tag">Corridors</span>
-            <b>Wartime Movement Network</b>
-            <span>Trace documented place-to-place flows between towns, depots, collecting points, and museums</span>
-          </a>
-          <a href={MAP_VIEW}>
-            <span className="pv-way-tag">Geography</span>
-            <b>Interactive Map</b>
-            <span>Explore depots, collecting points, auction cities, and current museum holdings spatially</span>
-          </a>
-          <a href={PLACES_PATH}>
-            <span className="pv-way-tag">Gazetteer</span>
-            <b>Places &amp; Depots</b>
-            <span>Browse collecting points, wartime salt mines, galleries, and museums with inbound/outbound flows</span>
+            <span className="pv-way-tag is-warn">Triage</span>
+            <b>Review Queue (Concord · Visual · OCR)</b>
+            <span>Inspect Concord discrepancies, side-by-side multi-vector visual leads, candidate matches, and VLM-extracted property card scans</span>
           </a>
           <a href="/provenance/ask">
             <span className="pv-way-tag">Graph Agent</span>
-            <b>Ask Provenance</b>
-            <span>Ask natural-language research questions answered with verified citations back to source records</span>
+            <b>Ask Akmon</b>
+            <span>Ask natural-language provenance questions answered through read-only Akmon MCP tools with clickable dossier citations</span>
           </a>
-          <a href={FRAMEWORKS_PATH}>
-            <span className="pv-way-tag">Legal &amp; IDs</span>
-            <b>Frameworks &amp; Authorities</b>
-            <span>Washington Principles, Terezín Declaration, Dutch/German procedures, and Getty ULAN / TGN / AAT &amp; DNB GND identifiers</span>
+          <a href={SOURCES_PATH}>
+            <span className="pv-way-tag">Data &amp; Law</span>
+            <b>Sources, Akmon KB &amp; Frameworks</b>
+            <span>Inspect live Akmon generation coverage, museum licences, Getty/GND authorities, and Washington/Terezín frameworks</span>
           </a>
         </nav>
       </section>
@@ -200,8 +180,8 @@ export function PlacesPage() {
   return <div className="pv">
     <PvHeader current="places" search={{ q: state.q, what: "places", hint: "name or country", onLive: (q, push) => go({ q }, push) }} />
     <main className="pv-main" id="pv-main">
-      <ListHead title="Places" line={all.error ? "Couldn’t load the places." : !places ? "Loading…" : countOf(rows.length, places.length, "place", "places", state.q)}>
-        <a className="pv-btn" href={MAP_VIEW}>Map</a>
+      <ListHead title="Explore · Places" line={all.error ? "Couldn’t load the places." : !places ? "Loading…" : countOf(rows.length, places.length, "place", "places", state.q)}>
+        <ExploreSwitch current="places" />
       </ListHead>
       <Tabs label="Type" tabs={tabs.map(t => ({ key: t.kind, label: t.label, count: t.count }))} current={state.type} all={places ? anyType.length : undefined}
         hrefOf={k => placesUrl({ ...state, type: k, page: 1 })} onPick={k => go({ type: k })} />
@@ -310,8 +290,8 @@ export function SourcesPage() {
   return <div className="pv">
     <PvHeader current="sources" />
     <main className="pv-main" id="pv-main">
-      <ListHead title="Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} sources · ${fmt(t.records)} records · ${fmt(t.works)} works${stats.data?.akmon_generation_id ? ` · Akmon ${stats.data.akmon_generation_id} (${fmt(stats.data.akmon_nodes ?? 0)} nodes, ${fmt(stats.data.akmon_edges ?? 0)} edges)` : t.date ? ` · data release ${t.date}` : ""}`}>
-        <a className="pv-btn" href={FRAMEWORKS_PATH}>Legal frameworks &amp; Getty/GND IDs</a>
+      <ListHead title="Data & Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} sources · ${fmt(t.records)} records · ${fmt(t.works)} works${stats.data?.akmon_generation_id ? ` · Akmon ${stats.data.akmon_generation_id.slice(-12)} (${fmt(stats.data.akmon_nodes ?? 0)} nodes, ${fmt(stats.data.akmon_edges ?? 0)} edges)` : t.date ? ` · data release ${t.date}` : ""}`}>
+        <DataSwitch current="sources" />
       </ListHead>
       {stats.data && stats.data.record_links_total > 0 && (
         <section className="pv-kpi-strip" aria-label="Knowledge base link structure" style={{ margin: "0 24px 16px" }}>
