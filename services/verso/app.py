@@ -644,7 +644,7 @@ def create_app(
         sale: str = Query("", max_length=120),
         loose: bool = False,
         pic: bool = False,
-        sort: str = Query("title", max_length=12),
+        sort: str = Query("featured", max_length=12),
         desc: bool = False,
         offset: int = Query(0, ge=0, le=1_000_000),
         limit: int = Query(50, ge=1, le=200),
@@ -670,7 +670,7 @@ def create_app(
         sale: str = Query("", max_length=120),
         loose: bool = False,
         pic: bool = False,
-        sort: str = Query("title", max_length=12),
+        sort: str = Query("featured", max_length=12),
         desc: bool = False,
     ) -> StreamingResponse:
         f = works_filter(q, y0, y1, how, src, kind, place, differ, held, differs, sale, loose, pic)

@@ -118,12 +118,13 @@ export function GlobalTypeahead({
   );
 }
 
-export function PvHeader({ search, noSearch, onFind, current = "find" }: {
+export function PvHeader({ search, noSearch, onFind, current = "find", tone = "light" }: {
   /** The page's own list to search. Without it the box searches the records with live typeahead. */ search?: PageSearch;
   /** The page has its own box in the page (the start page). */ noSearch?: boolean;
   /** Explore was chosen while already on it. */ onFind?: () => void;
   /** Deprecated: kept optional for callers. */ onMap?: () => void;
   /** The section this page belongs to. */ current?: Section;
+  /** "dark" melts seamlessly into the obsidian homepage exhibition stage. */ tone?: "light" | "dark";
 }) {
   const live = useLive(search?.q ?? "", search ? search.onLive : NOWHERE);
   const box = useRef<HTMLInputElement>(null);
@@ -146,12 +147,12 @@ export function PvHeader({ search, noSearch, onFind, current = "find" }: {
 
   const what = search?.what ?? "records";
   return (
-    <header className="pv-header">
+    <header className={`pv-header${tone === "dark" ? " is-dark" : ""}`}>
       <a className="pv-brand" href="/">
         <svg className="pv-brand-mark" width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <rect x="2.5" y="2.5" width="15" height="15" rx="2" stroke="currentColor" strokeWidth="1.6" />
           <path d="M6 7h8M6 10.5h5.5M6 14h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          <circle cx="14" cy="13.5" r="1.5" fill="#8c6d3f" />
+          <circle cx="14" cy="13.5" r="1.5" fill={tone === "dark" ? "#c9a362" : "#936c33"} />
         </svg>
         <span>Verso</span>
       </a>
