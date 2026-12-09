@@ -398,8 +398,8 @@ def query_actor_network_pg(
         if hit is not None and (now - hit[0]) < _ACTOR_NET_TTL:
             return hit[1]
 
-    clauses = ["ce.graph_public = TRUE", "ep.actor_id IS NOT NULL", "a.label NOT ILIKE '%street address withheld%'"]
-    params: list[Any] = []
+    clauses = ["ce.graph_public = TRUE", "ep.actor_id IS NOT NULL", "a.label NOT ILIKE %s"]
+    params: list[Any] = ["%street address withheld%"]
     if source:
         clauses.append("ce.source_family = %s")
         params.append(source)
