@@ -1114,17 +1114,23 @@ def build_links_and_cluster_works(pg: psycopg.Connection) -> dict[str, int]:
     all_cluster_ids = list({rid for members in multi_clusters for rid in members})
     if all_cluster_ids:
         existing_works: dict[str, dict[str, Any]] = {}
-        for row in pg.execute(
-            """
+        work_cols = """
             SELECT id, is_work, title, artist, artist_note, primary_kind, kind_label,
                    record_ids, source_kinds, place_ids, place_kinds,
                    primary_place_id, primary_place_name, held_now, held_id, held_name,
                    min_year, max_year, has_image, picture_file, has_differs, differs_checks, refs
             FROM verso_serve.works
-            WHERE id = ANY(%s) OR record_ids && %s
-            """,
-            (all_cluster_ids, all_cluster_ids),
-        ).fetchall():
+        """
+        fetched_rows: list[Any] = []
+        # Fast indexed primary-key lookup in chunks + small scan of existing multi-record works
+        for i in range(0, len(all_cluster_ids), 5000):
+            fetched_rows.extend(
+                pg.execute(work_cols + " WHERE id = ANY(%s)", (all_cluster_ids[i : i + 5000],)).fetchall()
+            )
+        fetched_rows.extend(
+            pg.execute(work_cols + " WHERE array_length(record_ids, 1) > 1").fetchall()
+        )
+        for row in fetched_rows:
             w = {
                 "id": row[0], "is_work": row[1], "title": row[2], "artist": row[3], "artist_note": row[4],
                 "primary_kind": row[5], "kind_label": row[6], "record_ids": list(row[7] or [row[0]]),
