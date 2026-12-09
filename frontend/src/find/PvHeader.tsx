@@ -151,7 +151,7 @@ export function PvHeader({ search, noSearch, onFind, current = "find" }: {
         <svg className="pv-brand-mark" width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <rect x="2.5" y="2.5" width="15" height="15" rx="2" stroke="currentColor" strokeWidth="1.6" />
           <path d="M6 7h8M6 10.5h5.5M6 14h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          <circle cx="14" cy="13.5" r="1.5" fill="#d4a44a" />
+          <circle cx="14" cy="13.5" r="1.5" fill="#8c6d3f" />
         </svg>
         <span>Verso</span>
       </a>

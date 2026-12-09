@@ -1,12 +1,10 @@
 /**
- * Visual & Candidate Match Review Queue.
+ * Visual & Candidate Correspondences — Curatorial Review Workspace.
  *
- * Presents unmerged cross-source leads (``visual_candidate`` from the 2-stage
- * Multi-Vector DINOv2 + RootSIFT/USAC_MAGSAC pipeline and ``candidate_match``
- * from artist+title linking) side-by-side for human provenance review.
- * Decisions (Verify, Flag Disputed, Reject, Reset) persist into PostgreSQL
- * (``verso_app.link_reviews``) and write back to Akmon Chronos without ever
- * auto-merging works or exposing opaque numeric match scores.
+ * Gallery-grade side-by-side inspection for archival photographs and catalogued
+ * works. Zero pill soup, zero opaque scores, zero ML jargon on the primary
+ * surface. Cleanly adapts from wide desktop split-pane to full-width
+ * master-detail with Prev/Next stepping on narrower viewports.
  */
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { provenance, type MatchDecision, type MatchKind, type MatchQueueItem, type MatchQueuePage, type MatchQueueSide } from "../api";
@@ -18,80 +16,86 @@ import { fileUrl } from "./recordModel";
 import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 
 const DECISION_TABS: { key: "all" | MatchDecision; label: string }[] = [
+  { key: "all", label: "All" },
   { key: "unreviewed", label: "Unreviewed" },
   { key: "verified", label: "Verified" },
   { key: "disputed", label: "Disputed" },
-  { key: "rejected", label: "Rejected" },
-  { key: "all", label: "All" },
+  { key: "rejected", label: "Dismissed" },
 ];
 
 const DECISION_LABEL: Record<MatchDecision, string> = {
   unreviewed: "Unreviewed",
   verified: "Verified",
   disputed: "Disputed",
-  rejected: "Rejected",
+  rejected: "Dismissed",
 };
 
 const PAGE_SIZE = 30;
 const REVIEWER_KEY = "verso:match-reviewer";
 
-function evidenceBadge(item: MatchQueueItem): string {
+function colophonLine(item: MatchQueueItem): string {
   if (item.link_type === "visual_candidate") {
     const m = /^inliers:(\d+)$/.exec(item.identifier_value || "");
-    if (m) return `Geometric keypoints · ${m[1]} RootSIFT/MAGSAC inliers`;
-    return "Visual + geometric keypoint candidate";
+    const geom = m ? `${m[1]} matched geometric features` : "Visual correspondence";
+    return `${geom} · ${DECISION_LABEL[item.decision]}${item.akmon_synced ? " · Recorded in Akmon" : ""}`;
   }
-  return item.identifier_value ? `Artist + title basis · ${item.identifier_value}` : "Artist + title candidate";
+  const basis = item.identifier_value ? `Shared artist & title (${item.identifier_value})` : "Shared artist & title";
+  return `${basis} · ${DECISION_LABEL[item.decision]}${item.akmon_synced ? " · Recorded in Akmon" : ""}`;
 }
 
-function SideCard({ side, roleLabel }: { side: MatchQueueSide; roleLabel: string }) {
+function Plate({ side, plateLabel }: { side: MatchQueueSide; plateLabel: string }) {
   return (
-    <section className="pv-mq-side">
-      <div className="pv-mq-side-head">
-        <span className="pv-tag">{side.kind_label || side.kind}</span>
-        <span className="pv-mq-role">{roleLabel}</span>
-      </div>
+    <article className="pv-plate">
+      <header className="pv-plate-head">
+        <span className="pv-plate-label">{plateLabel}</span>
+        <span className="pv-plate-kind">{side.kind_label || side.kind}</span>
+      </header>
       {side.picture_file && (
-        <figure className="pv-mq-figure">
+        <figure className="pv-plate-mat">
           <a
             href={provenance.imageUrl(side.picture_file)}
             target="_blank"
             rel="noreferrer"
-            title="Open full-resolution archival image"
+            title="Inspect full-resolution plate"
           >
             <img src={provenance.imageUrl(side.picture_file)} alt={side.title} loading="lazy" />
           </a>
         </figure>
       )}
-      <h3 className="pv-mq-side-title">
-        <a href={fileUrl(side.id)}>{side.title || side.id}</a>
-      </h3>
-      <p className="pv-meta">
-        {side.artist || "Artist not recorded"}
-        {side.source?.name ? ` · ${side.source.name}` : ""}
-      </p>
-      <p className="pv-mq-side-links">
-        <a className="pv-link" href={fileUrl(side.id)}>Open dossier</a>
-        {side.source?.url && (
-          <>
-            {" · "}
-            <a className="pv-link" href={side.source.url} target="_blank" rel="noreferrer">
-              Original source ↗
-            </a>
-          </>
+      <div className="pv-plate-caption">
+        <h3 className="pv-plate-title">
+          <a href={fileUrl(side.id)}>{side.title || side.id}</a>
+        </h3>
+        <p className="pv-plate-byline">
+          {side.artist || "Unattributed"}
+          {side.source?.name ? ` — ${side.source.name}` : ""}
+        </p>
+        <p className="pv-plate-links">
+          <span className="pv-mono-id">{side.source?.ref || side.id}</span>
+          <span className="pv-plate-actions">
+            <a href={fileUrl(side.id)}>Dossier</a>
+            {side.source?.url && (
+              <>
+                <span aria-hidden="true">·</span>
+                <a href={side.source.url} target="_blank" rel="noreferrer">
+                  Source ↗
+                </a>
+              </>
+            )}
+          </span>
+        </p>
+        {side.fields.length > 0 && (
+          <dl className="pv-kv pv-plate-kv">
+            {side.fields.slice(0, 5).map((f, idx) => (
+              <div key={idx}>
+                <dt>{f.label}</dt>
+                <dd>{f.value}</dd>
+              </div>
+            ))}
+          </dl>
         )}
-      </p>
-      {side.fields.length > 0 && (
-        <dl className="pv-kv pv-mq-kv">
-          {side.fields.slice(0, 6).map((f, idx) => (
-            <div key={idx}>
-              <dt>{f.label}</dt>
-              <dd>{f.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </section>
+      </div>
+    </article>
   );
 }
 
@@ -112,6 +116,7 @@ export function MatchQueueView({
 }) {
   const [decisionFilter, setDecisionFilter] = useState<"all" | MatchDecision>("all");
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [narrowDetailOpen, setNarrowDetailOpen] = useState(false);
   const [note, setNote] = useState("");
   const [reviewer, setReviewer] = useState(() => {
     try { return localStorage.getItem(REVIEWER_KEY) || ""; } catch { return ""; }
@@ -129,10 +134,12 @@ export function MatchQueueView({
   const items = useMemo(() => data?.items ?? [], [data]);
   const total = data?.total ?? 0;
 
-  const active = useMemo(
-    () => items.find(i => i.link_id === selectedId) ?? items[0] ?? null,
-    [items, selectedId],
-  );
+  const activeIdx = useMemo(() => {
+    if (!items.length) return -1;
+    const found = items.findIndex(i => i.link_id === selectedId);
+    return found >= 0 ? found : 0;
+  }, [items, selectedId]);
+  const active = activeIdx >= 0 ? items[activeIdx] : null;
 
   useEffect(() => {
     if (!selectedId && items.length > 0) {
@@ -147,6 +154,17 @@ export function MatchQueueView({
     setNote(activeNote);
     setFeedback(null);
   }, [activeId, activeNote]);
+
+  const pickItem = useCallback((id: string) => {
+    onSelect(id);
+    setNarrowDetailOpen(true);
+  }, [onSelect]);
+
+  const stepItem = useCallback((delta: number) => {
+    if (activeIdx < 0) return;
+    const target = items[activeIdx + delta];
+    if (target) onSelect(target.link_id);
+  }, [activeIdx, items, onSelect]);
 
   const submitDecision = useCallback(async (decision: MatchDecision) => {
     if (!active || saving) return;
@@ -164,12 +182,12 @@ export function MatchQueueView({
       setFeedback({
         kind: "ok",
         text: res.review.akmon_synced
-          ? `Marked ${DECISION_LABEL[decision].toLowerCase()} and written back to Akmon Chronos.`
-          : `Marked ${DECISION_LABEL[decision].toLowerCase()} in Verso review ledger.`,
+          ? `Recorded as ${DECISION_LABEL[decision].toLowerCase()} in Akmon.`
+          : `Recorded as ${DECISION_LABEL[decision].toLowerCase()}.`,
       });
       setReloadNonce(n => n + 1);
     } catch (err) {
-      setFeedback({ kind: "err", text: `Could not save decision: ${err instanceof Error ? err.message : String(err)}` });
+      setFeedback({ kind: "err", text: `Could not save determination: ${err instanceof Error ? err.message : String(err)}` });
     } finally {
       setSaving(false);
     }
@@ -194,7 +212,7 @@ export function MatchQueueView({
 
   return (
     <>
-      <div className="pv-mq-subbar" role="tablist" aria-label="Review status">
+      <div className="pv-filter-strip" role="tablist" aria-label="Filter by status">
         {DECISION_TABS.map(tab => {
           const cnt = tab.key === "all" ? totalForKind : (decCounts?.[tab.key] ?? 0);
           return (
@@ -203,26 +221,24 @@ export function MatchQueueView({
               type="button"
               role="tab"
               aria-selected={decisionFilter === tab.key}
-              className={`pv-mq-pill${decisionFilter === tab.key ? " is-on" : ""}`}
+              className={`pv-filter-tab${decisionFilter === tab.key ? " is-on" : ""}`}
               onClick={() => {
                 setDecisionFilter(tab.key);
+                setNarrowDetailOpen(false);
                 onPage(1);
               }}
             >
               <span>{tab.label}</span>
-              <b>{fmt(cnt)}</b>
+              <em>{fmt(cnt)}</em>
             </button>
           );
         })}
-        <span className="pv-mq-epistemic">
-          Unmerged leads only · no automated merges or opaque scores
-        </span>
       </div>
 
-      <div className="pv-body pv-rev-body pv-mq-body">
-        <div className={`pv-table${load.loading && data ? " is-updating" : ""}`}>
+      <div className={`pv-split${narrowDetailOpen ? " is-detail" : ""}`}>
+        <div className={`pv-split-list${load.loading && data ? " is-updating" : ""}`}>
           {load.error ? (
-            <Problem what="the candidate review queue" retry={load.retry} />
+            <Problem what="the correspondence queue" retry={load.retry} />
           ) : !data ? (
             <div className="pv-skel-block pv-rev-skel" aria-busy="true" aria-label="Loading">
               <i style={{ width: "70%" }} />
@@ -231,9 +247,9 @@ export function MatchQueueView({
             </div>
           ) : total === 0 ? (
             <Empty
-              title={kind === "visual_candidate" ? "No visual leads in this view" : "No candidate matches in this view"}
-              text={q ? `No candidate pair matches “${q}”.` : "Switch status filters to view verified, disputed, or rejected leads."}
-              actions={[{ label: "Show all leads", onClick: () => { setDecisionFilter("all"); onPage(1); } }]}
+              title="No correspondences in this view"
+              text={q ? `No pair matches “${q}”.` : "Switch status filters above to inspect other determinations."}
+              actions={[{ label: "Show all", onClick: () => { setDecisionFilter("all"); onPage(1); } }]}
             />
           ) : (
             <div className="pv-mq-list" role="listbox" aria-label="Candidate pairs" onKeyDown={onKeyDown}>
@@ -249,7 +265,7 @@ export function MatchQueueView({
                     aria-selected={isCur}
                     data-id={item.link_id}
                     className={`pv-mq-card${isCur ? " is-cur" : ""}`}
-                    onClick={() => onSelect(item.link_id)}
+                    onClick={() => pickItem(item.link_id)}
                   >
                     {(item.a.picture_file || item.b.picture_file) && (
                       <span className="pv-mq-thumbs" aria-hidden="true">
@@ -264,15 +280,16 @@ export function MatchQueueView({
                     <span className="pv-mq-card-body">
                       <span className="pv-mq-card-top">
                         <strong className="pv-mq-card-title">{primaryTitle}</strong>
-                        <span className={`pv-mq-status is-${item.decision}`}>
+                        <span className={`pv-dot-status is-${item.decision}`}>
+                          <i aria-hidden="true" />
                           {DECISION_LABEL[item.decision]}
                         </span>
                       </span>
                       <span className="pv-mq-card-sub">{secondaryTitle}</span>
                       <span className="pv-mq-card-meta">
-                        {[item.b.artist || item.a.artist, `${item.a.kind_label || item.a.kind} ↔ ${item.b.kind_label || item.b.kind}`]
+                        {[item.b.artist || item.a.artist, `${item.a.kind_label || item.a.kind} · ${item.b.kind_label || item.b.kind}`]
                           .filter(Boolean)
-                          .join(" · ")}
+                          .join(" — ")}
                       </span>
                     </span>
                   </button>
@@ -291,24 +308,48 @@ export function MatchQueueView({
           )}
         </div>
 
-        <aside className="pv-preview pv-rev-detail pv-mq-detail" aria-label="Candidate match review">
+        <aside className="pv-split-detail" aria-label="Curatorial inspection">
           {!active ? (
-            <p className="pv-empty-line">Select a candidate pair to inspect both records side by side.</p>
+            <p className="pv-empty-line">Select a pair from the index to inspect both plates side by side.</p>
           ) : (
-            <>
-              <div className="pv-preview-top pv-mq-detail-top">
-                <span className="pv-tag">{evidenceBadge(active)}</span>
-                <span className={`pv-mq-status is-${active.decision}`}>
-                  {DECISION_LABEL[active.decision]}
-                  {active.akmon_synced ? " · Akmon" : ""}
-                </span>
+            <div className="pv-study">
+              <div className="pv-study-nav">
+                <button
+                  type="button"
+                  className="pv-back-btn"
+                  onClick={() => setNarrowDetailOpen(false)}
+                >
+                  ← Index
+                </button>
+                <span className="pv-colophon">{colophonLine(active)}</span>
+                <div className="pv-stepper">
+                  <span className="pv-stepper-pos">
+                    {offset + activeIdx + 1} / {fmt(total)}
+                  </span>
+                  <button
+                    type="button"
+                    className="pv-btn"
+                    disabled={activeIdx <= 0}
+                    onClick={() => stepItem(-1)}
+                    aria-label="Previous pair"
+                  >
+                    ‹ Prev
+                  </button>
+                  <button
+                    type="button"
+                    className="pv-btn"
+                    disabled={activeIdx < 0 || activeIdx >= items.length - 1}
+                    onClick={() => stepItem(1)}
+                    aria-label="Next pair"
+                  >
+                    Next ›
+                  </button>
+                </div>
               </div>
 
-              <p className="pv-rev-summary">{active.why}</p>
-
-              <p className="pv-preview-actions" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <a className="pv-btn is-primary" href={compareUrl({ ids: [active.a.id, active.b.id], view: "fields", differ: false })}>
-                  Compare both records
+              <div className="pv-study-bar">
+                <a className="pv-btn" href={compareUrl({ ids: [active.a.id, active.b.id], view: "fields", differ: false })}>
+                  Full field comparison
                 </a>
                 <button
                   type="button"
@@ -318,31 +359,31 @@ export function MatchQueueView({
                       ? void removeFromCase(active.a.id)
                       : void pinToCase({
                           id: active.a.id,
-                          title: `${active.a.title} ↔ ${active.b.title}`,
+                          title: `${active.b.title || active.a.title}`,
                           artist: active.b.artist || active.a.artist || "",
-                          kind: active.link_type === "visual_candidate" ? "Visual candidate" : "Candidate match",
+                          kind: active.link_type === "visual_candidate" ? "Visual correspondence" : "Candidate correspondence",
                         })
                   }
                 >
-                  {pinnedA ? "Pinned ✓" : "Pin to Case"}
+                  {pinnedA ? "Saved to Case" : "Save to Case"}
                 </button>
-              </p>
-
-              <div className="pv-mq-sides">
-                <SideCard side={active.a} roleLabel="Record A" />
-                <SideCard side={active.b} roleLabel="Record B" />
               </div>
 
-              <section className="pv-mq-decision-box" aria-label="Researcher decision">
-                <h3 className="pv-h3">Researcher determination</h3>
-                <p className="pv-mq-hint">
-                  Decisions write back to Akmon Chronos edge provenance without auto-merging works.
-                </p>
-                <div className="pv-mq-inputs">
+              <div className="pv-plates">
+                <Plate side={active.a} plateLabel="Plate A" />
+                <Plate side={active.b} plateLabel="Plate B" />
+              </div>
+
+              <section className="pv-verdict" aria-label="Curatorial determination">
+                <div className="pv-verdict-head">
+                  <h3>Curatorial determination</h3>
+                  <p>Recorded in Akmon provenance history; works are never merged automatically.</p>
+                </div>
+                <div className="pv-verdict-inputs">
                   <input
                     type="text"
                     className="pv-mq-input"
-                    placeholder="Optional note (e.g., frame crop matches Munich card #4553, same composition)"
+                    placeholder="Curatorial note (e.g., frame crop and brushwork match Munich photo #7620)"
                     value={note}
                     onChange={e => setNote(e.target.value)}
                     maxLength={1000}
@@ -350,55 +391,55 @@ export function MatchQueueView({
                   <input
                     type="text"
                     className="pv-mq-input is-reviewer"
-                    placeholder="Reviewer initials / name (optional)"
+                    placeholder="Curator / initials"
                     value={reviewer}
                     onChange={e => setReviewer(e.target.value)}
                     maxLength={120}
                   />
                 </div>
-                <div className="pv-mq-actions">
+                <div className="pv-verdict-actions">
                   <button
                     type="button"
-                    className="pv-btn pv-mq-btn-verify"
+                    className="pv-btn is-primary"
                     disabled={saving}
                     onClick={() => void submitDecision("verified")}
                   >
-                    ✓ Verify match
+                    Verify correspondence
                   </button>
                   <button
                     type="button"
-                    className="pv-btn pv-mq-btn-dispute"
+                    className="pv-btn"
                     disabled={saving}
                     onClick={() => void submitDecision("disputed")}
                   >
-                    ⚠ Flag disputed
+                    Flag disputed
                   </button>
                   <button
                     type="button"
-                    className="pv-btn pv-mq-btn-reject"
+                    className="pv-btn"
                     disabled={saving}
                     onClick={() => void submitDecision("rejected")}
                   >
-                    ✕ Reject
+                    Dismiss
                   </button>
                   {active.decision !== "unreviewed" && (
                     <button
                       type="button"
-                      className="pv-btn"
+                      className="pv-link"
                       disabled={saving}
                       onClick={() => void submitDecision("unreviewed")}
                     >
-                      ↺ Reset
+                      Reset
                     </button>
                   )}
                 </div>
                 {feedback && (
-                  <p className={`pv-mq-feedback is-${feedback.kind}`} role="status">
+                  <p className={`pv-verdict-note is-${feedback.kind}`} role="status">
                     {feedback.text}
                   </p>
                 )}
               </section>
-            </>
+            </div>
           )}
         </aside>
       </div>
