@@ -81,7 +81,16 @@ def fetch_or_open_image(url: str | None, local_path: Path | None, *, pause_s: fl
     return Image.open(io.BytesIO(data)).convert("RGB")
 
 
-def infer_one_side(processor, model, image, prompt: str, *, max_img_dim: int = 1288, max_new_tokens: int = 768) -> tuple[str, dict[str, Any]]:
+def infer_one_side(
+    processor,
+    model,
+    image,
+    prompt: str,
+    *,
+    family: str = "munich_ccp",
+    max_img_dim: int = 1288,
+    max_new_tokens: int = 768,
+) -> tuple[str, dict[str, Any]]:
     import torch
 
     im = image.copy()
@@ -94,19 +103,22 @@ def infer_one_side(processor, model, image, prompt: str, *, max_img_dim: int = 1
         out_ids = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False, use_cache=True)
     raw = processor.decode(out_ids[0][inputs["input_ids"].shape[-1]:], skip_special_tokens=True).strip()
     parsed: dict[str, Any] = {}
-    try:
-        res = paddle_ocr.parse_vl_response(raw, model="bulk-vlm")
-        parsed = {k: v.get("original") for k, v in res["fields"].items()}
-    except Exception:
-        # Fallback for non-Munich schemas (ERR / Heidelberg) where keys differ from CARD_FIELDS.
+    if family in ("munich_ccp", "wiesbaden_marburg"):
         try:
-            start, end = raw.find("{"), raw.rfind("}")
-            if start >= 0 and end > start:
-                obj = json.loads(raw[start : end + 1])
-                if isinstance(obj, dict):
-                    parsed = obj
+            res = paddle_ocr.parse_vl_response(raw, model="bulk-vlm")
+            parsed = {k: v.get("original") for k, v in res["fields"].items()}
+            return raw, parsed
         except Exception:
-            parsed = {}
+            pass
+    # Direct JSON parsing for non-Munich schemas (err_card, heidelberg_sale) and fallback.
+    try:
+        start, end = raw.find("{"), raw.rfind("}")
+        if start >= 0 and end > start:
+            obj = json.loads(raw[start : end + 1])
+            if isinstance(obj, dict):
+                parsed = obj
+    except Exception:
+        parsed = {}
     return raw, parsed
 
 
@@ -186,7 +198,8 @@ def main() -> None:
             raw_sides: dict[str, str] = {}
             side_errors: list[str] = []
 
-            for side_name, side_idx in sides:
+            row_sides = ((str(card["side"]), 0),) if (card.get("side") and card.get("image") and not imgs) else sides
+            for side_name, side_idx in row_sides:
                 local_p = (args.image_cache_dir / f"{naid}_{side_idx}.jpg") if args.image_cache_dir else None
                 url = None
                 if side_idx < len(imgs):
@@ -198,7 +211,9 @@ def main() -> None:
                     if img is None:
                         continue
                     prompt = fav.prompt_for(args.family, side_name)
-                    raw, parsed = infer_one_side(processor, model, img, prompt, max_img_dim=args.max_img_dim)
+                    raw, parsed = infer_one_side(
+                        processor, model, img, prompt, family=args.family, max_img_dim=args.max_img_dim
+                    )
                     raw_sides[side_name] = raw
                     for k, v in parsed.items():
                         if v is not None or k not in merged_fields:
