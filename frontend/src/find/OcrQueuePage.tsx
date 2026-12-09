@@ -14,19 +14,6 @@ import "./find.css";
 
 type QueueStatus = "unreviewed" | "all" | "verified" | "corrected" | "flagged";
 
-const BASE_CARD_FIELDS = [
-  "artist",
-  "title",
-  "munich_no",
-  "linz_no",
-  "err_no",
-  "depot",
-  "arrival_date",
-  "exit_date",
-  "presumed_owner",
-  "history_ownership",
-];
-
 const FIELD_LABELS: Record<string, string> = {
   artist: "Artist",
   title: "Title / Subject",
@@ -66,18 +53,72 @@ const STATUS_TABS: { key: QueueStatus; label: string }[] = [
 
 const PAGE_SIZE = 25;
 
+const IGNORED_OCR_KEYS = new Set([
+  "model",
+  "family",
+  "adapter",
+  "source_adapter",
+  "confidence",
+  "raw_json",
+  "schema_version",
+  "prompt_version",
+]);
+
+const FIELD_ALIASES: Record<string, string> = {
+  artist_author: "artist",
+  author: "artist",
+  subject: "title",
+  munich_number: "munich_no",
+  ccp_no: "munich_no",
+  linz_number: "linz_no",
+  err_number: "err_no",
+  depot_possessor: "depot",
+  ownership_history: "history_ownership",
+};
+
+const CORE_CARD_FIELDS = [
+  "artist",
+  "title",
+  "munich_no",
+  "depot",
+  "arrival_date",
+  "exit_date",
+  "presumed_owner",
+  "history_ownership",
+  "classification",
+  "material",
+  "measurements",
+];
+
 function buildInitialDraft(item: OcrQueueItem): Record<string, string> {
-  const base: Record<string, string> = {};
-  for (const k of BASE_CARD_FIELDS) base[k] = "";
-  for (const [k, v] of Object.entries(item.ocr_fields || {})) {
-    base[k] = v;
-  }
-  if (item.review?.fields) {
-    for (const [k, v] of Object.entries(item.review.fields)) {
-      base[k] = v;
+  const merged: Record<string, string> = {};
+  const ingest = (src?: Record<string, string>) => {
+    if (!src) return;
+    for (const [rawKey, rawVal] of Object.entries(src)) {
+      const k = rawKey.trim().toLowerCase();
+      if (!k || IGNORED_OCR_KEYS.has(k)) continue;
+      const canon = FIELD_ALIASES[k] || k;
+      const val = (rawVal ?? "").trim();
+      if (val || !(canon in merged)) {
+        if (!merged[canon] || val) merged[canon] = val;
+      }
+    }
+  };
+  ingest(item.ocr_fields);
+  ingest(item.review?.fields);
+
+  const ordered: Record<string, string> = {};
+  for (const k of CORE_CARD_FIELDS) {
+    if (k in merged || ["artist", "title", "munich_no", "presumed_owner", "history_ownership"].includes(k)) {
+      ordered[k] = merged[k] ?? "";
     }
   }
-  return base;
+  for (const [k, v] of Object.entries(merged)) {
+    if (!(k in ordered) && v) {
+      ordered[k] = v;
+    }
+  }
+  return ordered;
 }
 
 export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boolean; externalQ?: string } = {}) {

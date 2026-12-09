@@ -463,7 +463,10 @@ export function NetworkPage() {
                           strokeWidth="2"
                         />
                         <text x={n.x} y={n.y + 20} textAnchor="middle" className={active ? "pv-net-label is-on" : "pv-net-label"}>
-                          {n.name.length > 26 ? `${n.name.slice(0, 24)}…` : n.name} ({fmt(n.records)})
+                          {(() => {
+                            const short = n.name.replace(/Central Collecting Point/g, "CCP");
+                            return short.length > 26 ? `${short.slice(0, 24)}…` : short;
+                          })()} ({fmt(n.records)})
                         </text>
                         <title>{`${n.name} (${typeOne(n.kind)}) — ${fmt(n.in_weight)} inbound, ${fmt(n.out_weight)} outbound`}</title>
                       </g>
