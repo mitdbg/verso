@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 
 jobs:
@@ -13,6 +13,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --group dev
       - run: uv run pytest -q
+      - run: uv run python -m benchmarks.mosaic.runner --manifest benchmarks/mosaic/manifest.yaml --profile pr --offline --fail-on-regression
       - run: uv run python scripts/build_demo_data.py --out /tmp/verso-demo
 
   provenance:

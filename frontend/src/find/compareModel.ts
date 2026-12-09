@@ -75,3 +75,45 @@ export function compareProblem(count: number): string {
 export const isCatalogueName = (rowKey: string, recordId: string) => rowKey === "artist" && recordId.startsWith("card:");
 export const ROW_LABEL: Record<string, string> = { title: "Title", artist: "Artist", former: "Former attribution", size: "Dimensions", material: "Object type / medium", date: "Date",
   munich: "Munich no.", linz: "Linz no.", mnr: "MNR no.", wikidata: "Wikidata ID", inventory: "Inventory no.", depot: "Depot no.", location: "Held at", marks: "Marks and inscriptions", link: "Link" };
+
+export interface DiffSegment { text: string; diff: boolean }
+
+const normalizeToken = (raw: string) => raw.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+
+/**
+ * Split one cell's text into faithful spans, marking word tokens that do not appear in
+ * every other non-empty compared cell. Preserves exact original punctuation and spacing.
+ */
+export function diffCellTokens(value: string, otherCells: string[][]): DiffSegment[] {
+  const nonEmptyOthers = otherCells.filter(c => c.some(v => v.trim().length > 0));
+  if (!value || nonEmptyOthers.length === 0) return [{ text: value, diff: false }];
+
+  const otherTokenSets = nonEmptyOthers.map(cell => {
+    const set = new Set<string>();
+    for (const entry of cell) {
+      for (const part of entry.split(/\s+/)) {
+        const norm = normalizeToken(part);
+        if (norm) set.add(norm);
+      }
+    }
+    return set;
+  });
+
+  const parts = value.split(/(\s+)/);
+  const out: DiffSegment[] = [];
+  for (const part of parts) {
+    if (!part) continue;
+    const isSpace = /^\s+$/.test(part);
+    const norm = isSpace ? "" : normalizeToken(part);
+    const diff = !isSpace && norm.length > 0 && otherTokenSets.some(set => !set.has(norm));
+    const prev = out[out.length - 1];
+    if (prev && prev.diff === diff) {
+      prev.text += part;
+    } else if (isSpace && prev && !prev.diff) {
+      prev.text += part;
+    } else {
+      out.push({ text: part, diff });
+    }
+  }
+  return out;
+}

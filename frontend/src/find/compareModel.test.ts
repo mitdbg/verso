@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import type { CompareHead, CompareRow, RecordCheck } from "../api";
-import { checkedFindings, compareProblem, compareUrl, imageSrc, isComparePath, parseCompare, readSelection, shownRows, tally, tallyWords, toggled, toneOf, writeSelection, isCatalogueName } from "./compareModel";
+import { checkedFindings, compareProblem, compareUrl, diffCellTokens, imageSrc, isComparePath, parseCompare, readSelection, shownRows, tally, tallyWords, toggled, toneOf, writeSelection, isCatalogueName } from "./compareModel";
 
 const row = (key: string, state: CompareRow["state"]): CompareRow => ({ key, label: key, cells: [["a"], ["b"]], state, state_words: "", groups: [null, null] });
 const check = (over: Partial<RecordCheck>): RecordCheck => ({ check: "number-artist", name: "Artist", outcome: "finding", reason: "not found", finding: "f1", on: null, ...over });
@@ -85,5 +85,23 @@ describe("images and the records picked", () => {
       sessionStorage.setItem("atlas-find-selection", JSON.stringify({ a: 1 }));
       expect(readSelection()).toEqual([]);
     });
+  });
+});
+
+describe("token-level diff highlighting", () => {
+  it("highlights words that disagree across compared cells while keeping shared words plain", () => {
+    const segs = diffCellTokens("Rembrandt van Rijn", [["School of Rembrandt"]]);
+    expect(segs.filter(s => !s.diff).map(s => s.text.trim())).toContain("Rembrandt");
+    expect(segs.filter(s => s.diff).map(s => s.text.trim()).join(" ")).toContain("van");
+    expect(segs.filter(s => s.diff).map(s => s.text.trim()).join(" ")).toContain("Rijn");
+  });
+
+  it("preserves exact original text and returns plain span when no other non-empty cells exist", () => {
+    const raw = "Portrait of a Lady, c. 1640";
+    expect(diffCellTokens(raw, [[]])).toEqual([{ text: raw, diff: false }]);
+    const segs = diffCellTokens(raw, [["Portrait of a Man, c. 1640"]]);
+    expect(segs.map(s => s.text).join("")).toBe(raw);
+    expect(segs.some(s => s.diff && s.text.includes("Lady"))).toBe(true);
+    expect(segs.some(s => !s.diff && s.text.includes("Portrait"))).toBe(true);
   });
 });

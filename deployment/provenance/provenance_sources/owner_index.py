@@ -152,9 +152,25 @@ def party_rows(version: DocumentVersion) -> Iterator[Row]:
             yield from _rows_of(segment, record, "field", [segment.text])
 
 
+def ruling_rows(version: DocumentVersion) -> Iterator[Row]:
+    """Person and firm names read from a promoted restitution commission ruling."""
+    for value in version.values:
+        if value.name != "commission_ruling":
+            continue
+        excerpt = str(value.payload.get("excerpt_verbatim") or "").strip()
+        if not excerpt:
+            continue
+        body = str(value.payload.get("body_code") or "ruling")
+        ref = str(value.payload.get("ruling_id") or version.entity)
+        record = Record("ruling", ref, [])
+        segment = Segment(excerpt, f"ruling {body}")
+        yield from _rows_of(segment, record, "ruling", names_in_text(excerpt))
+
+
 def all_rows(versions: list[DocumentVersion], lines: Any, counts: collections.Counter) -> Iterator[Row]:
     for version in versions:
         yield from party_rows(version)
+        yield from ruling_rows(version)
     for record in ownership.all_records(versions, lines, counts):
         yield from rows_of_record(record)
     for record in ownership.ledger_records(lines(GOUPIL)):

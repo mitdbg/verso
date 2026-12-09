@@ -75,10 +75,23 @@ def _clean(text: str) -> str:
 
 
 def card_fields(card: Mapping[str, Any]) -> list[Segment]:
-    """The two labelled fields of a card, front and back read together. Each history line and
-    each presumed-owner line is one segment, so two fields never run into one sentence."""
+    """The two labelled fields of a card, front and back read together. When fine-tuned
+    LoRA structured fields (``lora_fields``) are attached to the card, prefer them over
+    regex slicing of NARA's unsegmented ``extracted_text``."""
+    lora = card.get("lora_fields")
+    if isinstance(lora, Mapping) and (lora.get("history_ownership") or lora.get("presumed_owner")):
+        out: list[Segment] = []
+        hist = str(lora.get("history_ownership") or "").strip()
+        if len(hist) > 2:
+            out.append(Segment(hist, "History and Ownership (LoRA OCR)"))
+        pres = str(lora.get("presumed_owner") or "").strip()
+        if len(pres) > 2 and not _COUNTRY.match(pres):
+            out.append(Segment(pres, "Presumed Owner (LoRA OCR)"))
+        if out:
+            return out
+
     full = "\n".join(str(image.get("extracted_text") or "") for image in card.get("images") or [])
-    out: list[Segment] = []
+    out = []
     history = _HISTORY.search(full)
     if history:
         out += [Segment(line.strip(), "History and Ownership") for line in history.group(1).splitlines()

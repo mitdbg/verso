@@ -73,8 +73,11 @@ def clean(text: str) -> str:
 def parse_card(page: str) -> dict[str, Any]:
     """The labelled fields of one card page. A label seen twice, or one not in ``SIMPLE``, goes to
     ``other_fields`` as [label, words], so no field is dropped."""
-    out: dict[str, Any] = {"owners": [], "owner_ids": [], "collections": [], "collection_ids": [],
-                           "transfers": [], "repatriations": []}
+    out: dict[str, Any] = {
+        "owners": [], "owner_ids": [], "owner_entries": [],
+        "collections": [], "collection_ids": [], "collection_entries": [],
+        "transfers": [], "repatriations": [],
+    }
     other: list[list[str]] = []
     for label, cell in _ROW.findall(page):
         key = label.strip().rstrip(":?").strip()
@@ -82,11 +85,15 @@ def parse_card(page: str) -> dict[str, Any]:
             continue
         words = clean(cell)
         if key == "Owner":
+            ids = re.findall(r"ownerid=(\d+)", cell)
             out["owners"].append(words)
-            out["owner_ids"] += re.findall(r"ownerid=(\d+)", cell)
+            out["owner_ids"] += ids
+            out["owner_entries"].append({"label": words, "id": ids[0] if len(ids) == 1 else None, "ids": ids})
         elif key == "Collection":
+            ids = re.findall(r"collectionid=(\d+)", cell)
             out["collections"].append(words)
-            out["collection_ids"] += re.findall(r"collectionid=(\d+)", cell)
+            out["collection_ids"] += ids
+            out["collection_entries"].append({"label": words, "id": ids[0] if len(ids) == 1 else None, "ids": ids})
         elif key == "Transfer place":
             out["transfers"].append({"place": words, "date": None})
         elif key == "Transfer date":
@@ -195,3 +202,118 @@ def album_versions(files: Iterable[tuple[str, Iterable[Mapping[str, Any]]]],
                 "use_restriction": (record.get("useRestriction") or {}).get("status"),
                 "access_restriction": (record.get("accessRestriction") or {}).get("status"),
                 "digital_objects": len(objects), "record_verbatim": body, "terms": ALBUM_TERMS})
+
+
+def build_err_network(cards: Iterable[Mapping[str, Any]], *, max_evidence: int = 5) -> dict[str, Any]:
+    """Build a directed actor-collection-intake-transfer-repatriation network from parsed ERR cards.
+
+    Returns ``{"nodes": [...], "edges": [...], "summary": {...}}``. Every edge carries the
+    number of supporting cards and up to ``max_evidence`` card IDs.
+    """
+    node_meta: dict[str, dict[str, Any]] = {}
+    edge_cards: dict[tuple[str, str, str], list[str]] = collections.defaultdict(list)
+    total_cards = 0
+
+    def touch(nid: str, kind: str, label: str) -> str:
+        entry = node_meta.get(nid)
+        if entry is None:
+            node_meta[nid] = {"id": nid, "kind": kind, "label": label, "cards": 0, "in_degree": 0, "out_degree": 0}
+        node_meta[nid]["cards"] += 1
+        return nid
+
+    def add_edge(src: str, dst: str, rel: str, card_id: str) -> None:
+        if src == dst:
+            return
+        edge_cards[(src, dst, rel)].append(card_id)
+
+    for card in cards:
+        total_cards += 1
+        cid = str(card.get("card_id") or card.get("inventory_number") or total_cards)
+        seen_in_card: set[str] = set()
+
+        def card_node(kind: str, raw: str) -> str:
+            label = " ".join(str(raw).split()).strip()
+            nid = f"{kind}:{label.lower()}"
+            if nid not in seen_in_card:
+                seen_in_card.add(nid)
+                touch(nid, kind, label)
+            return nid
+
+        collections_raw = card.get("collections") or []
+        if isinstance(collections_raw, str):
+            collections_raw = json.loads(collections_raw)
+        owners_raw = card.get("owners") or []
+        if isinstance(owners_raw, str):
+            owners_raw = json.loads(owners_raw)
+        transfers_raw = card.get("transfers") or []
+        if isinstance(transfers_raw, str):
+            transfers_raw = json.loads(transfers_raw)
+        repatriations_raw = card.get("repatriations") or []
+        if isinstance(repatriations_raw, str):
+            repatriations_raw = json.loads(repatriations_raw)
+
+        col_nodes = [card_node("collection", c) for c in collections_raw if str(c).strip()]
+        own_nodes = [card_node("owner", o) for o in owners_raw if str(o).strip()]
+        for o in own_nodes:
+            for c in col_nodes:
+                add_edge(o, c, "part_of_collection", cid)
+
+        chain_heads = col_nodes or own_nodes
+        intake = str(card.get("intake_place") or "").strip()
+        prev_stops: list[str] = []
+        if intake:
+            intake_id = card_node("intake", intake)
+            for h in chain_heads:
+                add_edge(h, intake_id, "intake", cid)
+            prev_stops = [intake_id]
+        else:
+            prev_stops = list(chain_heads)
+
+        for step in transfers_raw:
+            place = str((step or {}).get("place") or "").strip()
+            if not place:
+                continue
+            stop_id = card_node("transfer", place)
+            for prev in prev_stops:
+                add_edge(prev, stop_id, "transferred_to", cid)
+            prev_stops = [stop_id]
+
+        if card.get("munich_no"):
+            ccp_id = card_node("depot", "Munich Central Collecting Point")
+            for prev in prev_stops:
+                add_edge(prev, ccp_id, "recorded_at_ccp", cid)
+            prev_stops = [ccp_id]
+
+        for rep in repatriations_raw:
+            dest = str((rep or {}).get("to") or (rep or {}).get("value") or "").strip()
+            if not dest or dest.lower() in ("yes", "no"):
+                continue
+            rep_id = card_node("repatriation", dest)
+            for prev in prev_stops:
+                add_edge(prev, rep_id, "repatriated_to", cid)
+
+    edges: list[dict[str, Any]] = []
+    for (src, dst, rel), cids in sorted(edge_cards.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        unique_cids = list(dict.fromkeys(cids))
+        node_meta[src]["out_degree"] += 1
+        node_meta[dst]["in_degree"] += 1
+        edges.append({
+            "source": src,
+            "target": dst,
+            "relation": rel,
+            "weight": len(unique_cids),
+            "sample_cards": unique_cids[:max_evidence],
+        })
+
+    nodes = sorted(node_meta.values(), key=lambda n: (-n["cards"], n["id"]))
+    by_kind = collections.Counter(n["kind"] for n in nodes)
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "summary": {
+            "cards": total_cards,
+            "nodes": len(nodes),
+            "edges": len(edges),
+            "nodes_by_kind": dict(sorted(by_kind.items())),
+        },
+    }

@@ -1,0 +1,65 @@
+[Unit]
+Description=Verso Art Provenance Workbench (dev) on 127.0.0.1:4175
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=verso-dev
+Group=verso-dev
+
+EnvironmentFile=/etc/verso-dev/env
+WorkingDirectory=/srv/verso-dev/current
+Environment=VERSO_STATIC_ROOT=/srv/verso-dev/current/frontend/dist
+Environment=VERSO_NOTES_DIR=%S/verso-dev/notes
+Environment=HOME=%S/verso-dev
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+
+RuntimeDirectory=verso-dev
+RuntimeDirectoryMode=0700
+StateDirectory=verso-dev
+StateDirectoryMode=0700
+
+ExecStart=/srv/verso-dev/current/.venv/bin/uvicorn services.verso.app:app --host 127.0.0.1 --port 4175 --no-access-log
+Restart=always
+RestartSec=5
+RestartSteps=6
+RestartMaxDelaySec=120
+TimeoutStopSec=20
+
+# Memory headroom for full SQLite provenance index (page cache shared read-only with prod)
+MemoryHigh=12G
+MemoryMax=14G
+TasksMax=256
+
+# Hardening: isolated from production services and system files
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectClock=true
+ProtectHostname=true
+ProtectControlGroups=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ReadWritePaths=/var/lib/verso-dev
+InaccessiblePaths=-/run/docker.sock
+
+[Install]
+WantedBy=multi-user.target

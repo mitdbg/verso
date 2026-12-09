@@ -14,6 +14,8 @@ import { typeOne } from "./placesModel";
 import { Choice, Empty, FilterButton, Filters, FilterToggle, Foot, ListHead, NamedChoices, Problem, SortHead, Tabs } from "./parts";
 import { PvHeader, RECORDS_HINT } from "./PvHeader";
 import { fileUrl, identLabel } from "./recordModel";
+import { NAV_EVENT, navigateTo } from "./router";
+import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 import "./find.css";
 
 const DENSITY_KEY = "atlas-find-density";
@@ -50,8 +52,11 @@ const Words = ({ text }: { text: string }) => <>“{marked(text).map((p, i) => p
 /** The record in hand, beside the list: what it is, its numbers, and the other records that state them. */
 function Preview({ id, onClose }: { id: string; onClose: () => void }) {
   const load = useLoad<WorkAnswer>(`find-preview|${id}`, s => works.work(id, s));
+  const { items: caseItems } = useCaseStore();
   const w = load.data;
   const first = w?.file.records[0];
+  const pinned = w ? caseItems.some(i => i.key === w.id || i.ids.includes(w.id)) : false;
+  const title = w?.summary?.title || first?.title || "Untitled";
   return <aside className="pv-preview pv-preview-over" aria-label="Preview">
     <div className="pv-preview-top">
       <span className="pv-tag">{w ? w.kind_label || first?.kind_label || "Record" : "Record"}</span>
@@ -60,9 +65,18 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
     {load.error ? <p className="pv-problem" role="alert">Couldn’t load this record. <button type="button" className="pv-link" onClick={load.retry}>Retry</button></p>
       : !w ? <div className="pv-skel-block" aria-busy="true" aria-label="Loading"><i style={{ width: "70%" }} /><i style={{ width: "50%" }} /><i style={{ width: "90%" }} /><i style={{ width: "60%" }} /></div>
       : <>
-        <h2 className="pv-preview-title">{w.summary?.title || first?.title || "Untitled"}</h2>
+        <h2 className="pv-preview-title">{title}</h2>
         <p className="pv-meta">{[first?.ref, first?.label].filter(Boolean).join(" · ")}</p>
-        <p className="pv-preview-actions"><a className="pv-btn is-primary" href={fileUrl(w.id)}>Open record</a></p>
+        <p className="pv-preview-actions" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <a className="pv-btn is-primary" href={fileUrl(w.id)}>Open dossier</a>
+          <button
+            type="button"
+            className={`pv-btn${pinned ? " is-pinned" : ""}`}
+            onClick={() => pinned ? void removeFromCase(w.id) : void pinToCase({ id: w.id, title, artist: w.summary?.artist || "", kind: w.kind_label || first?.kind_label || "" })}
+          >
+            {pinned ? "Pinned ✓" : "Pin to Case"}
+          </button>
+        </p>
         {w.picture && <figure className="pv-preview-picture"><img src={imageUrl(w.picture.file)} alt={w.picture.title} /><figcaption>{w.picture.caption}</figcaption></figure>}
         {w.file.identification.length > 0 && <dl className="pv-kv">
           {w.file.identification.map(row => <div key={row.key}><dt>{identLabel(row)}</dt><dd>{row.values.map((v, i) => <span key={i}>{v.parts.join(" · ")}{row.values.length > 1 && <small> ({v.from.join(", ")})</small>}</span>)}</dd></div>)}
@@ -163,9 +177,10 @@ export function FindPage() {
     stateRef.current = target; setState(target);
   }, []);
   useEffect(() => {
-    const pop = () => { const s = parseFind(location.search); stateRef.current = s; setState(s); };
-    addEventListener("popstate", pop);
-    return () => removeEventListener("popstate", pop);
+    const sync = () => { const s = parseFind(location.search); stateRef.current = s; setState(s); };
+    addEventListener("popstate", sync);
+    addEventListener(NAV_EVENT, sync);
+    return () => { removeEventListener("popstate", sync); removeEventListener(NAV_EVENT, sync); };
   }, []);
   const pickDensity = (d: Density) => { setDensity(d); try { localStorage.setItem(DENSITY_KEY, d); } catch { /* the choice lasts this visit */ } };
 
@@ -229,7 +244,7 @@ export function FindPage() {
   ];
   const columns = heads.length + 3;
   const problem = compareProblem(picked.length);
-  const openCompare = () => { if (!problem) location.assign(compareUrl({ ids: picked, view: "fields", differ: false })); };
+  const openCompare = () => { if (!problem) navigateTo(compareUrl({ ids: picked, view: "fields", differ: false })); };
   // The service's own order for a search runs one way only: best match first.
   const sortBy = (k: Sort) => go(k === "rank" ? { sort: "rank", desc: false } : k === sort ? { desc: !state.desc } : { sort: k, desc: false });
   const move = (e: KeyboardEvent<HTMLTableSectionElement>) => {
@@ -241,7 +256,7 @@ export function FindPage() {
     if ((e.key === "c" || e.key === "C") && !e.metaKey && !e.ctrlKey) { openCompare(); return; }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Enter" && e.key !== "Escape") return;
     const at = items.findIndex(i => i.id === here);
-    if (e.key === "Enter") { if (here) location.assign(fileUrl(here)); return; }
+    if (e.key === "Enter") { if (here) navigateTo(fileUrl(here)); return; }
     if (e.key === "Escape") { setCur(""); return; }
     e.preventDefault();
     const next = items[Math.max(0, Math.min(items.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];

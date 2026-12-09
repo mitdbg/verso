@@ -17,7 +17,8 @@ def pack():
 
 
 def options():
-    return yaml.safe_load((ROOT / "deployment.yaml").read_text(encoding="utf-8"))["concord"]["options"]
+    raw = yaml.safe_load((ROOT / "deployment.yaml").read_text(encoding="utf-8"))
+    return raw["concord"]["options"] if "concord" in raw else raw["modules_config"]["wartime_provenance"]["options"]
 
 
 def test_approved_checks_compile():

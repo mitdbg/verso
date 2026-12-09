@@ -66,6 +66,169 @@ export interface ProvConfig { generation: string; exported_at: string; now: numb
 export interface PersonRow { name: string; records: number }
 export interface LookupAnswer { query: string; places: { id: string; name: string; kind: string; country: string }[]; people: PersonRow[]; works: FilterWork[] }
 export interface ProvRecord { id: string; kind: string; kind_label: string; title: string; artist: string | null; source: { name: string; ref: string; url: string | null; series?: string; licence?: string; note?: string; credit?: string }; fields: { label: string; value: string; lang?: string }[]; images: { url?: string; file?: string; rights?: string; source?: string; caption: string }[]; numbers: { kind: string; verbatim: string; how: string }[]; image_note: string | null; meta: { generation: string; kind_notes?: Record<string, string> } }
+export interface LeadItem {
+  id: string;
+  title: string;
+  artist: string;
+  kind: string;
+  kind_label: string;
+  source_name: string;
+  ref: string;
+  cross_source: boolean;
+  tier: "shared_identifier" | "artist_title" | "artist_title_size" | string;
+  reasons: string[];
+  status: string;
+}
+export interface LeadsAnswer {
+  work_id: string;
+  disclaimer: string;
+  total: number;
+  leads: LeadItem[];
+}
+export interface OcrReviewEntry {
+  record_id: string;
+  status: "verified" | "corrected" | "flagged";
+  fields: Record<string, string>;
+  note: string;
+  adapter: string;
+  reviewer: string;
+  updated_at: string;
+}
+export interface OcrReviewAnswer {
+  enabled: boolean;
+  review: OcrReviewEntry | null;
+}
+export interface OcrQueueItem {
+  id: string;
+  kind: string;
+  kind_label: string;
+  title: string;
+  artist: string;
+  source_name: string;
+  ref: string;
+  url: string;
+  adapter: string;
+  ocr_fields: Record<string, string>;
+  images: { file?: string; url?: string; caption?: string; rights?: string }[];
+  review: OcrReviewEntry | null;
+}
+export interface OcrQueueAnswer {
+  enabled: boolean;
+  total: number;
+  offset: number;
+  limit: number;
+  summary: { total_ocr: number; unreviewed: number; verified: number; corrected: number; flagged: number };
+  items: OcrQueueItem[];
+}
+
+export interface NetworkNode { id: string; name: string; kind: string; country: string; lat: number; lon: number; records: number; in_weight: number; out_weight: number }
+export interface NetworkEdge { source: string; target: string; weight: number; sample_records: string[] }
+export interface NetworkAnswer { nodes: NetworkNode[]; edges: NetworkEdge[]; summary: { nodes: number; edges: number; records: number } }
+
+export interface ActorNetworkNode {
+  id: string;
+  label: string;
+  entity_kind: string;
+  kinds: string[];
+  record_count: number;
+  event_count: number;
+  roles: string[];
+  sources: string[];
+}
+export interface ActorNetworkEdge {
+  source: string;
+  target: string;
+  relation: string;
+  label: string;
+  record_count: number;
+  sample_records: string[];
+}
+export interface ActorEventClaim {
+  event_id: string;
+  record_id: string;
+  record_title: string;
+  source_family: string;
+  kind: string;
+  stance: string;
+  duress: string;
+  attributed_to: string;
+  date_words: string | null;
+  role: string;
+  written: string;
+  subject: string;
+  unit: string;
+  excerpt: string;
+}
+export interface ActorNetworkAnswer {
+  actors: ActorNetworkNode[];
+  edges: ActorNetworkEdge[];
+  focus_actor: ActorNetworkNode | null;
+  focus_events: ActorEventClaim[];
+  summary: { actors: number; edges: number; records: number; events: number; disclaimer: string };
+}
+
+export interface LegalPassage {
+  anchor: string;
+  section_label: string;
+  heading: string;
+  text: string;
+}
+export interface LegalDocument {
+  id: string;
+  instrument_key: string;
+  edition: string;
+  language: string;
+  title: string;
+  issuer: string;
+  jurisdiction: string;
+  document_kind: string;
+  legal_effect: string;
+  legal_effect_label: string;
+  published_on: string;
+  effective_from: string | null;
+  effective_to: string | null;
+  source_uri: string;
+  rights: string;
+  supersedes_id: string | null;
+  passages: LegalPassage[];
+}
+export interface FrameworksAnswer {
+  total: number;
+  documents: LegalDocument[];
+  disclaimer: string;
+}
+export interface AuthorityItem {
+  scheme: string;
+  external_id: string;
+  entity_class: string;
+  preferred_label: string;
+  canonical_uri: string;
+  rights?: string;
+  basis?: string;
+  explanation?: string;
+  link_count?: number;
+}
+export interface AuthoritiesAnswer {
+  items: AuthorityItem[];
+  total?: number;
+  status?: string;
+}
+export interface KbStatsAnswer {
+  akmon_store?: string | null;
+  akmon_generation_id?: string | null;
+  akmon_nodes?: number;
+  akmon_edges?: number;
+  visible_works: number;
+  multi_record_works: number;
+  cross_source_works: number;
+  works_with_places: number;
+  record_links_total: number;
+  record_links_by_type: Record<string, number>;
+  authorities_total: number;
+  authorities_by_scheme: Record<string, number>;
+  actors: number;
+  event_claims: number;
+}
 
 /** What a filter asks of the service, as it travels. */
 export interface WorksQuery { /** "1": only entries with an image. */ pic?: string; q: string; from: string; to: string; how: string; src: string; kind: string; place: string; differ?: string; /** One kind of difference (a check's key). */ differs?: string; /** A holder (a place id): only works a record says it holds now. */ held?: string; /** An auction sale (its record id, "sale:D-51"): only its lots. */ sale?: string; /** "1": only the records of a kind that describes an object that no work joins. */ loose?: string }
@@ -106,8 +269,40 @@ export const works = {
   people: (q: string, offset: number, signal?: AbortSignal) => fetchJson<{ total: number; items: PersonRow[] }>(`/api/atlas/provenance/works/people?${qs({ q, offset, limit: 25 })}`, signal),
   lookup: (q: string, signal?: AbortSignal) => fetchJson<LookupAnswer>(`/api/atlas/provenance/works/lookup?q=${encodeURIComponent(q)}`, signal),
   list: (q: string, person: string, offset: number, limit: number, signal?: AbortSignal) => fetchJson<{ total: number; items: unknown[] }>(`/api/atlas/provenance/works/list?${qs({ q, person, offset, limit })}`, signal),
+  network: (opts: { y0?: number; y1?: number; layer?: string; kind?: string; focus?: string; limit?: number }, signal?: AbortSignal) =>
+    fetchJson<NetworkAnswer>(`/api/atlas/provenance/network?${qs(opts)}`, signal),
+  actorNetwork: (opts: { source?: string; role?: string; event_kind?: string; q?: string; focus?: string; limit?: number }, signal?: AbortSignal) =>
+    fetchJson<ActorNetworkAnswer>(`/api/atlas/provenance/network/actors?${qs(opts)}`, signal),
+  frameworks: (opts: { q?: string; jurisdiction?: string } = {}, signal?: AbortSignal) =>
+    fetchJson<FrameworksAnswer>(`/api/atlas/provenance/frameworks?${qs(opts)}`, signal),
+  authorities: (opts: { q?: string; scheme?: string; entity_class?: string; place_id?: string; actor_id?: string; limit?: number } = {}, signal?: AbortSignal) =>
+    fetchJson<AuthoritiesAnswer>(`/api/atlas/provenance/authorities?${qs(opts)}`, signal),
+  kbStats: (signal?: AbortSignal) =>
+    fetchJson<KbStatsAnswer>("/api/atlas/provenance/kb-stats", signal),
+  leads: (id: string, limit = 12, signal?: AbortSignal) =>
+    fetchJson<LeadsAnswer>(`/api/atlas/provenance/works/work/${id.split("/").map(encodeURIComponent).join("/")}/leads?limit=${limit}`, signal),
+  ocrReview: (recordId: string, signal?: AbortSignal) =>
+    fetchJson<OcrReviewAnswer>(`/api/atlas/provenance/ocr-reviews?record_id=${encodeURIComponent(recordId)}`, signal),
+  ocrQueue: (opts: { status?: string; q?: string; offset?: number; limit?: number }, signal?: AbortSignal) =>
+    fetchJson<OcrQueueAnswer>(`/api/atlas/provenance/ocr-queue?${qs(opts)}`, signal),
+  saveOcrReview: async (payload: { record_id: string; status: "verified" | "corrected" | "flagged"; fields: Record<string, string>; note?: string; adapter?: string }): Promise<OcrReviewEntry> => {
+    const res = await fetch("/api/atlas/provenance/ocr-reviews", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const msg = await res.text().catch(() => "");
+      throw new Error(msg || `HTTP ${res.status}`);
+    }
+    const body = (await res.json()) as { review: OcrReviewEntry };
+    return body.review;
+  },
 };
 export const csvHref = (f: WorksQuery, table: "works" | "places", sort: string, desc: boolean) => `/api/atlas/provenance/works/filter.csv?${filterQs(f)}&${qs({ table, sort, desc })}`;
+export const dossierHref = (id: string, format: "jsonld" | "markdown" = "jsonld") =>
+  `/api/atlas/provenance/works/work/${id.split("/").map(encodeURIComponent).join("/")}/dossier?format=${format}`;
+export const ocrExportHref = "/api/atlas/provenance/ocr-reviews/export.jsonl";
 
 /** A record's work on the map: the record pages link here. */
 export const workUrl = (record: string) => `/provenance/work/${record.split("/").map(encodeURIComponent).join("/")}`;

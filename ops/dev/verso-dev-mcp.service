@@ -1,0 +1,38 @@
+[Unit]
+Description=Verso Akmon Graph MCP Service (dev, read-only, no SQL) on 127.0.0.1:4216
+After=network-online.target docker.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=verso-dev
+Group=verso-dev
+
+EnvironmentFile=/etc/verso-dev/env
+WorkingDirectory=/srv/verso-dev/current/deployment/provenance
+Environment=OKG_DEPLOYMENTS_DIR=/srv/verso-dev/current/deployment
+Environment=OKG_MCP_NOMOS_SUBJECT=subject:mcp_client
+Environment=OKG_MCP_TOOL_ALLOWLIST=inspect,search,expand,filter,map,aggregate
+Environment=HOME=%S/verso-dev-mcp
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+
+RuntimeDirectory=verso-dev-mcp
+RuntimeDirectoryMode=0700
+StateDirectory=verso-dev-mcp
+StateDirectoryMode=0700
+
+ExecStart=/bin/sh -c 'export OKG_DSN="$VERSO_PG_DSN"; export VERSO_MCP_TOKEN="$(cat /etc/verso-dev/mcp-token)"; exec /srv/verso-dev/provenance-venv/bin/okg mcp-serve --deployment provenance --dsn "$OKG_DSN" --transport streamable-http --host 127.0.0.1 --port 4216 --auth-token-env VERSO_MCP_TOKEN'
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/verso-dev-mcp
+
+[Install]
+WantedBy=multi-user.target

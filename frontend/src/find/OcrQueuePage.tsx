@@ -1,0 +1,482 @@
+/**
+ * Dedicated OCR Verification Queue (/provenance/ocr-queue).
+ * Keyboard-driven human-in-the-loop triage for LoRA-extracted archival cards:
+ * scan on the left (zoom & rotate), editable structured fields on the right,
+ * Save & Next (Cmd/Ctrl+Enter), and gold JSONL export.
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLoad } from "../useLoad";
+import { fmt, ocrExportHref, works, type OcrQueueAnswer, type OcrQueueItem } from "../provenanceWorks";
+import { imageSrc } from "./compareModel";
+import { fileUrl } from "./recordModel";
+import { PvHeader } from "./PvHeader";
+import "./find.css";
+
+type QueueStatus = "unreviewed" | "all" | "verified" | "corrected" | "flagged";
+
+const BASE_CARD_FIELDS = [
+  "artist",
+  "title",
+  "munich_no",
+  "linz_no",
+  "err_no",
+  "depot",
+  "arrival_date",
+  "exit_date",
+  "presumed_owner",
+  "history_ownership",
+];
+
+const STATUS_TABS: { key: QueueStatus; label: string }[] = [
+  { key: "unreviewed", label: "Unreviewed" },
+  { key: "verified", label: "Verified" },
+  { key: "corrected", label: "Corrected" },
+  { key: "flagged", label: "Flagged" },
+  { key: "all", label: "All OCR" },
+];
+
+const PAGE_SIZE = 25;
+
+function buildInitialDraft(item: OcrQueueItem): Record<string, string> {
+  const base: Record<string, string> = {};
+  for (const k of BASE_CARD_FIELDS) base[k] = "";
+  for (const [k, v] of Object.entries(item.ocr_fields || {})) {
+    base[k] = v;
+  }
+  if (item.review?.fields) {
+    for (const [k, v] of Object.entries(item.review.fields)) {
+      base[k] = v;
+    }
+  }
+  return base;
+}
+
+export function OcrQueuePage() {
+  const [status, setStatus] = useState<QueueStatus>("unreviewed");
+  const [q, setQ] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [cursor, setCursor] = useState(0);
+  const [reloadNonce, setReloadNonce] = useState(0);
+
+  const [zoom, setZoom] = useState(1);
+  const [rot, setRot] = useState(0);
+  const [imgIdx, setImgIdx] = useState(0);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [initialDraft, setInitialDraft] = useState<Record<string, string>>({});
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState("");
+
+  useEffect(() => {
+    document.title = "OCR Verification Queue · Verso";
+  }, []);
+
+  const load = useLoad<OcrQueueAnswer>(
+    `ocr-queue|${status}|${q}|${offset}|${reloadNonce}`,
+    s => works.ocrQueue({ status, q, offset, limit: PAGE_SIZE }, s),
+  );
+  const data = load.data;
+  const items = useMemo(() => data?.items ?? [], [data]);
+  const active = items[cursor] ?? null;
+
+  useEffect(() => {
+    if (!active) return;
+    const init = buildInitialDraft(active);
+    setDraft(init);
+    setInitialDraft(init);
+    setNote(active.review?.note || "");
+    setZoom(1);
+    setRot(0);
+    setImgIdx(0);
+    setFeedback("");
+  }, [active]);
+
+  const dirty = useMemo(
+    () => Object.keys(draft).some(k => (draft[k] || "") !== (initialDraft[k] || "")),
+    [draft, initialDraft],
+  );
+
+  const stepBy = useCallback(
+    (delta: number) => {
+      if (!items.length) return;
+      const next = cursor + delta;
+      if (next >= 0 && next < items.length) {
+        setCursor(next);
+      } else if (next >= items.length && data && offset + PAGE_SIZE < data.total) {
+        setOffset(o => o + PAGE_SIZE);
+        setCursor(0);
+      } else if (next < 0 && offset > 0) {
+        setOffset(o => Math.max(0, o - PAGE_SIZE));
+        setCursor(0);
+      }
+    },
+    [cursor, data, items.length, offset],
+  );
+
+  const saveAndAdvance = useCallback(
+    async (chosenStatus: "verified" | "corrected" | "flagged") => {
+      if (!active || saving) return;
+      setSaving(true);
+      setFeedback("");
+      try {
+        await works.saveOcrReview({
+          record_id: active.id,
+          status: chosenStatus,
+          fields: draft,
+          note,
+          adapter: active.adapter || "",
+        });
+        setFeedback(`Saved ${active.id} (${chosenStatus}).`);
+        if (status === "unreviewed") {
+          // Item leaves the unreviewed queue; reload current page keeping cursor stable
+          if (cursor >= items.length - 1 && cursor > 0) {
+            setCursor(c => Math.max(0, c - 1));
+          }
+          setReloadNonce(n => n + 1);
+        } else {
+          if (cursor + 1 < items.length) {
+            setCursor(c => c + 1);
+          } else {
+            setReloadNonce(n => n + 1);
+          }
+        }
+      } catch (err) {
+        setFeedback(err instanceof Error ? err.message : "Could not save OCR review.");
+      } finally {
+        setSaving(false);
+      }
+    },
+    [active, cursor, draft, items.length, note, saving, status],
+  );
+
+  // Keyboard-driven triage shortcuts
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!active || !data?.enabled) return;
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        void saveAndAdvance(dirty ? "corrected" : "verified");
+      } else if (e.altKey && (e.key === "v" || e.key === "V")) {
+        e.preventDefault();
+        void saveAndAdvance("verified");
+      } else if (e.altKey && (e.key === "f" || e.key === "F")) {
+        e.preventDefault();
+        void saveAndAdvance("flagged");
+      } else if (e.altKey && e.key === "]") {
+        e.preventDefault();
+        stepBy(1);
+      } else if (e.altKey && e.key === "[") {
+        e.preventDefault();
+        stepBy(-1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, data?.enabled, dirty, saveAndAdvance, stepBy]);
+
+  const summary = data?.summary;
+  const reviewedCount = summary ? summary.verified + summary.corrected + summary.flagged : 0;
+  const currentImg = active?.images?.[Math.min(imgIdx, Math.max(0, (active?.images?.length ?? 1) - 1))];
+
+  return (
+    <div className="pv">
+      <PvHeader
+        current="ocr"
+        search={{
+          q,
+          what: "OCR cards",
+          hint: "card ID, artist, owner, or number",
+          onLive: words => {
+            setQ(words);
+            setOffset(0);
+            setCursor(0);
+          },
+        }}
+      />
+      <main className="pv-main pv-ocrq-page" id="pv-main">
+        <div className="pv-ocrq-head">
+          <div>
+            <h1>OCR Verification Queue</h1>
+            <p className="pv-sub">
+              Verify and correct LoRA-extracted archival property cards side by side with the original scan.
+              {summary && (
+                <>
+                  {" "}
+                  <strong>{fmt(reviewedCount)}</strong> of <strong>{fmt(summary.total_ocr)}</strong> reviewed
+                  ({fmt(summary.unreviewed)} remaining).
+                </>
+              )}
+            </p>
+          </div>
+          <div className="pv-ocrq-head-actions">
+            {data?.enabled && (
+              <a className="pv-btn" href={ocrExportHref} download>
+                Export Gold JSONL
+              </a>
+            )}
+          </div>
+        </div>
+
+        <div className="pv-ocrq-tabs" role="tablist" aria-label="OCR review status">
+          {STATUS_TABS.map(tab => {
+            const count =
+              tab.key === "all"
+                ? summary?.total_ocr
+                : tab.key === "unreviewed"
+                  ? summary?.unreviewed
+                  : summary?.[tab.key];
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={status === tab.key}
+                className={`pv-ocrq-tab${status === tab.key ? " is-on" : ""}`}
+                onClick={() => {
+                  setStatus(tab.key);
+                  setOffset(0);
+                  setCursor(0);
+                }}
+              >
+                {tab.label}
+                {count !== undefined && <span>{fmt(count)}</span>}
+              </button>
+            );
+          })}
+        </div>
+
+        {load.error ? (
+          <p className="pv-problem pv-problem-flush" role="alert">
+            Could not load the OCR queue.{" "}
+            <button type="button" className="pv-link" onClick={load.retry}>
+              Retry
+            </button>
+          </p>
+        ) : !data ? (
+          <div className="pv-skel-block" aria-busy="true" aria-label="Loading OCR queue">
+            <i style={{ width: "35%" }} />
+            <i style={{ width: "92%" }} />
+            <i style={{ width: "86%" }} />
+          </div>
+        ) : !active ? (
+          <div className="pv-empty pv-empty-flush">
+            <h2>{status === "unreviewed" ? "All caught up" : "No matching OCR cards"}</h2>
+            <p>
+              {status === "unreviewed"
+                ? "There are no unreviewed LoRA-extracted cards matching this filter."
+                : "Try switching status tabs or clearing the search filter."}
+            </p>
+            {status !== "all" && (
+              <p>
+                <button
+                  type="button"
+                  className="pv-btn is-primary"
+                  onClick={() => {
+                    setStatus("all");
+                    setOffset(0);
+                    setCursor(0);
+                  }}
+                >
+                  Show all OCR cards
+                </button>
+              </p>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="pv-ocrq-workspace">
+              {/* Left pane: archival scan darkroom */}
+              <section className="pv-ocrq-scan" aria-label="Primary scan">
+                <div className="pv-ocrq-scan-bar">
+                  <div className="pv-ocrq-scan-meta">
+                    <span className="pv-tag">{active.kind_label}</span>
+                    {active.adapter && <span className="pv-tag">{active.adapter}</span>}
+                    {active.review && (
+                      <span className="pv-badge is-verified">Human {active.review.status}</span>
+                    )}
+                  </div>
+                  <div className="pv-ocrq-scan-tools">
+                    <button type="button" className="pv-btn" disabled={zoom <= 1} onClick={() => setZoom(z => Math.max(1, +(z - 0.5).toFixed(1)))}>−</button>
+                    <span className="pv-meta">{Math.round(zoom * 100)}%</span>
+                    <button type="button" className="pv-btn" disabled={zoom >= 3.5} onClick={() => setZoom(z => Math.min(3.5, +(z + 0.5).toFixed(1)))}>+</button>
+                    <button type="button" className="pv-btn" onClick={() => setRot(r => (r + 90) % 360)}>Rotate 90°</button>
+                    <button type="button" className="pv-btn" onClick={() => { setZoom(1); setRot(0); }}>Reset</button>
+                  </div>
+                </div>
+
+                <div className="pv-ocrq-stage">
+                  {currentImg ? (
+                    <img
+                      src={imageSrc({
+                        file: currentImg.file,
+                        url: currentImg.url,
+                        caption: currentImg.caption || active.title,
+                        rights: currentImg.rights || "",
+                        source: active.source_name,
+                      })}
+                      alt={currentImg.caption || active.title}
+                      style={{
+                        transform: `scale(${zoom}) rotate(${rot}deg)`,
+                      }}
+                    />
+                  ) : (
+                    <div className="pv-ocrq-noimg">
+                      <p>No bundled scan image for this record.</p>
+                      {active.url && (
+                        <a className="pv-btn" href={active.url} target="_blank" rel="noreferrer">
+                          Open primary scan at {active.source_name || "archive"} ↗
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pv-ocrq-scan-foot">
+                  <span>
+                    <a className="pv-strong" href={fileUrl(active.id)}>
+                      {active.title}
+                    </a>
+                    {" · "}
+                    <span className="pv-meta">{[active.ref, active.id].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  <div className="pv-ocrq-scan-links">
+                    {active.images.length > 1 && (
+                      <button
+                        type="button"
+                        className="pv-link"
+                        onClick={() => setImgIdx(i => (i + 1) % active.images.length)}
+                      >
+                        Scan {imgIdx + 1} / {active.images.length} · Next
+                      </button>
+                    )}
+                    {active.url && (
+                      <a href={active.url} target="_blank" rel="noreferrer">
+                        Primary archive ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              {/* Right pane: editable structured fields */}
+              <section className="pv-ocrq-form" aria-label="Structured OCR fields">
+                <div className="pv-ocrq-form-head">
+                  <h2>Structured fields</h2>
+                  <span className="pv-meta">
+                    Card {fmt(offset + cursor + 1)} of {fmt(data.total)}
+                  </span>
+                </div>
+
+                {!data.enabled && (
+                  <p className="pv-meta" role="note">
+                    Read-only mode: this server has no writable review store configured.
+                  </p>
+                )}
+
+                <div className="pv-ocr-edit-grid">
+                  {Object.entries(draft).map(([k, v]) => (
+                    <div key={k} className="pv-ocr-edit-row">
+                      <label htmlFor={`ocrq-${k}`}>{k.replace(/_/g, " ")}</label>
+                      {k.includes("history") || k.includes("provenance") || v.length > 85 ? (
+                        <textarea
+                          id={`ocrq-${k}`}
+                          rows={2}
+                          value={v}
+                          disabled={!data.enabled}
+                          onChange={e => setDraft(d => ({ ...d, [k]: e.target.value }))}
+                        />
+                      ) : (
+                        <input
+                          id={`ocrq-${k}`}
+                          value={v}
+                          disabled={!data.enabled}
+                          onChange={e => setDraft(d => ({ ...d, [k]: e.target.value }))}
+                        />
+                      )}
+                    </div>
+                  ))}
+                  <div className="pv-ocr-edit-row">
+                    <label htmlFor="ocrq-note">Reviewer note</label>
+                    <input
+                      id="ocrq-note"
+                      placeholder="Optional note on handwriting, stamps, or legibility"
+                      value={note}
+                      disabled={!data.enabled}
+                      onChange={e => setNote(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="pv-ocrq-actions">
+                  <button
+                    type="button"
+                    className="pv-btn is-primary"
+                    disabled={!data.enabled || saving}
+                    onClick={() => void saveAndAdvance(dirty ? "corrected" : "verified")}
+                  >
+                    {saving ? "Saving…" : dirty ? "Save Corrections & Next" : "Verify & Next"}
+                    <kbd>⌘↵</kbd>
+                  </button>
+                  <button
+                    type="button"
+                    className="pv-btn"
+                    disabled={!data.enabled || saving}
+                    onClick={() => void saveAndAdvance("verified")}
+                  >
+                    Mark Verified <kbd>⌥V</kbd>
+                  </button>
+                  <button
+                    type="button"
+                    className="pv-btn"
+                    disabled={!data.enabled || saving}
+                    onClick={() => void saveAndAdvance("flagged")}
+                  >
+                    Flag Illegible <kbd>⌥F</kbd>
+                  </button>
+                  <div className="pv-ocrq-nav-btns">
+                    <button
+                      type="button"
+                      className="pv-btn"
+                      disabled={cursor === 0 && offset === 0}
+                      onClick={() => stepBy(-1)}
+                    >
+                      ← Prev
+                    </button>
+                    <button
+                      type="button"
+                      className="pv-btn"
+                      disabled={offset + cursor + 1 >= data.total}
+                      onClick={() => stepBy(1)}
+                    >
+                      Skip →
+                    </button>
+                  </div>
+                </div>
+                {feedback && (
+                  <p className="pv-meta" role="status" style={{ marginTop: 8 }}>
+                    {feedback}
+                  </p>
+                )}
+              </section>
+            </div>
+
+            {/* Compact batch strip for quick jumping */}
+            <nav className="pv-ocrq-strip" aria-label="Cards in this batch">
+              {items.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`pv-ocrq-chip${idx === cursor ? " is-current" : ""}${item.review ? ` is-${item.review.status}` : ""}`}
+                  onClick={() => setCursor(idx)}
+                >
+                  <span>{item.ref || item.id.replace(/^card:/, "")}</span>
+                  <small>{item.title.slice(0, 26)}</small>
+                </button>
+              ))}
+            </nav>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

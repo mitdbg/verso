@@ -13,6 +13,7 @@ containing ``findings.json``, ``records.sqlite``, ``places.sqlite``, and optiona
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import re
@@ -28,7 +29,13 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import actor_network as ANET
+from . import authorities as AUTH
+from . import dossier as DOS
 from . import findings as PF
+from . import leads as LD
+from . import network as NET
+from . import ocr_review as OCR
 from . import placemap as PM
 from . import reader as RD
 from . import workbench as W
@@ -97,31 +104,58 @@ def create_app(
     edge: EdgeSettings | None = None,
     findings: Any = _FROM_ENV,
     provenance_chat: Any = _FROM_ENV,
+    pg_dsn: Any = _FROM_ENV,
 ) -> FastAPI:
     """Build the Verso FastAPI application."""
     edge = EdgeSettings.from_env() if edge is None else edge
     finding_settings: PF.Settings | None = PF.Settings.from_env() if findings is _FROM_ENV else findings
-    finding_store = PF.FindingsStore(finding_settings) if finding_settings is not None else None
-    workbench_settings = W.Settings.from_env(finding_settings.root) if finding_settings is not None else None
-    record_store = W.RecordStore(workbench_settings.records) if workbench_settings is not None else None
-    notes_store = (
-        W.NotesStore(workbench_settings.notes)
-        if workbench_settings is not None and workbench_settings.notes is not None
-        else None
-    )
-    place_store = (
-        PM.PlaceStore(finding_settings.root / "places.sqlite", record_store)
-        if finding_settings is not None and record_store is not None
-        else None
-    )
-    work_index = (
-        WK.WorkIndex(place_store, record_store, reader=RD.Reader(finding_settings.root))
-        if place_store is not None and record_store is not None and finding_settings is not None
-        else None
-    )
+    resolved_pg_dsn: str | None = None
+    if pg_dsn is _FROM_ENV:
+        resolved_pg_dsn = (os.environ.get("VERSO_PG_DSN") or "").strip() or None
+    elif pg_dsn:
+        resolved_pg_dsn = str(pg_dsn).strip() or None
+
+    pg_db: Any = None
+    backend_kind = "sqlite"
+    if resolved_pg_dsn is not None and findings is _FROM_ENV:
+        from . import pg_store as PG
+
+        backend_kind = "postgres"
+        pg_db = PG.PgDatabase(resolved_pg_dsn)
+        images_root = (finding_settings.root / "images") if finding_settings is not None else None
+        finding_store: Any = PG.PgFindingsStore(pg_db, images_root=images_root)
+        record_store: Any = PG.PgRecordStore(pg_db)
+        notes_store: Any = PG.PgNotesStore(pg_db)
+        ocr_review_store: Any = PG.PgOcrReviewStore(pg_db)
+        place_store: Any = PG.PgPlaceStore(pg_db, record_store)
+        work_index: Any = PG.PgWorkIndex(pg_db, place_store, record_store)
+    else:
+        finding_store = PF.FindingsStore(finding_settings) if finding_settings is not None else None
+        workbench_settings = W.Settings.from_env(finding_settings.root) if finding_settings is not None else None
+        record_store = W.RecordStore(workbench_settings.records) if workbench_settings is not None else None
+        notes_store = (
+            W.NotesStore(workbench_settings.notes)
+            if workbench_settings is not None and workbench_settings.notes is not None
+            else None
+        )
+        ocr_review_store = (
+            OCR.OcrReviewStore(workbench_settings.notes)
+            if workbench_settings is not None and workbench_settings.notes is not None
+            else None
+        )
+        place_store = (
+            PM.PlaceStore(finding_settings.root / "places.sqlite", record_store)
+            if finding_settings is not None and record_store is not None
+            else None
+        )
+        work_index = (
+            WK.WorkIndex(place_store, record_store, reader=RD.Reader(finding_settings.root))
+            if place_store is not None and record_store is not None and finding_settings is not None
+            else None
+        )
 
     def warm_works() -> None:
-        if work_index is None or not work_index.available():
+        if pg_db is not None or work_index is None or not work_index.available():
             return
         try:
             work_index.year(2026)
@@ -132,9 +166,13 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        if work_index is not None and work_index.available():
+        if pg_db is None and work_index is not None and work_index.available():
             threading.Thread(target=warm_works, name="verso-works", daemon=True).start()
-        yield
+        try:
+            yield
+        finally:
+            if pg_db is not None:
+                pg_db.close()
 
     app = FastAPI(title="Verso Art Provenance", lifespan=lifespan)
     app.add_middleware(Edge, settings=edge)
@@ -168,9 +206,12 @@ def create_app(
                 generation = ""
         return {
             "app": "verso",
+            "backend": backend_kind,
             "generation": generation,
             "provenance_findings": finding_store is not None,
             "provenance_records": record_store is not None and record_store.available(),
+            "shortlist_enabled": notes_store is not None,
+            "ocr_reviews_enabled": ocr_review_store is not None,
         }
 
     # -- provenance findings (findings.py) --------------------------------------------
@@ -328,6 +369,212 @@ def create_app(
         if found is None:
             raise HTTPException(404, "No record with this identifier.")
         return found
+
+    @app.get("/api/atlas/provenance/network")
+    def provenance_network(
+        y0: Optional[int] = Query(None, ge=1000, le=3000),
+        y1: Optional[int] = Query(None, ge=1000, le=3000),
+        layer: Optional[str] = Query(None, max_length=40),
+        kind: Optional[str] = Query(None, max_length=40),
+        focus: Optional[str] = Query(None, max_length=120),
+        limit: int = Query(100, ge=1, le=500),
+    ) -> dict[str, Any]:
+        if place_store is None or record_store is None or not place_store.available() or not record_store.available():
+            raise HTTPException(404, "The provenance map is not loaded on this server.")
+        return NET.build_place_network(
+            place_store, record_store, y0=y0, y1=y1, layer=layer, kind=kind, focus=focus, limit=limit
+        )
+
+    @app.get("/api/atlas/provenance/network/actors")
+    def provenance_actor_network(
+        source: str = Query("", max_length=40),
+        role: str = Query("", max_length=40),
+        event_kind: str = Query("", max_length=40),
+        q: str = Query("", max_length=120),
+        focus: str = Query("", max_length=160),
+        limit: int = Query(60, ge=1, le=200),
+    ) -> dict[str, Any]:
+        if pg_db is not None:
+            return ANET.query_actor_network_pg(
+                pg_db.pool,
+                source=source.strip(),
+                role=role.strip(),
+                event_kind=event_kind.strip(),
+                q=q.strip(),
+                focus=focus.strip(),
+                limit=limit,
+            )
+        if record_store is None or not record_store.available():
+            raise HTTPException(404, "The provenance records are not loaded on this server.")
+        return ANET.query_actor_network_sqlite(
+            record_store,
+            source=source.strip(),
+            role=role.strip(),
+            event_kind=event_kind.strip(),
+            q=q.strip(),
+            focus=focus.strip(),
+            limit=limit,
+        )
+
+    @app.get("/api/atlas/provenance/frameworks")
+    def provenance_frameworks(
+        q: str = Query("", max_length=200),
+        jurisdiction: str = Query("", max_length=60),
+    ) -> dict[str, Any]:
+        return AUTH.list_frameworks(pg_db.pool if pg_db is not None else None, q=q, jurisdiction=jurisdiction)
+
+    @app.get("/api/atlas/provenance/authorities")
+    def provenance_authorities(
+        q: str = Query("", max_length=200),
+        scheme: str = Query("", max_length=20),
+        entity_class: str = Query("", max_length=40),
+        place_id: str = Query("", max_length=120),
+        actor_id: str = Query("", max_length=160),
+        limit: int = Query(50, ge=1, le=200),
+    ) -> dict[str, Any]:
+        return AUTH.lookup_authorities(
+            pg_db.pool if pg_db is not None else None,
+            q=q,
+            scheme=scheme,
+            entity_class=entity_class,
+            place_id=place_id,
+            actor_id=actor_id,
+            limit=limit,
+        )
+
+    @app.get("/api/atlas/provenance/kb-stats")
+    def provenance_kb_stats() -> dict[str, Any]:
+        if pg_db is not None:
+            with pg_db.pool.connection() as conn:
+                wrow = conn.execute(
+                    """
+                    SELECT
+                        count(*) FILTER (WHERE is_work) AS visible_works,
+                        count(*) FILTER (WHERE array_length(record_ids, 1) > 1) AS multi_record_works,
+                        count(*) FILTER (WHERE array_length(source_kinds, 1) > 1) AS cross_source_works,
+                        count(*) FILTER (WHERE is_work AND array_length(place_ids, 1) > 0) AS works_with_places
+                    FROM verso_serve.works
+                    """
+                ).fetchone()
+                links_by_type = {
+                    r["link_type"]: int(r["n"])
+                    for r in conn.execute(
+                        "SELECT link_type, count(*) AS n FROM verso_serve.record_links GROUP BY link_type ORDER BY n DESC"
+                    ).fetchall()
+                }
+                auth_by_scheme = {
+                    r["scheme"]: int(r["n"])
+                    for r in conn.execute(
+                        "SELECT scheme, count(*) AS n FROM verso_serve.authorities GROUP BY scheme ORDER BY n DESC"
+                    ).fetchall()
+                }
+                act_row = conn.execute(
+                    "SELECT (SELECT count(*) FROM verso_serve.actors) AS actors, (SELECT count(*) FROM verso_serve.event_claims) AS events"
+                ).fetchone()
+                meta_rows = {
+                    r["key"]: r["value"]
+                    for r in conn.execute(
+                        "SELECT key, value FROM verso_serve.meta WHERE key IN ('akmon_store', 'akmon_generation_id', 'akmon_nodes', 'akmon_edges')"
+                    ).fetchall()
+                }
+            return {
+                "akmon_store": meta_rows.get("akmon_store") or None,
+                "akmon_generation_id": meta_rows.get("akmon_generation_id") or None,
+                "akmon_nodes": int(meta_rows["akmon_nodes"]) if meta_rows.get("akmon_nodes", "").isdigit() else 0,
+                "akmon_edges": int(meta_rows["akmon_edges"]) if meta_rows.get("akmon_edges", "").isdigit() else 0,
+                "bm25_enabled": True,
+                "visible_works": int(wrow["visible_works"]) if wrow else 0,
+                "multi_record_works": int(wrow["multi_record_works"]) if wrow else 0,
+                "cross_source_works": int(wrow["cross_source_works"]) if wrow else 0,
+                "works_with_places": int(wrow["works_with_places"]) if wrow else 0,
+                "record_links_total": sum(links_by_type.values()),
+                "record_links_by_type": links_by_type,
+                "authorities_total": sum(auth_by_scheme.values()),
+                "authorities_by_scheme": auth_by_scheme,
+                "actors": int(act_row["actors"]) if act_row else 0,
+                "event_claims": int(act_row["events"]) if act_row else 0,
+            }
+        # SQLite fallback
+        auths = AUTH.load_authority_seed_yaml()
+        by_scheme: dict[str, int] = {}
+        for a in auths:
+            sc = str(a.get("scheme") or "")
+            by_scheme[sc] = by_scheme.get(sc, 0) + 1
+        return {
+            "visible_works": 0,
+            "multi_record_works": 0,
+            "cross_source_works": 0,
+            "works_with_places": 0,
+            "record_links_total": 0,
+            "record_links_by_type": {},
+            "authorities_total": len(auths),
+            "authorities_by_scheme": by_scheme,
+            "actors": 0,
+            "event_claims": 0,
+        }
+
+    @app.get("/api/atlas/provenance/graph/search")
+    def provenance_graph_bm25_search(
+        q: str = Query(..., min_length=1, max_length=200),
+        subtype: str = Query("", max_length=60),
+        limit: int = Query(20, ge=1, le=100),
+    ) -> dict[str, Any]:
+        """BM25 lexical search directly over Akmon's Chronos node table (zero opaque numeric scores exposed)."""
+        query_text = q.strip()
+        if pg_db is None or not query_text:
+            return {"query": query_text, "method": "bm25", "items": [], "total": 0}
+        with pg_db.pool.connection() as conn:
+            idx_row = conn.execute(
+                """
+                SELECT tablename, indexname
+                FROM pg_indexes
+                WHERE schemaname = 'public' AND indexname ~ 'node_text_bm25_visible$'
+                LIMIT 1
+                """
+            ).fetchone()
+            if not idx_row:
+                return {"query": query_text, "method": "bm25", "items": [], "total": 0}
+            tbl, idx = idx_row["tablename"], idx_row["indexname"]
+            idx_reg = f"public.{idx}"
+            sub_clause = "AND subtype = %s" if subtype.strip() else ""
+            cand_limit = min(limit * 4, 200)
+            q_params: list[Any] = [query_text, idx_reg]
+            if subtype.strip():
+                q_params.append(subtype.strip())
+            q_params.extend([query_text, idx_reg, cand_limit, limit])
+            rows = conn.execute(
+                f"""
+                WITH ranked AS (
+                    SELECT node_id, subtype, attrs,
+                           (attrs->>'text') <@> to_bm25query(%s, %s) AS bm25_ord
+                    FROM public.{tbl}
+                    WHERE deleted = FALSE AND attrs ? 'text'
+                      {sub_clause}
+                    ORDER BY (attrs->>'text') <@> to_bm25query(%s, %s) ASC
+                    LIMIT %s
+                )
+                SELECT node_id, subtype,
+                       coalesce(attrs->>'title', attrs->>'preferred_label', attrs->>'label', attrs->>'name', attrs->>'heading', attrs->>'written', node_id) AS title,
+                       left(attrs->>'text', 280) AS excerpt,
+                       coalesce(attrs->>'record_id', attrs->>'work_id', attrs->>'actor_id', attrs->>'place_id', attrs->>'external_id', attrs->>'doc_id', '') AS ref_id
+                FROM ranked
+                WHERE bm25_ord < 0
+                ORDER BY bm25_ord ASC, node_id
+                LIMIT %s
+                """,
+                q_params,
+            ).fetchall()
+        items = [
+            {
+                "node_id": r["node_id"],
+                "subtype": r["subtype"],
+                "title": r["title"],
+                "excerpt": r["excerpt"],
+                "ref_id": r["ref_id"],
+            }
+            for r in rows
+        ]
+        return {"query": query_text, "method": "bm25", "items": items, "total": len(items)}
 
     # -- works on the map (works.py & workfilter.py) ----------------------------------
 
@@ -527,6 +774,42 @@ def create_app(
             if f and f["check"] in RECORDS_DIFFER
         ]
 
+    @app.get("/api/atlas/provenance/works/work/{record_id:path}/dossier")
+    def provenance_work_dossier(
+        record_id: str,
+        request: Request,
+        format: str = Query("jsonld", pattern="^(jsonld|markdown)$"),
+    ) -> Response:
+        found = work_answer(lambda w: w.work(record_id))
+        if found is None:
+            raise HTTPException(404, "No record with this identifier.")
+        enriched = {**found, "differences": work_differences([r["id"] for r in found["records"]])}
+        safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", record_id).strip("_") or "dossier"
+        if format == "markdown":
+            body = DOS.build_markdown_dossier(enriched)
+            return Response(
+                body,
+                media_type="text/markdown; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="verso-{safe_name}.md"'},
+            )
+        base_url = str(request.base_url).rstrip("/")
+        payload = DOS.build_linked_art_jsonld(enriched, base_url=base_url)
+        return JSONResponse(
+            payload,
+            media_type="application/ld+json",
+            headers={"Content-Disposition": f'attachment; filename="verso-{safe_name}.jsonld"'},
+        )
+
+    @app.get("/api/atlas/provenance/works/work/{record_id:path}/leads")
+    def provenance_work_leads(
+        record_id: str,
+        limit: int = Query(15, ge=1, le=50),
+    ) -> dict[str, Any]:
+        found = work_answer(lambda w: w.work(record_id))
+        if found is None:
+            raise HTTPException(404, "No record with this identifier.")
+        return record_answer(lambda s: LD.find_candidate_leads(found, s, limit=limit))
+
     @app.get("/api/atlas/provenance/works/work/{record_id:path}")
     def provenance_works_work(record_id: str) -> dict[str, Any]:
         found = work_answer(lambda w: w.work(record_id))
@@ -578,6 +861,172 @@ def create_app(
             raise HTTPException(500, f"The shortlist could not be saved: {error}.")
         return JSONResponse(answer, headers={"Cache-Control": "no-store"})
 
+    # -- OCR verification and correction queue (ocr_review.py) ------------------------
+
+    def ocr_store_or_refuse() -> OCR.OcrReviewStore:
+        if ocr_review_store is None:
+            raise HTTPException(503, "This server has no folder for working notes, so OCR reviews cannot be saved here.")
+        return ocr_review_store
+
+    @app.get("/api/atlas/provenance/ocr-queue")
+    def provenance_ocr_queue(
+        status: str = Query("unreviewed", pattern="^(unreviewed|all|verified|corrected|flagged)$"),
+        q: str = Query("", max_length=200),
+        offset: int = Query(0, ge=0, le=1_000_000),
+        limit: int = Query(25, ge=1, le=100),
+    ) -> JSONResponse:
+        if work_index is not None and hasattr(work_index, "ocr_queue"):
+            payload = work_answer(lambda w: w.ocr_queue(status=status, q=q.strip(), offset=offset, limit=limit))
+            return JSONResponse(
+                {"enabled": ocr_review_store is not None, **payload},
+                headers={"Cache-Control": "no-store"},
+            )
+        # SQLite fallback (demo / local dev mode): inspect card & heidelberg_sale records
+        reviews_by_id: dict[str, dict[str, Any]] = {}
+        if ocr_review_store is not None and not ocr_review_store.problem():
+            for rev in ocr_review_store.listing():
+                reviews_by_id[rev["record_id"]] = rev
+
+        def _sqlite_queue(store: Any) -> dict[str, Any]:
+            all_items: list[dict[str, Any]] = []
+            con = store.db()
+            rows = con.execute(
+                "SELECT id, kind, title, artist, source, thumb, body FROM records WHERE kind IN ('card', 'heidelberg_sale') ORDER BY id LIMIT 2000"
+            ).fetchall()
+            for r in rows:
+                body = json.loads(r["body"])
+                fields = body.get("fields") or []
+                adapter = ""
+                ocr_fields: dict[str, str] = {}
+                for f in fields:
+                    if not isinstance(f, dict):
+                        continue
+                    lbl = str(f.get("label") or "")
+                    val = str(f.get("value") or "")
+                    if lbl.lower() == "ocr adapter":
+                        adapter = val
+                    elif lbl.lower().startswith("ocr ") or "(ocr)" in lbl.lower():
+                        key = re.sub(r"^ocr\s+|\s*\(ocr\)$", "", lbl, flags=re.I).strip().lower()
+                        key = re.sub(r"[^a-z0-9]+", "_", key).strip("_")
+                        if key:
+                            ocr_fields[key] = val
+                # Include explicitly LoRA-extracted records, or any card with images in demo mode
+                imgs = body.get("images") or []
+                thumb = json.loads(r["thumb"]) if r["thumb"] else None
+                if not imgs and isinstance(thumb, dict) and (thumb.get("file") or thumb.get("url")):
+                    imgs = [thumb]
+                if not adapter and not ocr_fields and not imgs:
+                    continue
+                src = json.loads(r["source"]) if r["source"] else {}
+                rev = reviews_by_id.get(r["id"])
+                all_items.append({
+                    "id": r["id"],
+                    "kind": r["kind"],
+                    "kind_label": body.get("kind_label") or r["kind"],
+                    "title": r["title"] or "Untitled",
+                    "artist": r["artist"] or "",
+                    "source_name": src.get("name") or "",
+                    "ref": src.get("ref") or "",
+                    "url": src.get("url") or "",
+                    "adapter": adapter,
+                    "ocr_fields": ocr_fields,
+                    "images": imgs,
+                    "review": rev,
+                })
+            summary = {
+                "total_ocr": len(all_items),
+                "unreviewed": sum(1 for x in all_items if x["review"] is None),
+                "verified": sum(1 for x in all_items if (x["review"] or {}).get("status") == "verified"),
+                "corrected": sum(1 for x in all_items if (x["review"] or {}).get("status") == "corrected"),
+                "flagged": sum(1 for x in all_items if (x["review"] or {}).get("status") == "flagged"),
+            }
+            ql = q.strip().lower()
+            filtered = []
+            for item in all_items:
+                rev = item["review"]
+                if status == "unreviewed" and rev is not None:
+                    continue
+                if status in ("verified", "corrected", "flagged") and (not rev or rev.get("status") != status):
+                    continue
+                if ql and ql not in (item["id"] + " " + item["title"] + " " + item["artist"] + " " + " ".join(item["ocr_fields"].values())).lower():
+                    continue
+                filtered.append(item)
+            return {
+                "total": len(filtered),
+                "offset": offset,
+                "limit": limit,
+                "summary": summary,
+                "items": filtered[offset : offset + limit],
+            }
+
+        payload = record_answer(_sqlite_queue)
+        return JSONResponse(
+            {"enabled": ocr_review_store is not None, **payload},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/atlas/provenance/ocr-reviews")
+    def provenance_ocr_reviews(
+        record_id: str = Query("", max_length=200),
+        status: str = Query("", max_length=20),
+    ) -> JSONResponse:
+        if ocr_review_store is None:
+            return JSONResponse({"enabled": False, "items": [], "review": None}, headers={"Cache-Control": "no-store"})
+        if (problem := ocr_review_store.problem()):
+            raise HTTPException(500, f"OCR reviews could not be read: {problem}.")
+        try:
+            if record_id:
+                return JSONResponse(
+                    {"enabled": True, "review": ocr_review_store.get(record_id)},
+                    headers={"Cache-Control": "no-store"},
+                )
+            return JSONResponse(
+                {"enabled": True, "items": ocr_review_store.listing(status=status)},
+                headers={"Cache-Control": "no-store"},
+            )
+        except OCR.OcrReviewError as error:
+            raise HTTPException(500, f"OCR reviews could not be read: {error}.")
+
+    @app.get("/api/atlas/provenance/ocr-reviews/export.jsonl")
+    def provenance_ocr_reviews_export() -> Response:
+        store = ocr_store_or_refuse()
+        if (problem := store.problem()):
+            raise HTTPException(500, f"OCR reviews could not be exported: {problem}.")
+        try:
+            body = store.export_jsonl()
+        except OCR.OcrReviewError as error:
+            raise HTTPException(500, f"OCR reviews could not be exported: {error}.")
+        return Response(
+            body,
+            media_type="application/x-ndjson; charset=utf-8",
+            headers={
+                "Content-Disposition": 'attachment; filename="verso-ocr-reviews.jsonl"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @app.post("/api/atlas/provenance/ocr-reviews")
+    def provenance_ocr_review_save(request: Request, data: dict[str, Any] = Body(...)) -> JSONResponse:
+        store = ocr_store_or_refuse()
+        if (problem := store.problem()):
+            raise HTTPException(500, f"OCR review could not be saved: {problem}.")
+        origin = request.headers.get("origin")
+        if (
+            not origin
+            or urlsplit(origin).netloc != request.headers.get("host", "")
+            or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"
+        ):
+            raise HTTPException(403, "OCR reviews take changes only from Verso's own pages.")
+        if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
+            raise HTTPException(415, "Send the OCR review as JSON.")
+        try:
+            saved = store.save(data, record_store if record_store is not None and record_store.available() else None)
+        except ValueError as error:
+            raise HTTPException(422, str(error))
+        except OCR.OcrReviewError as error:
+            raise HTTPException(500, f"OCR review could not be saved: {error}.")
+        return JSONResponse({"ok": True, "review": saved}, headers={"Cache-Control": "no-store"})
+
     # -- Provenance Ask (MCP research chat) -------------------------------------------
 
     def cited_records(ids: list[str]) -> dict[str, dict[str, Any]] | None:
@@ -601,6 +1050,13 @@ def create_app(
         from .chat import routes as chat_routes
         try:
             provenance_cfg = chat_routes.ChatConfig.provenance_from_env()
+            if provenance_cfg.generation is None and pg_db is not None and os.environ.get("ATLAS_PROVENANCE_MCP_URL"):
+                with pg_db.pool.connection() as conn:
+                    mrow = conn.execute(
+                        "SELECT value FROM verso_serve.meta WHERE key = 'akmon_generation_id'"
+                    ).fetchone()
+                    if mrow and mrow["value"]:
+                        provenance_cfg = replace(provenance_cfg, generation=str(mrow["value"]))
         except Exception:
             logging.getLogger("uvicorn.error").exception(
                 "ask: the Art provenance Ask settings could not be read; it stays off"

@@ -88,6 +88,9 @@ terms:
   - {name: width_cm, type: string, description: "The other side."}
   - {name: size_verbatim, type: string, description: "The text the size was read from."}
   - {name: card_text, type: string, description: "The National Archives' machine reading of the card front, cut to 1500 characters. It has errors."}
+  - {name: ocr_adapter, type: string, description: "Fine-tuned OCR model/adapter identifier when structured card fields were extracted from scan images."}
+  - {name: presumed_owner_ocr, type: string, description: "Presumed Owner field read from the card scan by the fine-tuned OCR adapter."}
+  - {name: history_ownership_ocr, type: string, description: "History and Ownership field read from the card back scan by the fine-tuned OCR adapter."}
   - {name: image_paths, type: string, description: "JSON list of reduced copies held, relative to the images folder."}
   - {name: image_licence, type: string, description: "The rights known for those copies."}
 - name: museum_painting
@@ -330,6 +333,71 @@ terms:
   - {name: parse_confidence, type: string, required: true, description: "The entry's parse confidence."}
   - {name: claim_label, type: string, required: true, description: "What the entry is worth."}
   - {name: pattern, type: string, required: true, description: "The reader and version that read it."}
+- name: err_card
+  definition: >-
+    One ERR Jeu de Paume database card (Claims Conference and USHMM), promoted from the
+    parsed HTML card page. Preserves collection, owner, intake, transfer, depot, and
+    repatriation fields alongside the database disclaimer.
+  attributes:
+  - {name: card_id, type: string, required: true, description: "ERR Jeu de Paume card identifier."}
+  - {name: inventory_number, type: string, description: "ERR inventory code (e.g., R 123, Ma-B 45)."}
+  - {name: title, type: string, description: "Object title as listed on the card."}
+  - {name: artist, type: string, description: "Artist name as listed on the card."}
+  - {name: medium, type: string, description: "Medium or object type as listed."}
+  - {name: measurements, type: string, description: "Measurements verbatim."}
+  - {name: owners, type: string, description: "JSON list of listed owners or former holders."}
+  - {name: owner_ids, type: string, description: "JSON list of ERR database owner IDs."}
+  - {name: collections, type: string, description: "JSON list of collection names (e.g., Rothschild, Schloss)."}
+  - {name: collection_ids, type: string, description: "JSON list of ERR database collection IDs."}
+  - {name: intake_place, type: string, description: "Place where the ERR took the object in (e.g., Jeu de Paume)."}
+  - {name: intake_date, type: string, description: "Date of intake as written."}
+  - {name: transfers, type: string, description: "JSON list of {place, date} wartime transfer stops."}
+  - {name: repatriations, type: string, description: "JSON list of {to, value, date} repatriation records."}
+  - {name: munich_no, type: string, description: "Munich Central Collecting Point number if listed."}
+  - {name: linz_no, type: string, description: "Linz / Sonderauftrag number if listed."}
+  - {name: aussee_no, type: string, description: "Alt Aussee depot number if listed."}
+  - {name: restituted, type: string, description: "Restitution status field verbatim."}
+  - {name: restitution_date, type: string, description: "Restitution date verbatim."}
+  - {name: slated_for_destruction, type: string, description: "Whether card notes slated for destruction."}
+  - {name: provenance_comments, type: string, description: "Provenance and comments verbatim."}
+  - {name: archival_sources, type: string, description: "Archival sources cited on the card."}
+  - {name: url, type: string, description: "Source URL of the card page."}
+  - {name: terms, type: string, required: true, description: "Reuse terms note."}
+  - {name: disclaimer, type: string, required: true, description: "Database accuracy/ownership disclaimer."}
+- name: commission_ruling
+  definition: One restitution commission ruling, advisory opinion, or archival inventory promoted from held text sources as a researcher lead.
+  attributes:
+  - {name: ruling_id, type: string, required: true, description: "Stable ruling identifier (<source_entity>:<family>)."}
+  - {name: body_code, type: string, required: true, description: "Short code of the issuing body (uk_sap, nl_rc, at_beirat, de_bk, aliu, buehrle, na_snk, nepip, ru_lostart)."}
+  - {name: body_name, type: string, required: true, description: "Human-readable name of the issuing commission or archive."}
+  - {name: source_entity, type: string, required: true, description: "Original document entity in document_sources."}
+  - {name: title, type: string, required: true, description: "Title of the ruling or archival unit."}
+  - {name: language, type: string, description: "Language code when multiple language editions exist (en, de, nl, fr, ru)."}
+  - {name: cited_numbers, type: string, description: "JSON list of wartime reference numbers cited in the text (Munich, NK, MNR, inventory numbers)."}
+  - {name: cited_number_count, type: integer, description: "Count of wartime reference numbers extracted from the text."}
+  - {name: source_url, type: string, description: "Public URL of the ruling or report."}
+  - {name: licence_note, type: string, description: "Reuse licence or terms note."}
+  - {name: excerpt_verbatim, type: string, description: "Verbatim text excerpt, cut to 4000 characters."}
+- name: lostart_report
+  definition: One German Lost Art Foundation (lostart.de) search request or found-object notice, kept as a researcher lead.
+  attributes:
+  - {name: lostart_id, type: string, required: true, description: "Lost Art database identifier."}
+  - {name: record_type, type: string, required: true, description: "search (Suchmeldung) or found (Fundmeldung)."}
+  - {name: title_verbatim, type: string, description: "Object title as listed."}
+  - {name: artist_verbatim, type: string, description: "Artist or maker as listed."}
+  - {name: object_type_verbatim, type: string, description: "Object type as listed."}
+  - {name: material_verbatim, type: string, description: "Material or medium as listed."}
+  - {name: dimensions_verbatim, type: string, description: "Dimensions as listed."}
+  - {name: height_cm, type: string, description: "Height in centimetres when parsed."}
+  - {name: width_cm, type: string, description: "Width in centimetres when parsed."}
+  - {name: date_created_verbatim, type: string, description: "Creation date as listed."}
+  - {name: provenance_verbatim, type: string, description: "Provenance or loss circumstances verbatim."}
+  - {name: reporter_verbatim, type: string, description: "Reporting institution or claimant verbatim."}
+  - {name: munich_no, type: string, description: "Munich CCP number if stated."}
+  - {name: linz_no, type: string, description: "Linz number if stated."}
+  - {name: source_url, type: string, description: "Public URL on lostart.de."}
+  - {name: terms_note, type: string, required: true, description: "Reuse terms note."}
+  - {name: claim_label, type: string, required: true, description: "Explicit notice that a Lost Art report is a researcher lead, not a legal determination."}
 extraction_specs:
 - {term: stated_number, extractor: structured, identity_key: [qid, number_verbatim], version: "1"}
 - {term: property_card, extractor: structured, identity_key: [naid], version: "1"}
@@ -347,6 +415,9 @@ extraction_specs:
 - {term: portal_step, extractor: structured, identity_key: [step_no], version: "1"}
 - {term: loss_match_record, extractor: structured, identity_key: [ref], version: "1"}
 - {term: loss_candidate, extractor: structured, identity_key: [candidate_no], version: "1"}
+- {term: err_card, extractor: structured, identity_key: [card_id], version: "1"}
+- {term: commission_ruling, extractor: structured, identity_key: [ruling_id], version: "1"}
+- {term: lostart_report, extractor: structured, identity_key: [lostart_id], version: "1"}
 checks:
 - key: number-has-card
   version: "3"
