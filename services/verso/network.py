@@ -2,10 +2,30 @@
 from __future__ import annotations
 
 import collections
+import threading
 from typing import Any, Optional
 
 from . import placemap as PM
 from . import workbench as W
+
+_CACHE_LOCK = threading.Lock()
+_CACHE_MAX = 64
+
+
+def _matching_record_ids(record_store: W.RecordStore, kind: str) -> set[str]:
+    """Return record IDs matching ``kind`` using an indexed lookup (cached per store)."""
+    cache = getattr(record_store, "_kind_id_cache", None)
+    if cache is None:
+        cache = {}
+        setattr(record_store, "_kind_id_cache", cache)
+    with _CACHE_LOCK:
+        if kind in cache:
+            return cache[kind]
+    rdb = record_store.db()
+    ids = {row[0] for row in rdb.execute("select id from records where kind = ?", (kind,)).fetchall()}
+    with _CACHE_LOCK:
+        cache[kind] = ids
+    return ids
 
 
 def build_place_network(
@@ -27,8 +47,17 @@ def build_place_network(
     if not place_store.available() or not record_store.available():
         return {"nodes": [], "edges": [], "summary": {"nodes": 0, "edges": 0, "records": 0}}
 
+    cache_key = (y0, y1, layer or "", kind or "", limit)
+    net_cache: dict[tuple[Any, ...], dict[str, Any]] | None = getattr(place_store, "_network_cache", None)
+    if net_cache is None:
+        net_cache = {}
+        setattr(place_store, "_network_cache", net_cache)
+    with _CACHE_LOCK:
+        cached = net_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     pdb = place_store.db()
-    rdb = record_store.db()
     places = {
         row["id"]: {
             "id": row["id"],
@@ -44,10 +73,7 @@ def build_place_network(
         for row in pdb.execute("select id, name, kind, country, lat, lon from places").fetchall()
     }
 
-    rec_kinds = {
-        row["id"]: row["kind"]
-        for row in rdb.execute("select id, kind from records").fetchall()
-    }
+    allowed_ids: set[str] | None = _matching_record_ids(record_store, kind) if kind else None
 
     clauses = ["status = 'placed'", "place_id is not null"]
     params: list[Any] = []
@@ -62,32 +88,33 @@ def build_place_network(
         params.append(y1)
 
     sql = (
-        "select record_id, step, layer, place_id, y0, y1 "
+        "select record_id, place_id "
         f"from stops where {' and '.join(clauses)} "
         "order by record_id, step"
     )
     rows = pdb.execute(sql, params).fetchall()
 
-    by_record: dict[str, list[dict[str, Any]]] = collections.defaultdict(list)
-    for row in rows:
-        rid = row["record_id"]
-        if kind and rec_kinds.get(rid) != kind:
-            continue
-        if row["place_id"] not in places:
-            continue
-        by_record[rid].append(dict(row))
-
     place_records: dict[str, set[str]] = collections.defaultdict(set)
     edge_records: dict[tuple[str, str], list[str]] = collections.defaultdict(list)
+    matched_records = 0
 
-    for rid, stops in by_record.items():
-        prev_pid: Optional[str] = None
-        for stop in stops:
-            pid = stop["place_id"]
-            place_records[pid].add(rid)
-            if prev_pid is not None and prev_pid != pid:
-                edge_records[(prev_pid, pid)].append(rid)
-            prev_pid = pid
+    cur_rid: Optional[str] = None
+    prev_pid: Optional[str] = None
+    for row in rows:
+        rid = row[0]
+        pid = row[1]
+        if allowed_ids is not None and rid not in allowed_ids:
+            continue
+        if pid not in places:
+            continue
+        if rid != cur_rid:
+            cur_rid = rid
+            prev_pid = None
+            matched_records += 1
+        place_records[pid].add(rid)
+        if prev_pid is not None and prev_pid != pid:
+            edge_records[(prev_pid, pid)].append(rid)
+        prev_pid = pid
 
     edges: list[dict[str, Any]] = []
     for (src, dst), rids in sorted(edge_records.items(), key=lambda kv: (-len(kv[1]), kv[0])):
@@ -113,13 +140,18 @@ def build_place_network(
     kept_ids = {n["id"] for n in kept_nodes}
     kept_edges = [e for e in edges if e["source"] in kept_ids and e["target"] in kept_ids][: limit * 2]
 
-    return {
+    result = {
         "nodes": kept_nodes,
         "edges": kept_edges,
         "summary": {
             "nodes": len(kept_nodes),
             "edges": len(kept_edges),
-            "records": len(by_record),
+            "records": matched_records,
             "filters": {"y0": y0, "y1": y1, "layer": layer, "kind": kind},
         },
     }
+    with _CACHE_LOCK:
+        if len(net_cache) >= _CACHE_MAX:
+            net_cache.clear()
+        net_cache[cache_key] = result
+    return result
