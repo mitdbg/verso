@@ -482,6 +482,7 @@ def create_app(
                 "akmon_generation_id": meta_rows.get("akmon_generation_id") or None,
                 "akmon_nodes": int(meta_rows["akmon_nodes"]) if meta_rows.get("akmon_nodes", "").isdigit() else 0,
                 "akmon_edges": int(meta_rows["akmon_edges"]) if meta_rows.get("akmon_edges", "").isdigit() else 0,
+                "bm25_enabled": True,
                 "visible_works": int(wrow["visible_works"]) if wrow else 0,
                 "multi_record_works": int(wrow["multi_record_works"]) if wrow else 0,
                 "cross_source_works": int(wrow["cross_source_works"]) if wrow else 0,
@@ -511,6 +512,69 @@ def create_app(
             "actors": 0,
             "event_claims": 0,
         }
+
+    @app.get("/api/atlas/provenance/graph/search")
+    def provenance_graph_bm25_search(
+        q: str = Query(..., min_length=1, max_length=200),
+        subtype: str = Query("", max_length=60),
+        limit: int = Query(20, ge=1, le=100),
+    ) -> dict[str, Any]:
+        """BM25 lexical search directly over Akmon's Chronos node table (zero opaque numeric scores exposed)."""
+        query_text = q.strip()
+        if pg_db is None or not query_text:
+            return {"query": query_text, "method": "bm25", "items": [], "total": 0}
+        with pg_db.pool.connection() as conn:
+            idx_row = conn.execute(
+                """
+                SELECT tablename, indexname
+                FROM pg_indexes
+                WHERE schemaname = 'public' AND indexname ~ 'node_text_bm25_visible$'
+                LIMIT 1
+                """
+            ).fetchone()
+            if not idx_row:
+                return {"query": query_text, "method": "bm25", "items": [], "total": 0}
+            tbl, idx = idx_row["tablename"], idx_row["indexname"]
+            idx_reg = f"public.{idx}"
+            sub_clause = "AND subtype = %s" if subtype.strip() else ""
+            cand_limit = min(limit * 4, 200)
+            q_params: list[Any] = [query_text, idx_reg]
+            if subtype.strip():
+                q_params.append(subtype.strip())
+            q_params.extend([query_text, idx_reg, cand_limit, limit])
+            rows = conn.execute(
+                f"""
+                WITH ranked AS (
+                    SELECT node_id, subtype, attrs,
+                           (attrs->>'text') <@> to_bm25query(%s, %s) AS bm25_ord
+                    FROM public.{tbl}
+                    WHERE deleted = FALSE AND attrs ? 'text'
+                      {sub_clause}
+                    ORDER BY (attrs->>'text') <@> to_bm25query(%s, %s) ASC
+                    LIMIT %s
+                )
+                SELECT node_id, subtype,
+                       coalesce(attrs->>'title', attrs->>'preferred_label', attrs->>'label', attrs->>'name', attrs->>'heading', attrs->>'written', node_id) AS title,
+                       left(attrs->>'text', 280) AS excerpt,
+                       coalesce(attrs->>'record_id', attrs->>'work_id', attrs->>'actor_id', attrs->>'place_id', attrs->>'external_id', attrs->>'doc_id', '') AS ref_id
+                FROM ranked
+                WHERE bm25_ord < 0
+                ORDER BY bm25_ord ASC, node_id
+                LIMIT %s
+                """,
+                q_params,
+            ).fetchall()
+        items = [
+            {
+                "node_id": r["node_id"],
+                "subtype": r["subtype"],
+                "title": r["title"],
+                "excerpt": r["excerpt"],
+                "ref_id": r["ref_id"],
+            }
+            for r in rows
+        ]
+        return {"query": query_text, "method": "bm25", "items": items, "total": len(items)}
 
     # -- works on the map (works.py & workfilter.py) ----------------------------------
 

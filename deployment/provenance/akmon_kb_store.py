@@ -133,7 +133,7 @@ def stream_places(pg: psycopg.Connection) -> Iterator[NodeFact]:
         pid = str(r[0])
         yield NodeFact(
             node_id=f"provplace:{pid}",
-            subtype="ProvenancePlace",
+            subtype="provenance_place",
             attrs={
                 "place_id": pid,
                 "name": str(r[1] or pid),
@@ -166,7 +166,7 @@ def stream_authorities(pg: psycopg.Connection) -> Iterator[NodeFact]:
         nid = f"authority:{sc}:{eid}"
         yield NodeFact(
             node_id=nid,
-            subtype="AuthorityEntity",
+            subtype="authority_entity",
             attrs={
                 "scheme": str(sc),
                 "external_id": str(eid),
@@ -201,7 +201,7 @@ def stream_legal(pg: psycopg.Connection) -> Iterator[NodeFact | EdgeFact]:
         }, ensure_ascii=False)
         yield NodeFact(
             node_id=f"legal_framework:{doc_id}",
-            subtype="LegalFramework",
+            subtype="legal_framework",
             attrs={
                 "doc_id": doc_id,
                 "title": str(r[4] or doc_id),
@@ -229,7 +229,7 @@ def stream_legal(pg: psycopg.Connection) -> Iterator[NodeFact | EdgeFact]:
         fnid = f"legal_framework:{doc_id}"
         yield NodeFact(
             node_id=pnid,
-            subtype="LegalPassage",
+            subtype="legal_passage",
             attrs={
                 "passage_id": pid,
                 "doc_id": doc_id,
@@ -277,7 +277,7 @@ def stream_records(pg: psycopg.Connection, *, kinds: list[str] | None = None) ->
             nums_str = json.dumps(body.get("numbers") or [], ensure_ascii=False)
             yield NodeFact(
                 node_id=f"provrec:{rid}",
-                subtype="ProvenanceRecord",
+                subtype="provenance_record",
                 attrs={
                     "record_id": str(rid),
                     "kind": str(kind or ""),
@@ -320,7 +320,7 @@ def stream_stops(pg: psycopg.Connection) -> Iterator[NodeFact | EdgeFact]:
             pid = str(row[5]) if row[5] else ""
             yield NodeFact(
                 node_id=snid,
-                subtype="ProvenanceStop",
+                subtype="provenance_stop",
                 attrs={
                     "stop_id": sid,
                     "record_id": rid,
@@ -374,7 +374,7 @@ def stream_findings(pg: psycopg.Connection) -> Iterator[NodeFact | EdgeFact]:
         bstr = json.dumps(body_raw, ensure_ascii=False) if isinstance(body_raw, dict) else str(body_raw or "{}")
         yield NodeFact(
             node_id=fnid,
-            subtype="ConcordFinding",
+            subtype="concord_finding",
             attrs={
                 "finding_id": str(fid),
                 "check_key": str(ckey or ""),
@@ -413,7 +413,7 @@ def stream_actors_and_claims(pg: psycopg.Connection) -> Iterator[NodeFact | Edge
         valid_actors.add(aid_s)
         yield NodeFact(
             node_id=f"provactor:{aid_s}",
-            subtype="ProvenanceActor",
+            subtype="provenance_actor",
             attrs={
                 "actor_id": aid_s,
                 "label": str(lbl or aid_s)[:300],
@@ -448,7 +448,7 @@ def stream_actors_and_claims(pg: psycopg.Connection) -> Iterator[NodeFact | Edge
             cnid = f"evclaim:{ecid}"
             yield NodeFact(
                 node_id=cnid,
-                subtype="EventClaim",
+                subtype="event_claim",
                 attrs={
                     "event_id": ecid,
                     "evidence_id": evid,
@@ -603,7 +603,7 @@ def stream_links_and_works(pg: psycopg.Connection) -> Iterator[NodeFact | EdgeFa
             rids = [str(x) for x in (r[7] or [wid])]
             yield NodeFact(
                 node_id=wnid,
-                subtype="ProvenanceWork",
+                subtype="provenance_work",
                 attrs={
                     "work_id": wid,
                     "is_work": "true" if r[1] else "false",
@@ -661,6 +661,7 @@ def main() -> None:
     print(f"[akmon-kb] Connected (active catalog_version_id={cat_ver})", flush=True)
 
     store = ChronosGraphStore.connect(args.dsn, backend="interval", ensure_schema=True)
+    store._catalog_version_id = cat_ver
     summary: dict[str, Any] = {}
     try:
         if args.ingest:

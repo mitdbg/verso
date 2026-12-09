@@ -73,7 +73,7 @@ def _record_to_node_fact(rec: Mapping[str, Any], *, rev: str) -> NodeFact:
     src = rec.get("source") if isinstance(rec.get("source"), Mapping) else {}
     return NodeFact(
         node_id=f"provrec:{rid}",
-        subtype="ProvenanceRecord",
+        subtype="provenance_record",
         attrs={
             "record_id": rid,
             "kind": str(rec.get("kind") or ""),
@@ -672,7 +672,7 @@ class ReferenceKbSource:
                 facts.append(
                     NodeFact(
                         node_id=nid,
-                        subtype="AuthorityEntity",
+                        subtype="authority_entity",
                         attrs={
                             "scheme": scheme,
                             "external_id": ext_id,
@@ -699,7 +699,7 @@ class ReferenceKbSource:
                 facts.append(
                     NodeFact(
                         node_id=fnid,
-                        subtype="LegalFramework",
+                        subtype="legal_framework",
                         attrs={
                             "doc_id": doc_id,
                             "title": str(doc["title"]),
@@ -724,7 +724,7 @@ class ReferenceKbSource:
                     facts.append(
                         NodeFact(
                             node_id=pnid,
-                            subtype="LegalPassage",
+                            subtype="legal_passage",
                             attrs={
                                 "passage_id": pid,
                                 "doc_id": doc_id,

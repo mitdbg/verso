@@ -46,7 +46,7 @@ def test_knoedler_adapter_emits_akmon_nodefact_and_strips_address(tmp_path: Path
     facts = list(run.facts)
     assert len(facts) == 1
     nf = facts[0]
-    assert nf.subtype == "ProvenanceRecord"
+    assert nf.subtype == "provenance_record"
     assert nf.node_id == "provrec:knoedler:K-42"
     assert "70th Street" not in nf.attrs["body_json"]
     assert "Henry Clay Frick" in nf.attrs["body_json"]
@@ -109,5 +109,5 @@ def test_reference_kb_source_emits_authorities_and_legal_edges() -> None:
     facts = list(src.run("test-run").facts)
     subtypes = {getattr(f, "subtype", None) for f in facts}
     edge_types = {getattr(f, "edge_type", None) for f in facts}
-    assert {"AuthorityEntity", "LegalFramework", "LegalPassage"} <= subtypes
+    assert {"authority_entity", "legal_framework", "legal_passage"} <= subtypes
     assert "passage_of_framework" in edge_types

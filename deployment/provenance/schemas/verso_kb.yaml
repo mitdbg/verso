@@ -48,7 +48,7 @@ classes:
       archetype: artifact
       transient: 'false'
       okg_title_from: title
-      okg_searchable_text_fields: title,artist,source_name
+      okg_searchable_text_fields: record_id,source_ref,title,artist,source_name
 
   ProvenanceWork:
     description: |-
@@ -85,7 +85,7 @@ classes:
       archetype: artifact
       transient: 'false'
       okg_title_from: title
-      okg_searchable_text_fields: title,artist,primary_place_name,held_name
+      okg_searchable_text_fields: work_id,title,artist,primary_place_name,held_name
 
   ProvenancePlace:
     description: |-

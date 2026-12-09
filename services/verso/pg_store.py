@@ -624,6 +624,15 @@ class PgWorkFinder:
         self._cache_lock = threading.Lock()
         self._summary_cache: tuple[float, dict[str, Any]] | None = None
         self._timeline_cache: tuple[float, dict[str, Any]] | None = None
+        self._has_works_bm25: bool | None = None
+
+    def _works_bm25_ready(self, conn: Any) -> bool:
+        if self._has_works_bm25 is None:
+            row = conn.execute(
+                "SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'verso_serve' AND indexname = 'idx_vs_works_bm25') AS ok"
+            ).fetchone()
+            self._has_works_bm25 = bool(row and row["ok"])
+        return self._has_works_bm25
 
     def mark_differ(self, *_args: Any, **_kwargs: Any) -> None:
         return
@@ -811,7 +820,12 @@ class PgWorkFinder:
             with_pic = int(agg["with_pic"]) if agg else 0
             with_differs = int(agg["with_differs"]) if agg else 0
 
-            page_params = list(params) + ([tsq] if use_rank_param else []) + [limit, offset]
+            use_bm25_rank = sort == "rank" and bool(f.q.strip()) and self._works_bm25_ready(conn)
+            if use_bm25_rank:
+                order_sql = "w.search_text <@> to_bm25query(%s, 'verso_serve.idx_vs_works_bm25') ASC, lower(left(w.title, 200)), w.id"
+                page_params = list(params) + [f.q.strip(), limit, offset]
+            else:
+                page_params = list(params) + ([tsq] if use_rank_param else []) + [limit, offset]
             rows = conn.execute(
                 f"""
                 SELECT w.id, w.is_work, w.title, w.artist, w.artist_note, w.primary_kind, w.kind_label,

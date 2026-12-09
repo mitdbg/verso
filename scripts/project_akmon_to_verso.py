@@ -68,7 +68,7 @@ def sanitize_attrs(attrs: dict[str, Any]) -> dict[str, Any]:
 
 def project_node_to_verso_record(node_id: str, subtype: str, raw_attrs: dict[str, Any]) -> dict[str, Any] | None:
     """Convert one Akmon typed node into a public-safe verso_serve record dict."""
-    if subtype == "ProvenanceRecord":
+    if subtype in ("provenance_record", "ProvenanceRecord"):
         a = sanitize_attrs(raw_attrs)
         body = _parse_json(a.get("body_json"), {})
         rid = str(a.get("record_id") or node_id.removeprefix("provrec:"))
@@ -282,7 +282,7 @@ def project_from_akmon_generation(
 
                 # 1. Places
                 place_rows = session.query(
-                    "SELECT attrs FROM okg.graph_nodes WHERE subtype = 'ProvenancePlace'"
+                    "SELECT attrs FROM okg.graph_nodes WHERE subtype = 'provenance_place'"
                 )
                 if place_rows:
                     pg.execute("TRUNCATE verso_serve.places")
@@ -305,7 +305,7 @@ def project_from_akmon_generation(
 
                 # 2. Authorities & Labels
                 auth_rows = session.query(
-                    "SELECT attrs FROM okg.graph_nodes WHERE subtype = 'AuthorityEntity'"
+                    "SELECT attrs FROM okg.graph_nodes WHERE subtype = 'authority_entity'"
                 )
                 if auth_rows:
                     pg.execute("TRUNCATE verso_serve.authority_labels, verso_serve.authorities CASCADE")
@@ -343,8 +343,8 @@ def project_from_akmon_generation(
                     pg.commit()
 
                 # 3. Legal Frameworks & Passages
-                lf_rows = session.query("SELECT attrs FROM okg.graph_nodes WHERE subtype = 'LegalFramework'")
-                lp_rows = session.query("SELECT attrs FROM okg.graph_nodes WHERE subtype = 'LegalPassage'")
+                lf_rows = session.query("SELECT attrs FROM okg.graph_nodes WHERE subtype = 'legal_framework'")
+                lp_rows = session.query("SELECT attrs FROM okg.graph_nodes WHERE subtype = 'legal_passage'")
                 if lf_rows:
                     pg.execute("TRUNCATE verso_serve.legal_passages, verso_serve.legal_documents CASCADE")
                     with pg.cursor().copy(
@@ -462,7 +462,7 @@ def project_from_akmon_generation(
                         "verso_serve.event_parties, verso_serve.event_subjects, verso_serve.event_claims, "
                         "verso_serve.actor_kinds, verso_serve.actors, verso_serve.claim_evidence CASCADE"
                     )
-                    for page in _iter_subtype_pages(session, "ProvenanceRecord"):
+                    for page in _iter_subtype_pages(session, "provenance_record"):
                         with pg.cursor().copy(
                             "COPY verso_serve.records (id, kind, kind_label, title, artist, source, thumb, has_image, picture_file, body) FROM STDIN"
                         ) as cp_rec:
@@ -492,7 +492,7 @@ def project_from_akmon_generation(
                     pg.execute("UPDATE verso_serve.records SET search_vec = to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(artist,'') || ' ' || id)")
                     pg.commit()
 
-                    for page in _iter_subtype_pages(session, "ProvenanceStop"):
+                    for page in _iter_subtype_pages(session, "provenance_stop"):
                         with pg.cursor().copy(
                             "COPY verso_serve.stops (id, record_id, step, layer, status, place_id, written, words, field, how, reason, lang, y0, y1, date_words, date_how, stated_from, stated_to, country, together) FROM STDIN"
                         ) as cp:
@@ -513,7 +513,7 @@ def project_from_akmon_generation(
                                 ))
                     pg.commit()
 
-                    for page in _iter_subtype_pages(session, "ProvenanceWork"):
+                    for page in _iter_subtype_pages(session, "provenance_work"):
                         with pg.cursor().copy(
                             "COPY verso_serve.works (id, is_work, title, artist, artist_note, primary_kind, kind_label, record_ids, source_kinds, place_ids, place_kinds, primary_place_id, primary_place_name, held_now, held_id, held_name, min_year, max_year, has_image, picture_file, has_differs, differs_checks, refs) FROM STDIN"
                         ) as cp:
