@@ -14,8 +14,14 @@ import collections
 import hashlib
 import json
 import re
+import threading
+import time
 import unicodedata
 from typing import Any, Iterable, Mapping, Optional
+
+_ACTOR_NET_LOCK = threading.Lock()
+_ACTOR_NET_CACHE: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
+_ACTOR_NET_TTL = 120.0
 
 ACTOR_NETWORK_DISCLAIMER = (
     "Source-attributed archival claims only. Actor roles reflect original source wording "
@@ -58,6 +64,8 @@ def _years_of(text: str | None) -> tuple[int | None, int | None]:
 
 def _clean_party_label(raw: str) -> str:
     text = re.sub(r"\s+", " ", raw).strip(" ;,.-")
+    if "street address withheld" in text.lower() or text.lower() in ("[redacted]", "redacted"):
+        return ""
     # Strip trailing location after em-dash on ERR owner strings ("Alphonse Kann — St-Germain-en-Laye, France")
     if " — " in text:
         text = text.split(" — ", 1)[0].strip()
@@ -383,7 +391,14 @@ def query_actor_network_pg(
     limit: int = 60,
 ) -> dict[str, Any]:
     """Query source-attributed actors, co-documented links, and focused event trails from PostgreSQL."""
-    clauses = ["ce.graph_public = TRUE", "ep.actor_id IS NOT NULL"]
+    cache_key = (source, role, event_kind, q.lower(), focus, limit)
+    now = time.monotonic()
+    with _ACTOR_NET_LOCK:
+        hit = _ACTOR_NET_CACHE.get(cache_key)
+        if hit is not None and (now - hit[0]) < _ACTOR_NET_TTL:
+            return hit[1]
+
+    clauses = ["ce.graph_public = TRUE", "ep.actor_id IS NOT NULL", "a.label NOT ILIKE '%street address withheld%'"]
     params: list[Any] = []
     if source:
         clauses.append("ce.source_family = %s")
@@ -561,6 +576,7 @@ def query_actor_network_pg(
                         FROM verso_serve.event_parties ep
                         JOIN verso_serve.event_claims ec ON ec.id = ep.event_id
                         JOIN verso_serve.claim_evidence ce ON ce.id = ec.evidence_id
+                        JOIN verso_serve.actors a ON a.id = ep.actor_id
                         WHERE {where} AND ep.actor_id = ANY(%s)
                     )
                     SELECT a.actor_id AS src, b.actor_id AS dst, count(*) AS record_count,
@@ -597,7 +613,7 @@ def query_actor_network_pg(
         ).fetchone()
 
     actors_out = sorted(actors_by_id.values(), key=lambda a: (-a["record_count"], -a["event_count"], a["label"]))
-    return {
+    res = {
         "actors": actors_out,
         "edges": edges,
         "focus_actor": focus_actor,
@@ -610,6 +626,11 @@ def query_actor_network_pg(
             "disclaimer": ACTOR_NETWORK_DISCLAIMER,
         },
     }
+    with _ACTOR_NET_LOCK:
+        if len(_ACTOR_NET_CACHE) >= 64:
+            _ACTOR_NET_CACHE.clear()
+        _ACTOR_NET_CACHE[cache_key] = (time.monotonic(), res)
+    return res
 
 
 def query_actor_network_sqlite(
