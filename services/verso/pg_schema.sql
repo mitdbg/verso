@@ -209,6 +209,7 @@ CREATE INDEX IF NOT EXISTS idx_vs_works_years ON verso_serve.works (min_year, ma
 CREATE INDEX IF NOT EXISTS idx_vs_works_image ON verso_serve.works (has_image) WHERE has_image = TRUE;
 CREATE INDEX IF NOT EXISTS idx_vs_works_differs ON verso_serve.works (has_differs) WHERE has_differs = TRUE;
 CREATE INDEX IF NOT EXISTS idx_vs_works_sources ON verso_serve.works USING GIN (source_kinds);
+CREATE INDEX IF NOT EXISTS idx_vs_works_record_ids ON verso_serve.works USING GIN (record_ids);
 CREATE INDEX IF NOT EXISTS idx_vs_works_places ON verso_serve.works USING GIN (place_ids);
 CREATE INDEX IF NOT EXISTS idx_vs_works_place_kinds ON verso_serve.works USING GIN (place_kinds);
 CREATE INDEX IF NOT EXISTS idx_vs_works_differs_checks ON verso_serve.works USING GIN (differs_checks);
