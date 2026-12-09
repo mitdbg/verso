@@ -32,7 +32,31 @@ import zipfile
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
-from okg.substrate.library.sources.base import EdgeFact, NodeFact, SourceRun
+try:
+    from okg.substrate.library.sources.base import EdgeFact, NodeFact, SourceRun
+except ModuleNotFoundError:  # pragma: no cover - lightweight unit test envs without akmon submodule
+    from dataclasses import dataclass, field
+
+    @dataclass
+    class NodeFact:  # type: ignore[no-redef]
+        node_id: str
+        subtype: str
+        attrs: dict[str, Any] = field(default_factory=dict)
+        source_record_id: dict[str, Any] = field(default_factory=dict)
+        source_revision: dict[str, Any] = field(default_factory=dict)
+
+    @dataclass
+    class EdgeFact:  # type: ignore[no-redef]
+        src: str
+        dst: str
+        edge_type: str
+        attrs: dict[str, Any] = field(default_factory=dict)
+        source_record_id: dict[str, Any] = field(default_factory=dict)
+        source_revision: dict[str, Any] = field(default_factory=dict)
+
+    @dataclass
+    class SourceRun:  # type: ignore[no-redef]
+        facts: list[Any] = field(default_factory=list)
 
 _YEAR_RE = re.compile(r"\b(1[4-9]\d{2}|20[0-2]\d)\b")
 _ERR_RE = re.compile(r"\b((?:MA-[A-Z]{1,4}|ERR|R|Ka|Sel|DW|B|G|H|M|P|S|W)\s*[-.]?\s*\d{1,5}[a-zA-Z]?)\b")
