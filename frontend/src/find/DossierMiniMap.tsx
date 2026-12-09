@@ -24,13 +24,17 @@ interface MappedStop {
 export default function DossierMiniMap({ stops }: { stops: WorkStop[] }) {
   const mapped = useMemo<MappedStop[]>(() => {
     const out: MappedStop[] = [];
+    const byCoord = new Map<string, MappedStop>();
     for (const s of stops) {
       const p = s.place;
       const lat = p?.lat;
       const lon = p?.lon;
       if (typeof lat === "number" && typeof lon === "number" && Number.isFinite(lat) && Number.isFinite(lon)) {
         const row = s.rows?.[0];
-        out.push({
+        const coordKey = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+        const existing = byCoord.get(coordKey);
+        if (existing) continue;
+        const stop: MappedStop = {
           n: out.length + 1,
           id: p?.id || "",
           name: p?.name || row?.written || row?.words || "Recorded place",
@@ -38,7 +42,9 @@ export default function DossierMiniMap({ stops }: { stops: WorkStop[] }) {
           lon,
           date: row?.date_words || "undated",
           words: row?.words || row?.written || "",
-        });
+        };
+        byCoord.set(coordKey, stop);
+        out.push(stop);
       }
     }
     return out;
@@ -107,9 +113,9 @@ export default function DossierMiniMap({ stops }: { stops: WorkStop[] }) {
           type: "line",
           source: "pv-dossier-route",
           paint: {
-            "line-color": "#8e1f25",
-            "line-width": 2.4,
-            "line-opacity": 0.78,
+            "line-color": "#936c33",
+            "line-width": 2.2,
+            "line-opacity": 0.8,
             "line-dasharray": [2.5, 1.5],
           },
         });
@@ -125,8 +131,8 @@ export default function DossierMiniMap({ stops }: { stops: WorkStop[] }) {
         source: "pv-dossier-stops",
         paint: {
           "circle-radius": 11,
-          "circle-color": "#1b4d89",
-          "circle-stroke-color": "#ffffff",
+          "circle-color": "#1c1917",
+          "circle-stroke-color": "#fdfcf9",
           "circle-stroke-width": 2,
         },
       });

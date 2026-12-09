@@ -56,7 +56,7 @@
 .pv-header.is-dark .pv-brand-mark { color: #f6f3ec; }
 .pv .pv-header.is-dark .pv-nav a { color: #b5aea2; }
 .pv .pv-header.is-dark .pv-nav a:hover { color: #f6f3ec; }
-.pv .pv-header.is-dark .pv-nav a.pv-nav-util { color: #9c9589; }
+.pv .pv-header.is-dark .pv-nav a.pv-nav-util { color: #b5aea2; }
 .pv .pv-header.is-dark .pv-nav a.pv-nav-util:hover { color: #f6f3ec; }
 .pv-header.is-dark .pv-nav-sep { background: rgba(255, 255, 255, 0.14); }
 .pv-header.is-dark .pv-case-trigger { color: #d5cfc4; }
@@ -2188,5 +2188,399 @@
   }
   .pv-stepper {
     margin-left: 0;
+  }
+}
+
+/* ---------- Museum Catalogue Raisonné Dossier (/provenance/file/<id>) ---------- */
+.pv-dossier-wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-bottom: 56px;
+}
+.pv-dossier-crumb {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 16px 0 18px;
+  font-size: 12.5px;
+  color: var(--pv-muted);
+}
+.pv-dossier-crumb a {
+  color: var(--pv-soft);
+}
+.pv-dossier-crumb a:hover {
+  color: var(--pv-ink);
+}
+
+/* 2-Column Monograph Hero */
+.pv-dossier-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 40px;
+  align-items: start;
+  padding-bottom: 32px;
+}
+.pv-dossier-hero.is-text-only {
+  grid-template-columns: minmax(0, 820px);
+}
+.pv-dossier-visual {
+  min-width: 0;
+}
+.pv-dossier-plate {
+  margin: 0;
+}
+.pv-dossier-plate-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 300px;
+  max-height: 460px;
+  padding: 22px;
+  background: #eae5da;
+  border: 1px solid var(--pv-line);
+  cursor: zoom-in;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.pv-dossier-plate-btn:hover {
+  border-color: var(--pv-gold);
+  background: #e5dfd2;
+}
+.pv-dossier-plate-btn img {
+  display: block;
+  max-width: 100%;
+  max-height: 416px;
+  object-fit: contain;
+  box-shadow: 0 8px 28px rgba(28, 25, 23, 0.18);
+}
+.pv-dossier-plate figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  font-family: var(--pv-mono);
+  font-size: 11px;
+  color: var(--pv-muted);
+}
+.pv-dossier-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.pv-dossier-thumb {
+  width: 54px;
+  height: 54px;
+  padding: 3px;
+  border: 1px solid var(--pv-line);
+  background: #eae5da;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 110ms ease;
+}
+.pv-dossier-thumb:hover,
+.pv-dossier-thumb.is-on {
+  border-color: var(--pv-ink);
+}
+.pv-dossier-thumb.is-on {
+  box-shadow: inset 0 0 0 1px var(--pv-ink);
+}
+.pv-dossier-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pv-dossier-thumb-more {
+  height: 54px;
+  padding: 0 12px;
+  border: 1px solid var(--pv-line);
+  background: var(--pv-ground);
+  color: var(--pv-soft);
+  font-family: var(--pv-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+.pv-dossier-thumb-more:hover {
+  border-color: var(--pv-ink);
+  color: var(--pv-ink);
+}
+
+/* Curatorial Tombstone */
+.pv-dossier-tombstone {
+  min-width: 0;
+}
+.pv-dossier-eyebrow {
+  margin: 0 0 8px;
+  font-family: var(--pv-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--pv-gold);
+}
+.pv h1.pv-dossier-title {
+  font-family: var(--pv-serif);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 400;
+  line-height: 1.16;
+  letter-spacing: -0.015em;
+  margin: 0 0 6px;
+  color: var(--pv-ink);
+}
+.pv-dossier-artist {
+  margin: 0 0 18px;
+  font-family: var(--pv-serif);
+  font-style: italic;
+  font-size: 17px;
+  color: var(--pv-soft);
+}
+.pv-dossier-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+/* Clean Export & Cite dropdown */
+.pv-export-menu {
+  position: relative;
+}
+.pv-export-menu summary {
+  list-style: none;
+}
+.pv-export-menu summary::-webkit-details-marker {
+  display: none;
+}
+.pv-export-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 25;
+  min-width: 196px;
+  padding: 4px;
+  background: var(--pv-surface);
+  border: 1px solid var(--pv-rule);
+  border-radius: 2px;
+  box-shadow: 0 10px 28px rgba(28, 25, 23, 0.14);
+  display: flex;
+  flex-direction: column;
+}
+.pv .pv-export-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--pv-ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: none;
+}
+.pv .pv-export-item:hover {
+  background: var(--pv-fill);
+  text-decoration: none;
+}
+
+/* Concise Tombstone Ledger */
+.pv-tomb-dl {
+  margin: 16px 0 0;
+  border-top: 1px solid var(--pv-line);
+}
+.pv-tomb-row {
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--pv-line2);
+  font-size: 13.5px;
+}
+.pv-tomb-row dt {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--pv-muted);
+  padding-top: 2px;
+}
+.pv-tomb-row dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pv-tomb-val {
+  display: block;
+  line-height: 1.45;
+}
+.pv-tomb-val + .pv-tomb-val {
+  margin-top: 3px;
+}
+.pv-tomb-val small {
+  display: inline;
+  margin-left: 6px;
+  font-size: 11.5px;
+  color: var(--pv-faint);
+}
+.pv-alt-titles {
+  margin-top: 14px;
+  font-size: 12.5px;
+  color: var(--pv-muted);
+  line-height: 1.55;
+}
+.pv-tomb-subhead {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--pv-faint);
+}
+.pv-alt-titles p {
+  margin: 0;
+}
+
+/* Single-Row Dossier Tabs & Panel */
+.pv-dossier-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  padding-left: 0;
+  padding-right: 0;
+  background: var(--pv-surface);
+  border-top: 1px solid var(--pv-line);
+}
+.pv-dossier-panel {
+  padding-top: 24px;
+}
+.pv-dossier-sec + .pv-dossier-sec {
+  margin-top: 36px;
+}
+.pv-dossier-sec > h2 {
+  margin-top: 0;
+}
+.pv-dossier-hist + .pv-dossier-hist {
+  margin-top: 24px;
+}
+.pv-ident-table tr.is-group-cont td {
+  border-bottom-color: var(--pv-line2);
+}
+.pv-cite-text {
+  margin: 4px 0 2px;
+  font-size: 13.5px;
+  color: var(--pv-ink);
+  line-height: 1.55;
+}
+
+/* 2-Column Archival Source Record Reader */
+.pv-reader-shell {
+  display: grid;
+  grid-template-columns: 276px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.pv-reader-picker-bar {
+  display: none;
+}
+.pv-reader-rail {
+  position: sticky;
+  top: 56px;
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  border-top: 1px solid var(--pv-line);
+}
+.pv-reader-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--pv-line2);
+  border-left: 2px solid transparent;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 100ms ease, border-color 100ms ease;
+}
+.pv-reader-item:hover {
+  background: var(--pv-ground);
+}
+.pv-reader-item.is-on {
+  background: var(--pv-ground);
+  border-left-color: var(--pv-gold);
+}
+.pv-reader-item strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pv-ink);
+}
+.pv-reader-ref {
+  font-family: var(--pv-mono);
+  font-size: 11px;
+  color: var(--pv-gold);
+}
+.pv-reader-item small {
+  font-size: 11.5px;
+  color: var(--pv-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pv-reader-detail {
+  min-width: 0;
+}
+.pv-reader-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--pv-line);
+}
+.pv-reader-title {
+  margin: 4px 0 4px;
+  font-family: var(--pv-serif);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--pv-ink);
+}
+
+@media (max-width: 960px) {
+  .pv-dossier-hero {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .pv-dossier-plate-btn {
+    min-height: 240px;
+    max-height: 360px;
+  }
+  .pv-dossier-plate-btn img {
+    max-height: 320px;
+  }
+  .pv-reader-shell {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .pv-reader-rail {
+    display: none;
+  }
+  .pv-reader-picker-bar {
+    display: block;
+  }
+}
+@media (max-width: 600px) {
+  .pv-tomb-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
   }
 }
