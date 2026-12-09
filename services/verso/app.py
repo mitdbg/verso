@@ -1278,7 +1278,8 @@ def create_app(
                 edge_tbl_row = conn.execute(
                     """
                     SELECT tablename FROM pg_tables
-                    WHERE schemaname = 'public' AND tablename ~ '^okg_chronos_[0-9a-f]+_edges$'
+                    WHERE schemaname = 'public'
+                      AND tablename ~ '^_chronos_.*_okg_graph_edges_[0-9a-f]+$'
                     ORDER BY tablename DESC LIMIT 1
                     """
                 ).fetchone()
