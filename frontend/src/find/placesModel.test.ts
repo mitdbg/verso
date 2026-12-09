@@ -15,6 +15,7 @@ describe("the addresses of Art provenance", () => {
     expect(pageOf("/provenance/review")).toBe("review");
     expect(pageOf("/provenance/place/alt-aussee")).toBe("place");
     expect(pageOf("/provenance/sources")).toBe("sources");
+    expect(pageOf("/provenance/ocr-queue")).toBe("ocr-queue");
     expect(pageOf("/provenance/map")).toBe("map");
     expect(pageOf("/provenance/work/card:1")).toBe("file");
   });

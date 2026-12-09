@@ -180,6 +180,7 @@ CREATE INDEX IF NOT EXISTS idx_vs_records_kind ON verso_serve.records (kind);
 CREATE INDEX IF NOT EXISTS idx_vs_records_search ON verso_serve.records USING GIN (search_vec);
 CREATE INDEX IF NOT EXISTS idx_vs_records_title_trgm ON verso_serve.records USING GIN (title gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_vs_records_artist_trgm ON verso_serve.records USING GIN (artist gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_vs_records_ocr ON verso_serve.records (id) WHERE (body->'fields' @> '[{"label": "OCR adapter"}]'::jsonb);
 
 CREATE INDEX IF NOT EXISTS idx_vs_numbers_kind_norm ON verso_serve.numbers (kind, norm);
 CREATE INDEX IF NOT EXISTS idx_vs_numbers_record ON verso_serve.numbers (record_id);

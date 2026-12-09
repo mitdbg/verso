@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import re
 import sqlite3
 import sys
 import time
@@ -36,15 +37,35 @@ RECORDS_DIFFER = frozenset({
 })
 
 WORK_KINDS = frozenset({
-    "notice", "museum", "card", "wikidata", "photo", "ledger",
-    "commission_ruling", "lostart_report", "loss_entry",
+    "notice", "museum", "museum_open", "card", "wikidata", "photo", "ledger",
+    "ruling", "report", "commission_ruling", "lostart_report", "loss_entry",
+    "heidelberg_sale",
 })
 
 PRIMARY_ORDER = {
-    "notice": 0, "museum": 1, "card": 2, "commission_ruling": 3,
-    "lostart_report": 4, "wikidata": 5, "ledger": 6, "photo": 7,
-    "sale": 8, "sale_lot": 9,
+    "notice": 0, "museum": 1, "card": 2, "ruling": 3, "commission_ruling": 3,
+    "report": 3, "lostart_report": 4, "heidelberg_sale": 4, "museum_open": 5,
+    "wikidata": 6, "ledger": 7, "photo": 8, "sale": 9, "sale_lot": 10,
 }
+
+_PAINTING_RE = re.compile(
+    r"\b(?:painting|paintings|oil\s+on|tempera\s+on|acrylic\s+on|panel\s+painting|"
+    r"easel\s+painting|altarpiece|gouache|watercolor|watercolour|pastel|fresco)\b",
+    re.I,
+)
+_EXCLUDE_MEDIA_RE = re.compile(
+    r"\b(?:photograph|gelatin\s+silver|engraving|etching|lithograph|woodcut|print\b|"
+    r"sculpture|ceramic|porcelain|textile|furniture|coin|medal|book|manuscript|marble|bronze)\b",
+    re.I,
+)
+_YEAR_RE = re.compile(r"\b(1[2-9]\d{2}|20[0-2]\d)\b")
+_RULING_REF_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("munich", "Munich", re.compile(r"\b(?:M(?:ü|ue?)n(?:ich|chen)?\s*(?:CCP\s*)?(?:Nr\.?|No\.?)?|MCCP|Mü\.?\s*Nr\.?)\s*[:#]?\s*(\d{2,5}(?:/\d+)?)\b", re.I)),
+    ("mnr", "MNR", re.compile(r"\b(MNR\s*\d{1,4})\b", re.I)),
+    ("linz", "Linz", re.compile(r"\bLinz\s*(?:Nr\.?|No\.?|inv\.?)?\s*[:#]?\s*(\d{1,5})\b", re.I)),
+    ("nk", "NK", re.compile(r"\b(NK\s*\d{1,4})\b", re.I)),
+    ("err", "ERR", re.compile(r"\bERR\s*(?:Nr\.?|No\.?|inv\.?)?\s*[:#]?\s*([A-Z]{1,4}[- ]?\d{1,5})\b")),
+)
 
 # Only primary-table DDL (up to indexes marker) so bulk COPY runs without index overhead
 def _split_schema(sql: str) -> tuple[str, str]:
@@ -494,18 +515,20 @@ def load_full(dsn: str, data_dir: Path) -> None:
 
 
 def _refresh_config_cache(pg: psycopg.Connection) -> None:
-    """Compute and store /api/atlas/provenance/works/config snapshot in verso_serve.config_cache."""
+    """Compute and store /works/config, default unfiltered filter summary, and default timeline in config_cache."""
     meta = dict(pg.execute("SELECT key, value FROM verso_serve.meta").fetchall())
-    total_works, located, no_place, min_y = pg.execute(
+    total_works, located, no_place, with_pic, with_differs, min_y = pg.execute(
         """
         SELECT
             count(*) FILTER (WHERE is_work),
             count(*) FILTER (WHERE is_work AND array_length(place_ids, 1) > 0),
             count(*) FILTER (WHERE is_work AND (place_ids IS NULL OR array_length(place_ids, 1) IS NULL)),
+            count(*) FILTER (WHERE is_work AND has_image),
+            count(*) FILTER (WHERE is_work AND has_differs),
             min(min_year) FILTER (WHERE min_year >= 1400)
         FROM verso_serve.works
         """
-    ).fetchone() or (0, 0, 0, 1900)
+    ).fetchone() or (0, 0, 0, 0, 0, 1900)
 
     # Per-source summary
     src_rows = pg.execute(
@@ -533,6 +556,46 @@ def _refresh_config_cache(pg: psycopg.Connection) -> None:
         """
     ).fetchall()
 
+    # Aggregate real providers (institutions), licences, and rights statements per source kind
+    inst_by_kind: dict[str, list[dict[str, Any]]] = collections.defaultdict(list)
+    for k, name, n in pg.execute(
+        """
+        SELECT kind, coalesce(nullif(trim(source->>'name'), ''), '') AS name, count(*) AS n
+        FROM verso_serve.records
+        WHERE coalesce(nullif(trim(source->>'name'), ''), '') <> ''
+        GROUP BY 1, 2
+        ORDER BY 1, 3 DESC
+        """
+    ).fetchall():
+        if len(inst_by_kind[k]) < 25:
+            inst_by_kind[k].append({"name": name, "records": int(n)})
+
+    lic_by_kind: dict[str, list[dict[str, Any]]] = collections.defaultdict(list)
+    for k, name, n in pg.execute(
+        """
+        SELECT kind, coalesce(nullif(trim(source->>'licence'), ''), '') AS name, count(*) AS n
+        FROM verso_serve.records
+        WHERE coalesce(nullif(trim(source->>'licence'), ''), '') <> ''
+        GROUP BY 1, 2
+        ORDER BY 1, 3 DESC
+        """
+    ).fetchall():
+        if len(lic_by_kind[k]) < 15:
+            lic_by_kind[k].append({"name": name, "records": int(n)})
+
+    rights_by_kind: dict[str, list[dict[str, Any]]] = collections.defaultdict(list)
+    for k, name, n in pg.execute(
+        """
+        SELECT kind, coalesce(nullif(trim(source->>'rights'), ''), '') AS name, count(*) AS n
+        FROM verso_serve.records
+        WHERE coalesce(nullif(trim(source->>'rights'), ''), '') <> ''
+        GROUP BY 1, 2
+        ORDER BY 1, 3 DESC
+        """
+    ).fetchall():
+        if len(rights_by_kind[k]) < 15:
+            rights_by_kind[k].append({"name": name, "records": int(n)})
+
     sources = []
     for kind, label, records_n, works_n, works_placed, fy, ly in src_rows:
         sources.append({
@@ -541,35 +604,46 @@ def _refresh_config_cache(pg: psycopg.Connection) -> None:
             "records": int(records_n),
             "works": int(works_n),
             "works_placed": int(works_placed),
-            "work": kind in WORK_KINDS,
+            "work": kind in WORK_KINDS or int(works_n) > 0,
             "first": fy,
             "last": ly,
-            "institutions": [],
-            "rights": [],
-            "licences": [],
+            "institutions": inst_by_kind.get(kind, []),
+            "rights": rights_by_kind.get(kind, []),
+            "licences": lic_by_kind.get(kind, []),
             "link": None,
         })
 
     place_kinds = [
         r[0] for r in pg.execute("SELECT DISTINCT kind FROM verso_serve.places WHERE kind <> '' ORDER BY 1").fetchall()
     ]
-    top_places = [
-        {"id": r[0], "name": r[1]}
+    top_places_all = [
+        {
+            "id": r[0],
+            "name": r[1],
+            "kind": r[2],
+            "country": r[3],
+            "lat": float(r[4]),
+            "lon": float(r[5]),
+            "works": int(r[6]),
+            "sources": {},
+        }
         for r in pg.execute(
             """
-            SELECT p.id, p.name
+            SELECT p.id, p.name, p.kind, p.country, p.lat, p.lon, t.n AS works
             FROM verso_serve.places p
             JOIN (
                 SELECT pid, count(*) AS n
                 FROM verso_serve.works, unnest(place_ids) AS pid
+                WHERE is_work = TRUE
                 GROUP BY pid
                 ORDER BY n DESC
-                LIMIT 40
+                LIMIT 250
             ) t ON t.pid = p.id
-            ORDER BY t.n DESC
+            ORDER BY t.n DESC, p.name
             """
         ).fetchall()
     ]
+    top_places = [{"id": p["id"], "name": p["name"]} for p in top_places_all[:40]]
 
     cfg = {
         "generation": meta.get("generation", ""),
@@ -591,6 +665,90 @@ def _refresh_config_cache(pg: psycopg.Connection) -> None:
         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
         """,
         (json.dumps(cfg, ensure_ascii=False),),
+    )
+
+    # Precompute unfiltered default filter summary so GET /works/filter answers in ~15ms instead of ~1.1s
+    src_facets = {
+        r[0]: int(r[1])
+        for r in pg.execute(
+            "SELECT sk, count(*) AS n FROM verso_serve.works, unnest(source_kinds) AS sk WHERE is_work = TRUE GROUP BY sk"
+        ).fetchall()
+    }
+    kind_facets = {
+        r[0]: int(r[1])
+        for r in pg.execute(
+            "SELECT pk, count(*) AS n FROM verso_serve.works, unnest(place_kinds) AS pk WHERE is_work = TRUE GROUP BY pk"
+        ).fetchall()
+    }
+    diff_facets: dict[str, int] = {"any": int(with_differs or 0)} if with_differs else {}
+    if with_differs:
+        for r in pg.execute(
+            "SELECT dc, count(*) AS n FROM verso_serve.works, unnest(differs_checks) AS dc WHERE is_work = TRUE GROUP BY dc"
+        ).fetchall():
+            diff_facets[r[0]] = int(r[1])
+    holders = [
+        {"id": r[0], "name": r[1], "works": int(r[2]), "town": False}
+        for r in pg.execute(
+            """
+            SELECT held_id AS id, max(held_name) AS name, count(*) AS works
+            FROM verso_serve.works
+            WHERE is_work = TRUE AND held_id <> ''
+            GROUP BY held_id
+            ORDER BY works DESC, name
+            LIMIT 80
+            """
+        ).fetchall()
+    ]
+    default_filter = {
+        "total": int(total_works or 0),
+        "works_only": int(total_works or 0),
+        "located": int(located or 0),
+        "no_place": int(no_place or 0),
+        "loose_records": 0,
+        "exact": 0,
+        "places": top_places_all,
+        "holders": holders,
+        "facets": {
+            "source": src_facets,
+            "kind": kind_facets,
+            "picture": {"yes": int(with_pic or 0)},
+            "differs": diff_facets,
+            "how": {},
+        },
+    }
+    pg.execute(
+        """
+        INSERT INTO verso_serve.config_cache (key, value)
+        VALUES ('default_filter_summary', %s::jsonb)
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+        """,
+        (json.dumps(default_filter, ensure_ascii=False),),
+    )
+
+    # Precompute default unfiltered 25-year timeline bins so GET /works/view answers in <2ms
+    bin_rows = pg.execute(
+        """
+        SELECT (floor(min_year / 25.0) * 25)::int AS start_y, count(*) AS total
+        FROM verso_serve.works
+        WHERE is_work = TRUE AND min_year BETWEEN 1500 AND 2025
+        GROUP BY start_y
+        ORDER BY start_y
+        """
+    ).fetchall()
+    default_timeline = {
+        "works": sum(int(r[1]) for r in bin_rows),
+        "timeline": {
+            "width": 25,
+            "bins": [{"start": int(r[0]), "end": int(r[0]) + 24, "total": int(r[1]), "sources": {}} for r in bin_rows],
+        },
+    }
+    pg.execute(
+        """
+        INSERT INTO verso_serve.config_cache (key, value)
+        VALUES ('default_timeline', %s::jsonb)
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+        """,
+        (json.dumps(default_timeline, ensure_ascii=False),),
     )
 
 
@@ -820,6 +978,225 @@ def upsert_heidelberg_jsonl(dsn: str, jsonl_path: Path) -> None:
     print(f"[upsert-heidelberg] Upserted {upserted:,} Heidelberg lots in {time.monotonic()-t0:.1f}s")
 
 
+def _slug_holder(name: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    return f"museum:{slug[:60]}" if slug else ""
+
+
+def _extract_ruling_refs(text: str) -> list[tuple[str, str, str]]:
+    """Extract bounded wartime reference numbers cited inside a commission ruling."""
+    found: list[tuple[str, str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for kind, label, rx in _RULING_REF_PATTERNS:
+        for m in rx.finditer(text):
+            raw = m.group(1).strip()
+            norm = re.sub(r"\s+", "", raw).upper()
+            if (kind, norm) in seen:
+                continue
+            seen.add((kind, norm))
+            found.append((kind, label, norm))
+            if len(found) >= 12:
+                return found
+    return found
+
+
+def promote_sources(dsn: str) -> dict[str, int]:
+    """Promote commission rulings/reports and pre-1946 open-museum paintings into verso_serve.works.
+
+    Idempotent: safe to re-run after incremental data loads. Enforces Verso's epistemic
+    disclaimer on every ruling/report and refreshes config_cache + ANALYZE.
+    """
+    t0 = time.monotonic()
+    stats = {"rulings_promoted": 0, "ruling_numbers_added": 0, "open_paintings_promoted": 0}
+    ruling_note = (
+        "Restitution commission opinion or provenance report for researcher verification — "
+        "never an automated determination of ownership or wartime looting."
+    )
+
+    with psycopg.connect(dsn, autocommit=False) as pg:
+        # 1. Promote restitution commission rulings (Austrian Beirat, UK SAP) and provenance reports (Bührle)
+        ruling_rows = pg.execute(
+            """
+            SELECT id, kind, title, artist, source, body
+            FROM verso_serve.records
+            WHERE kind IN ('ruling', 'report', 'commission_ruling')
+            """
+        ).fetchall()
+
+        for rid, kind, title, artist, source, body_raw in ruling_rows:
+            body = body_raw if isinstance(body_raw, dict) else json.loads(body_raw)
+            fields = body.get("fields") or []
+            full_text = " ".join(
+                str(f.get("value") or "")
+                for f in fields
+                if isinstance(f, dict) and f.get("value")
+            )
+            refs = _extract_ruling_refs(full_text)
+            if not body.get("kind_note"):
+                body["kind_note"] = ruling_note
+            if refs:
+                existing_nums = body.get("numbers") or []
+                seen_nums = {(n.get("kind"), str(n.get("norm") or "").upper()) for n in existing_nums if isinstance(n, dict)}
+                for rkind, rlabel, rnorm in refs:
+                    if (rkind, rnorm) not in seen_nums:
+                        existing_nums.append({"kind": rkind, "norm": rnorm, "verbatim": f"{rlabel} {rnorm}", "how": "cited"})
+                        seen_nums.add((rkind, rnorm))
+                    pg.execute(
+                        """
+                        INSERT INTO verso_serve.numbers (record_id, kind, norm, verbatim, how)
+                        VALUES (%s, %s, %s, %s, 'cited')
+                        ON CONFLICT (record_id, kind, norm) DO NOTHING
+                        """,
+                        (rid, rkind, rnorm, f"{rlabel} {rnorm}"),
+                    )
+                    stats["ruling_numbers_added"] += 1
+                body["numbers"] = existing_nums
+
+            excerpt = full_text[:4000]
+            src_name = (source or {}).get("name", "") if isinstance(source, dict) else ""
+            search_text = " ".join(p for p in (title, artist, src_name, rid, excerpt) if p)
+
+            pg.execute(
+                """
+                UPDATE verso_serve.records
+                SET body = %s::jsonb, search_vec = to_tsvector('simple', %s)
+                WHERE id = %s
+                """,
+                (json.dumps(body, ensure_ascii=False), search_text, rid),
+            )
+            work_refs = [{"kind": rk, "value": rn, "label": rl} for rk, rl, rn in refs[:3]]
+            pg.execute(
+                """
+                UPDATE verso_serve.works
+                SET is_work = TRUE,
+                    refs = CASE WHEN %s::jsonb <> '[]'::jsonb THEN %s::jsonb ELSE refs END,
+                    search_vec = setweight(to_tsvector('simple', coalesce(title, '')), 'A') ||
+                                 setweight(to_tsvector('simple', coalesce(%s, '')), 'B') ||
+                                 setweight(to_tsvector('simple', coalesce(%s, '')), 'C')
+                WHERE id = %s
+                """,
+                (json.dumps(work_refs), json.dumps(work_refs), src_name, excerpt, rid),
+            )
+            stats["rulings_promoted"] += 1
+        pg.commit()
+        print(
+            f"[promote] Promoted {stats['rulings_promoted']:,} rulings/reports "
+            f"({stats['ruling_numbers_added']:,} cited numbers indexed) in {time.monotonic()-t0:.1f}s"
+        )
+
+        # 2. Promote pre-1946 paintings from open museum catalogues (NGA, Mia, Smithsonian, Walters, Yale LUX, Tate, MoMA)
+        # Filter in SQL first on medium/classification/title painting cues to avoid scanning all 540k JSONBs in Python.
+        t1 = time.monotonic()
+        with pg.cursor(name="promote_museum_open") as cur:
+            cur.itersize = 5000
+            cur.execute(
+                """
+                SELECT r.id, r.title, r.artist, r.source->>'name' AS museum_name,
+                       r.source->>'ref' AS acc_ref, r.body->'fields' AS fields
+                FROM verso_serve.records r
+                JOIN verso_serve.works w ON w.id = r.id
+                WHERE r.kind = 'museum_open'
+                  AND w.is_work = FALSE
+                  AND r.body::text ~* '(oil on|tempera on|panel painting|easel painting|painting|gouache|watercolor|watercolour|pastel|fresco)'
+                """
+            )
+            batch: list[tuple[Any, ...]] = []
+            for rid, title, artist, museum_name, acc_ref, fields in cur:
+                fmap: dict[str, str] = {}
+                if isinstance(fields, list):
+                    for item in fields:
+                        if isinstance(item, dict) and item.get("label") and item.get("value"):
+                            lbl = str(item["label"]).strip().lower()
+                            if lbl not in fmap:
+                                fmap[lbl] = str(item["value"]).strip()
+                med = " ".join(
+                    fmap.get(k, "")
+                    for k in ("medium", "classification", "object type", "type", "technique", "materials")
+                ).strip()
+                if not _PAINTING_RE.search(med):
+                    continue
+                if _EXCLUDE_MEDIA_RE.search(med) and not re.search(r"\b(?:oil|tempera|acrylic|gouache|watercolor|watercolour|pastel)\s+on\b", med, re.I):
+                    continue
+                date_str = fmap.get("date") or fmap.get("dated") or fmap.get("year") or ""
+                years = [int(y) for y in _YEAR_RE.findall(date_str)]
+                latest_y = max(years) if years else None
+                earliest_y = min(years) if years else None
+                # Keep pre-1946 paintings (or undated paintings that carry a credit line / provenance)
+                if latest_y is not None and latest_y > 1945:
+                    continue
+                if latest_y is None and not (fmap.get("credit line") or fmap.get("provenance") or fmap.get("attribution")):
+                    continue
+
+                m_name = (museum_name or "").strip()
+                h_id = _slug_holder(m_name)
+                batch.append((earliest_y, latest_y, h_id, m_name, m_name, acc_ref or "", rid))
+                if len(batch) >= 2000:
+                    _apply_museum_promote_batch(pg, batch)
+                    stats["open_paintings_promoted"] += len(batch)
+                    batch.clear()
+            if batch:
+                _apply_museum_promote_batch(pg, batch)
+                stats["open_paintings_promoted"] += len(batch)
+                batch.clear()
+
+        pg.commit()
+        print(
+            f"[promote] Promoted {stats['open_paintings_promoted']:,} pre-1946 open-museum paintings "
+            f"in {time.monotonic()-t1:.1f}s"
+        )
+
+        # Ensure OCR queue partial index exists on existing databases too
+        pg.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_vs_records_ocr
+            ON verso_serve.records (id)
+            WHERE (body->'fields' @> '[{"label": "OCR adapter"}]'::jsonb)
+            """
+        )
+        _refresh_config_cache(pg)
+        pg.commit()
+        pg.autocommit = True
+        pg.execute("ANALYZE verso_serve.records, verso_serve.numbers, verso_serve.works, verso_serve.config_cache")
+
+    print(f"[promote] DONE: {stats} in {time.monotonic()-t0:.1f}s")
+    return stats
+
+
+def _apply_museum_promote_batch(pg: psycopg.Connection, batch: list[tuple[Any, ...]]) -> None:
+    with pg.cursor() as cur:
+        cur.executemany(
+            """
+            UPDATE verso_serve.works
+            SET is_work = TRUE,
+                min_year = COALESCE(min_year, %s),
+                max_year = COALESCE(max_year, %s),
+                held_now = CASE WHEN %s <> '' THEN TRUE ELSE held_now END,
+                held_id = CASE WHEN held_id = '' THEN %s ELSE held_id END,
+                held_name = CASE WHEN held_name = '' THEN %s ELSE held_name END,
+                primary_place_name = CASE WHEN primary_place_name = '' THEN %s ELSE primary_place_name END,
+                search_vec = search_vec || setweight(to_tsvector('simple', coalesce(%s, '') || ' ' || coalesce(%s, '')), 'B')
+            WHERE id = %s
+            """,
+            [(ey, ly, hid, hid, mn, mn, mn, ref, rid) for ey, ly, hid, mn, _mn2, ref, rid in batch],
+        )
+
+
+def refresh_cache_only(dsn: str) -> None:
+    """Recompute config_cache (works_config, default_filter_summary, default_timeline) without reloading data."""
+    t0 = time.monotonic()
+    with psycopg.connect(dsn, autocommit=False) as pg:
+        pg.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_vs_records_ocr
+            ON verso_serve.records (id)
+            WHERE (body->'fields' @> '[{"label": "OCR adapter"}]'::jsonb)
+            """
+        )
+        _refresh_config_cache(pg)
+        pg.commit()
+    print(f"[refresh-cache] Refreshed config_cache in {time.monotonic()-t0:.1f}s")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Load or incrementally update Verso PostgreSQL serving tables.")
     parser.add_argument("--dsn", required=True, help="PostgreSQL DSN (e.g. postgresql://user:pass@127.0.0.1:5433/verso_dev)")
@@ -827,6 +1204,8 @@ def main() -> None:
     parser.add_argument("--upsert-ocr-jsonl", type=Path, nargs="+", help="One or more bulk_extract_vlm.py JSONLs to merge onto cards")
     parser.add_argument("--upsert-lostart-jsonl", type=Path, help="Harvested LostArt.de JSONL to upsert into verso_serve")
     parser.add_argument("--upsert-heidelberg-jsonl", type=Path, help="OCR-extracted Heidelberg German Sales JSONL to upsert into verso_serve")
+    parser.add_argument("--promote-sources", action="store_true", help="Promote rulings/reports and pre-1946 open-museum paintings into verso_serve.works")
+    parser.add_argument("--refresh-cache", action="store_true", help="Recompute config_cache (works_config, default_filter_summary, default_timeline)")
     args = parser.parse_args()
 
     if args.data_dir:
@@ -837,8 +1216,12 @@ def main() -> None:
         upsert_lostart_jsonl(args.dsn, args.upsert_lostart_jsonl)
     if args.upsert_heidelberg_jsonl:
         upsert_heidelberg_jsonl(args.dsn, args.upsert_heidelberg_jsonl)
-    if not any((args.data_dir, args.upsert_ocr_jsonl, args.upsert_lostart_jsonl, args.upsert_heidelberg_jsonl)):
-        parser.error("Provide at least one of --data-dir, --upsert-ocr-jsonl, --upsert-lostart-jsonl, or --upsert-heidelberg-jsonl")
+    if args.promote_sources:
+        promote_sources(args.dsn)
+    if args.refresh_cache and not args.promote_sources:
+        refresh_cache_only(args.dsn)
+    if not any((args.data_dir, args.upsert_ocr_jsonl, args.upsert_lostart_jsonl, args.upsert_heidelberg_jsonl, args.promote_sources, args.refresh_cache)):
+        parser.error("Provide at least one action flag.")
 
 
 if __name__ == "__main__":

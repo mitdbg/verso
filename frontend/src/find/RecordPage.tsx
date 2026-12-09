@@ -5,7 +5,7 @@
  * provenance route timeline, Linked Art JSON-LD / Markdown / Print export,
  * Research Case pinning, and contextual Ask handoff.
  */
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useLoad } from "../useLoad";
 import {
   dossierHref,
@@ -24,8 +24,10 @@ import { EMPTY_FIND, findUrl, plainWords } from "./findModel";
 import { citeText, compareIds, fileUrl, identLabel, placeLines, sections, splitNotes, kindWord } from "./recordModel";
 import { PvHeader } from "./PvHeader";
 import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
-import { MAP_VIEW } from "./placesModel";
+import { MAP_VIEW, OCR_QUEUE_PATH } from "./placesModel";
 import "./find.css";
+
+const DossierMiniMap = lazy(() => import("./DossierMiniMap"));
 
 function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
@@ -256,6 +258,8 @@ function StructuredOcrPanel({ r }: { r: FileRecord }) {
           {review.note && <p className="pv-meta" style={{ marginTop: 6 }}>Reviewer note: {review.note}</p>}
           <p className="pv-meta" style={{ marginTop: 6 }}>
             <a href={ocrExportHref} download>Export verified OCR JSONL</a>
+            {" · "}
+            <a href={OCR_QUEUE_PATH}>Open OCR Verification Queue</a>
           </p>
         </>
       )}
@@ -473,6 +477,11 @@ function File({ w }: { w: WorkAnswer }) {
 
     {places.length > 0 && <section aria-labelledby="places">
       <h2 id="places">Locations</h2>
+      {w.stops.some(s => typeof s.place?.lat === "number" && typeof s.place?.lon === "number") && (
+        <Suspense fallback={<div className="pv-minimap pv-minimap-loading">Loading route map…</div>}>
+          <DossierMiniMap stops={w.stops} />
+        </Suspense>
+      )}
       <ol className="pv-route">{places.map((p, i) => <li key={i}><b>{p.n}</b><span>{p.name}</span><small>{[p.date || "undated", p.paper ? "on paper only" : ""].filter(Boolean).join(" · ")}</small></li>)}</ol>
       <div className="pv-scroll"><table className="pv-plain">
         <thead><tr><th>Place</th><th>Source text</th><th>Date</th></tr></thead>

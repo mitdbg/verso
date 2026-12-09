@@ -98,6 +98,28 @@ export interface OcrReviewAnswer {
   enabled: boolean;
   review: OcrReviewEntry | null;
 }
+export interface OcrQueueItem {
+  id: string;
+  kind: string;
+  kind_label: string;
+  title: string;
+  artist: string;
+  source_name: string;
+  ref: string;
+  url: string;
+  adapter: string;
+  ocr_fields: Record<string, string>;
+  images: { file?: string; url?: string; caption?: string; rights?: string }[];
+  review: OcrReviewEntry | null;
+}
+export interface OcrQueueAnswer {
+  enabled: boolean;
+  total: number;
+  offset: number;
+  limit: number;
+  summary: { total_ocr: number; unreviewed: number; verified: number; corrected: number; flagged: number };
+  items: OcrQueueItem[];
+}
 
 export interface NetworkNode { id: string; name: string; kind: string; country: string; lat: number; lon: number; records: number; in_weight: number; out_weight: number }
 export interface NetworkEdge { source: string; target: string; weight: number; sample_records: string[] }
@@ -148,6 +170,8 @@ export const works = {
     fetchJson<LeadsAnswer>(`/api/atlas/provenance/works/work/${id.split("/").map(encodeURIComponent).join("/")}/leads?limit=${limit}`, signal),
   ocrReview: (recordId: string, signal?: AbortSignal) =>
     fetchJson<OcrReviewAnswer>(`/api/atlas/provenance/ocr-reviews?record_id=${encodeURIComponent(recordId)}`, signal),
+  ocrQueue: (opts: { status?: string; q?: string; offset?: number; limit?: number }, signal?: AbortSignal) =>
+    fetchJson<OcrQueueAnswer>(`/api/atlas/provenance/ocr-queue?${qs(opts)}`, signal),
   saveOcrReview: async (payload: { record_id: string; status: "verified" | "corrected" | "flagged"; fields: Record<string, string>; note?: string; adapter?: string }): Promise<OcrReviewEntry> => {
     const res = await fetch("/api/atlas/provenance/ocr-reviews", {
       method: "POST",

@@ -147,3 +147,45 @@ def test_ask_prompt_covers_expanded_verso_sources() -> None:
     assert "presumed_owner_ocr" in prompt
     assert "Heidelberg German Sales" in prompt
     assert "DHM Munich CCP" in prompt
+
+
+def test_ocr_queue_endpoint_and_status_transitions(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+
+    q_all = client.get("/api/atlas/provenance/ocr-queue?status=all")
+    assert q_all.status_code == 200
+    body = q_all.json()
+    assert body["enabled"] is True
+    assert "summary" in body
+    assert isinstance(body["items"], list)
+
+    if body["items"]:
+        target_id = body["items"][0]["id"]
+        save = client.post(
+            "/api/atlas/provenance/ocr-reviews",
+            json={"record_id": target_id, "status": "verified", "fields": {"artist": "Rembrandt"}, "note": "Clear"},
+            headers={"Origin": "http://testserver", "Host": "testserver"},
+        )
+        assert save.status_code == 200
+
+        q_ver = client.get("/api/atlas/provenance/ocr-queue?status=verified").json()
+        assert any(it["id"] == target_id for it in q_ver["items"])
+        assert q_ver["summary"]["verified"] >= 1
+
+
+def test_extract_ruling_refs_and_default_filter_predicate() -> None:
+    from scripts.load_verso_postgres import _extract_ruling_refs, _slug_holder
+    from services.verso.pg_store import PgWorkFinder
+    from services.verso import workfilter as WF
+
+    refs = _extract_ruling_refs(
+        "Transferred via Munich CCP Nr. 14231 and Linz 3164; also cited as MNR 755 and NK 1842."
+    )
+    kinds = {k for k, _lbl, _norm in refs}
+    assert {"munich", "linz", "mnr", "nk"}.issubset(kinds)
+    assert _slug_holder("National Gallery of Art") == "museum:national-gallery-of-art"
+
+    assert PgWorkFinder._is_default_filter(WF.Filter(), None) is True
+    assert PgWorkFinder._is_default_filter(WF.Filter(q="MNR"), None) is False
+    assert PgWorkFinder._is_default_filter(WF.Filter(source=("card",)), None) is False
+    assert PgWorkFinder._is_default_filter(WF.Filter(), (0.0, 40.0, 15.0, 55.0)) is False

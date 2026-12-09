@@ -13,6 +13,7 @@ containing ``findings.json``, ``records.sqlite``, ``places.sqlite``, and optiona
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import re
@@ -670,6 +671,103 @@ def create_app(
         if ocr_review_store is None:
             raise HTTPException(503, "This server has no folder for working notes, so OCR reviews cannot be saved here.")
         return ocr_review_store
+
+    @app.get("/api/atlas/provenance/ocr-queue")
+    def provenance_ocr_queue(
+        status: str = Query("unreviewed", pattern="^(unreviewed|all|verified|corrected|flagged)$"),
+        q: str = Query("", max_length=200),
+        offset: int = Query(0, ge=0, le=1_000_000),
+        limit: int = Query(25, ge=1, le=100),
+    ) -> JSONResponse:
+        if work_index is not None and hasattr(work_index, "ocr_queue"):
+            payload = work_answer(lambda w: w.ocr_queue(status=status, q=q.strip(), offset=offset, limit=limit))
+            return JSONResponse(
+                {"enabled": ocr_review_store is not None, **payload},
+                headers={"Cache-Control": "no-store"},
+            )
+        # SQLite fallback (demo / local dev mode): inspect card & heidelberg_sale records
+        reviews_by_id: dict[str, dict[str, Any]] = {}
+        if ocr_review_store is not None and not ocr_review_store.problem():
+            for rev in ocr_review_store.listing():
+                reviews_by_id[rev["record_id"]] = rev
+
+        def _sqlite_queue(store: Any) -> dict[str, Any]:
+            all_items: list[dict[str, Any]] = []
+            con = store.db()
+            rows = con.execute(
+                "SELECT id, kind, title, artist, source, thumb, body FROM records WHERE kind IN ('card', 'heidelberg_sale') ORDER BY id LIMIT 2000"
+            ).fetchall()
+            for r in rows:
+                body = json.loads(r["body"])
+                fields = body.get("fields") or []
+                adapter = ""
+                ocr_fields: dict[str, str] = {}
+                for f in fields:
+                    if not isinstance(f, dict):
+                        continue
+                    lbl = str(f.get("label") or "")
+                    val = str(f.get("value") or "")
+                    if lbl.lower() == "ocr adapter":
+                        adapter = val
+                    elif lbl.lower().startswith("ocr ") or "(ocr)" in lbl.lower():
+                        key = re.sub(r"^ocr\s+|\s*\(ocr\)$", "", lbl, flags=re.I).strip().lower()
+                        key = re.sub(r"[^a-z0-9]+", "_", key).strip("_")
+                        if key:
+                            ocr_fields[key] = val
+                # Include explicitly LoRA-extracted records, or any card with images in demo mode
+                imgs = body.get("images") or []
+                thumb = json.loads(r["thumb"]) if r["thumb"] else None
+                if not imgs and isinstance(thumb, dict) and (thumb.get("file") or thumb.get("url")):
+                    imgs = [thumb]
+                if not adapter and not ocr_fields and not imgs:
+                    continue
+                src = json.loads(r["source"]) if r["source"] else {}
+                rev = reviews_by_id.get(r["id"])
+                all_items.append({
+                    "id": r["id"],
+                    "kind": r["kind"],
+                    "kind_label": body.get("kind_label") or r["kind"],
+                    "title": r["title"] or "Untitled",
+                    "artist": r["artist"] or "",
+                    "source_name": src.get("name") or "",
+                    "ref": src.get("ref") or "",
+                    "url": src.get("url") or "",
+                    "adapter": adapter,
+                    "ocr_fields": ocr_fields,
+                    "images": imgs,
+                    "review": rev,
+                })
+            summary = {
+                "total_ocr": len(all_items),
+                "unreviewed": sum(1 for x in all_items if x["review"] is None),
+                "verified": sum(1 for x in all_items if (x["review"] or {}).get("status") == "verified"),
+                "corrected": sum(1 for x in all_items if (x["review"] or {}).get("status") == "corrected"),
+                "flagged": sum(1 for x in all_items if (x["review"] or {}).get("status") == "flagged"),
+            }
+            ql = q.strip().lower()
+            filtered = []
+            for item in all_items:
+                rev = item["review"]
+                if status == "unreviewed" and rev is not None:
+                    continue
+                if status in ("verified", "corrected", "flagged") and (not rev or rev.get("status") != status):
+                    continue
+                if ql and ql not in (item["id"] + " " + item["title"] + " " + item["artist"] + " " + " ".join(item["ocr_fields"].values())).lower():
+                    continue
+                filtered.append(item)
+            return {
+                "total": len(filtered),
+                "offset": offset,
+                "limit": limit,
+                "summary": summary,
+                "items": filtered[offset : offset + limit],
+            }
+
+        payload = record_answer(_sqlite_queue)
+        return JSONResponse(
+            {"enabled": ocr_review_store is not None, **payload},
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/atlas/provenance/ocr-reviews")
     def provenance_ocr_reviews(

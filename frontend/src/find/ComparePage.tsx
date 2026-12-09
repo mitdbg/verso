@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { workbench, type CompareAnswer, type CompareHead } from "../api";
 import { useLoad } from "../useLoad";
 import { EMPTY_FIND, findUrl } from "./findModel";
-import { anyFindings, checkedFindings, COMPARE_MIN, compareUrl, imageSrc, parseCompare, readSelection, ROW_LABEL, shownRows, tally, tallyWords, toneOf, TONE_WORD, writeSelection, type CompareState, type Tone, isCatalogueName } from "./compareModel";
+import { anyFindings, checkedFindings, COMPARE_MIN, compareUrl, diffCellTokens, imageSrc, parseCompare, readSelection, ROW_LABEL, shownRows, tally, tallyWords, toneOf, TONE_WORD, writeSelection, type CompareState, type Tone, isCatalogueName } from "./compareModel";
 import { PvHeader } from "./PvHeader";
 import { fileUrl } from "./recordModel";
 import { NAV_EVENT } from "./router";
@@ -90,9 +90,21 @@ function Fields({ answer, differ, onRemove }: { answer: CompareAnswer; differ: b
         </tr>
         {rows.map(row => {
           const tone = toneOf(row.state);
+          const highlight = tone === "differ" || tone === "close";
           return <tr key={row.key} className={tone === "differ" ? "is-differ" : undefined}>
             <th scope="row" className="pv-cmp-label">{row.key === "artist" && answer.records.some(r => isCatalogueName("artist", r.id)) ? "Artist / catalogue name" : ROW_LABEL[row.key] || row.label}</th>
-            {row.cells.map((cell, i) => <td key={answer.records[i].id}>{cell.length ? <>{cell.map((value, j) => <span key={j} className="pv-cmp-value">{value}</span>)}{isCatalogueName(row.key, answer.records[i].id) && <small>catalogue name</small>}</> : <span className="pv-none">—</span>}</td>)}
+            {row.cells.map((cell, i) => {
+              const others = highlight ? row.cells.filter((_, idx) => idx !== i) : [];
+              return <td key={answer.records[i].id}>{cell.length ? <>{cell.map((value, j) => (
+                <span key={j} className="pv-cmp-value">
+                  {highlight
+                    ? diffCellTokens(value, others).map((seg, k) =>
+                        seg.diff ? <mark key={k} className="pv-diff-hi">{seg.text}</mark> : <span key={k}>{seg.text}</span>
+                      )
+                    : value}
+                </span>
+              ))}{isCatalogueName(row.key, answer.records[i].id) && <small>catalogue name</small>}</> : <span className="pv-none">—</span>}</td>;
+            })}
             <td className="pv-cmp-state"><Badge tone={tone}>{TONE_WORD[tone]}</Badge>{/* The service's own words add something only where the verdict is a matter of degree. */}{(row.state === "close" || row.state === "overlap" || row.state === "far") && <small>{row.state_words}</small>}</td>
           </tr>;
         })}
@@ -152,6 +164,7 @@ export function ComparePage() {
           <div className="pv-cmp-sum">
             {counts.map(c => <Badge key={c.tone} tone={c.tone}>{c.words}</Badge>)}
             <label className="pv-check"><input type="checkbox" checked={state.differ} onChange={e => go({ differ: e.target.checked })} />Differences only</label>
+            <span className="pv-meta">Highlighted words differ across records.</span>
           </div>
           <Fields answer={answer} differ={state.differ} onRemove={remove} />
           <p className="pv-meta pv-cmp-foot">Status compares the recorded text. It is not an identification.</p>

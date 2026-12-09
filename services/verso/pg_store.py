@@ -15,6 +15,7 @@ import mimetypes
 import os
 import re
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Optional
@@ -584,14 +585,52 @@ class PgPlaceStore:
 class PgWorkFinder:
     """SQL-backed equivalent of ``workfilter.WorkFinder`` — zero in-memory RAM bloat."""
 
+    _SUMMARY_TTL_SECONDS = 60.0
+
     def __init__(self, db: PgDatabase, records: PgRecordStore):
         self.pg = db
         self.records = records
         self.differ_mask: Any = True  # already pre-materialized in verso_serve.works
         self.differences_of: Any = None
+        self._cache_lock = threading.Lock()
+        self._summary_cache: tuple[float, dict[str, Any]] | None = None
+        self._timeline_cache: tuple[float, dict[str, Any]] | None = None
 
     def mark_differ(self, *_args: Any, **_kwargs: Any) -> None:
         return
+
+    @staticmethod
+    def _is_default_filter(f: WF.Filter, box: tuple[float, float, float, float] | None) -> bool:
+        return (
+            not f.q
+            and not f.source
+            and not f.kind
+            and not f.place
+            and not f.held
+            and f.y0 is None
+            and f.y1 is None
+            and not f.pic
+            and not f.differs
+            and not f.differ
+            and not f.sale
+            and not f.loose
+            and box is None
+        )
+
+    def _cached_config_json(self, key: str, attr: str) -> dict[str, Any] | None:
+        now = time.monotonic()
+        with self._cache_lock:
+            cached = getattr(self, attr)
+            if cached is not None and (now - cached[0]) < self._SUMMARY_TTL_SECONDS:
+                return cached[1]
+        with self.pg.pool.connection() as conn:
+            row = conn.execute("SELECT value FROM verso_serve.config_cache WHERE key = %s", (key,)).fetchone()
+        if not row or not row.get("value"):
+            return None
+        val = row["value"] if isinstance(row["value"], dict) else json.loads(row["value"])
+        with self._cache_lock:
+            setattr(self, attr, (now, val))
+        return val
 
     def _where(self, f: WF.Filter, box: tuple[float, float, float, float] | None = None) -> tuple[str, list[Any], str]:
         clauses: list[str] = []
@@ -668,6 +707,58 @@ class PgWorkFinder:
         }
         order_sql = order_map.get(sort, f"lower(left(w.title, 200)) {dir_sql}, w.id")
         use_rank_param = sort == "rank" and bool(tsq)
+
+        # Fast path: default unfiltered view uses precomputed facets/places/holders from config_cache
+        # and only runs the single indexed page query (~15ms instead of ~1.1s on 237k+ works).
+        if self._is_default_filter(f, box):
+            cached = self._cached_config_json("default_filter_summary", "_summary_cache")
+            if cached is not None:
+                with self.pg.pool.connection() as conn:
+                    rows = conn.execute(
+                        f"""
+                        SELECT w.id, w.is_work, w.title, w.artist, w.artist_note, w.primary_kind, w.kind_label,
+                               w.record_ids, w.source_kinds, w.primary_place_id, w.primary_place_name,
+                               w.held_now, w.has_image, w.picture_file, w.has_differs, w.refs
+                        FROM verso_serve.works w
+                        WHERE w.is_work = TRUE
+                        ORDER BY {order_sql}
+                        LIMIT %s OFFSET %s
+                        """,
+                        (limit, offset),
+                    ).fetchall()
+                items = [
+                    {
+                        "id": r["id"],
+                        "title": r["title"] or "Untitled",
+                        "artist": r["artist"] or "",
+                        "artist_note": r["artist_note"] or "",
+                        "kind": r["primary_kind"],
+                        "kind_label": r["kind_label"],
+                        "records": list(r["record_ids"] or [r["id"]]),
+                        "sources": list(r["source_kinds"] or [r["primary_kind"]]),
+                        "place": r["primary_place_name"] or "",
+                        "place_id": r["primary_place_id"] or "",
+                        "held_now": bool(r["held_now"]),
+                        "picture": r["picture_file"] or None,
+                        "refs": r["refs"] if isinstance(r["refs"], list) else [],
+                        "differs": bool(r["has_differs"]),
+                        "is_work": bool(r["is_work"]),
+                    }
+                    for r in rows
+                ]
+                return {
+                    "works": {"total": int(cached.get("total", 0)), "items": items},
+                    "works_only": int(cached.get("works_only", 0)),
+                    "located": int(cached.get("located", 0)),
+                    "no_place": int(cached.get("no_place", 0)),
+                    "loose_records": int(cached.get("loose_records", 0)),
+                    "exact": int(cached.get("exact", 0)),
+                    "places": cached.get("places", []),
+                    "selected": None,
+                    "holders": cached.get("holders", []),
+                    "held": None,
+                    "facets": cached.get("facets", {"source": {}, "kind": {}, "picture": {"yes": 0}, "differs": {}, "how": {}}),
+                }
 
         with self.pg.pool.connection() as conn:
             agg = conn.execute(
@@ -833,6 +924,10 @@ class PgWorkFinder:
         }
 
     def view(self, f: WF.Filter, box: tuple[float, float, float, float] | None = None) -> dict[str, Any]:
+        if self._is_default_filter(f, box):
+            cached = self._cached_config_json("default_timeline", "_timeline_cache")
+            if cached is not None:
+                return cached
         where, params, _ = self._where(f, box)
         with self.pg.pool.connection() as conn:
             rows = conn.execute(
@@ -1147,20 +1242,25 @@ class PgWorkIndex:
             elif body.get("kind") == "museum":
                 hist_text = WF_FILE.field(body, "Provenance") or WF_FILE.field(body, "Ownership history") or ""
                 if hist_text:
-                    history = {"kind": "lines", "lines": [l.strip() for l in hist_text.split("\n") if l.strip()], "lang": WF_FILE.MUSEUM_LANG.get(WF_FILE._source_key(body))}
+                    history = {
+                        "kind": "museum",
+                        "lines": [l.strip() for l in hist_text.split("\n") if l.strip()],
+                        "lang": WF_FILE.MUSEUM_LANG.get(WF_FILE._source_key(body)),
+                        "note_marks": [],
+                    }
 
             facts = []
             for fobj in raw_fields[:12]:
                 if fobj.get("label") and fobj.get("value"):
                     facts.append({"label": fobj["label"], "value": fobj["value"], "lang": fobj.get("lang")})
 
-            cite_text = f"{src.get('name') or label}, {src.get('ref') or rid}"
             file_records.append({
                 "id": rid,
                 "kind": body.get("kind") or "",
                 "kind_label": body.get("kind_label") or label,
                 "label": label,
                 "title": t,
+                "artist": body.get("artist") or None,
                 "ref": src.get("ref") or "",
                 "url": src.get("url") or "",
                 "url_label": src.get("url_label") or "",
@@ -1178,7 +1278,14 @@ class PgWorkIndex:
                 "licence": src.get("licence") or "",
                 "source_note": src.get("note") or "",
                 "credit": src.get("credit") or "",
-                "cite": {"text": cite_text, "url": src.get("url") or ""},
+                "cite": {
+                    "title": t or rid,
+                    "artist": body.get("artist") or None,
+                    "source": src.get("name") or label,
+                    "identifier": src.get("ref") or rid,
+                    "uri": src.get("url") or None,
+                    "text_of": None,
+                },
             })
 
         ident_out = []
@@ -1191,19 +1298,42 @@ class PgWorkIndex:
         for idx, s in enumerate(stop_rows, 1):
             if s.get("status") != "placed" and not s.get("written"):
                 continue
+            pid = s.get("place_id") or ""
+            pname = s.get("place_name") or s.get("written") or ""
+            lat = float(s["lat"]) if s.get("lat") is not None else None
+            lon = float(s["lon"]) if s.get("lon") is not None else None
+            place_obj = (
+                {
+                    "id": pid,
+                    "name": pname,
+                    "lat": lat,
+                    "lon": lon,
+                    "kind": s.get("place_kind") or "",
+                    "country": s.get("place_country") or "",
+                }
+                if pid and lat is not None and lon is not None
+                else None
+            )
+            date_w = s.get("date_words") or (str(s["y0"]) if s.get("y0") else None)
             stops_out.append({
                 "n": idx,
-                "id": s.get("place_id") or "",
-                "place": {"id": s.get("place_id") or "", "name": s.get("place_name") or s.get("written") or ""},
-                "name": s.get("place_name") or s.get("written") or "",
-                "lat": s.get("lat"),
-                "lon": s.get("lon"),
-                "date": s.get("date_words") or (str(s["y0"]) if s.get("y0") else ""),
-                "date_words": s.get("date_words") or "",
-                "words": s.get("words") or s.get("written") or "",
-                "field": s.get("field") or "",
-                "layer": s.get("layer") or "",
-                "record": s.get("record_id") or "",
+                "place": place_obj,
+                "also": [],
+                "now": bool(s.get("layer") == "museum"),
+                "paper": None,
+                "rows": [{
+                    "record_id": s.get("record_id") or "",
+                    "layer": s.get("layer") or "",
+                    "status": s.get("status") or "",
+                    "place_id": pid or None,
+                    "written": s.get("written") or pname or None,
+                    "words": s.get("words") or s.get("written") or pname or None,
+                    "field": s.get("field") or "",
+                    "how": s.get("how") or "",
+                    "lang": s.get("lang"),
+                    "date_words": date_w,
+                    "date_how": s.get("date_how"),
+                }],
             })
 
         first_pic = None
@@ -1266,6 +1396,133 @@ class PgWorkIndex:
 
     def findings(self, all_findings: list[dict[str, Any]]) -> dict[str, Any]:
         return {"total": len(all_findings), "items": all_findings[:100]}
+
+    def ocr_queue(
+        self,
+        *,
+        status: str = "unreviewed",
+        q: str = "",
+        offset: int = 0,
+        limit: int = 25,
+    ) -> dict[str, Any]:
+        """Return structured LoRA OCR records joined with human review status for keyboard triage."""
+        clauses = ["(r.body->'fields' @> '[{\"label\": \"OCR adapter\"}]'::jsonb)"]
+        params: list[Any] = []
+        if status == "unreviewed":
+            clauses.append("rev.record_id IS NULL")
+        elif status in ("verified", "corrected", "flagged"):
+            clauses.append("rev.status = %s")
+            params.append(status)
+        if q:
+            tsq = _parse_tsquery(q)
+            if tsq:
+                clauses.append("(r.search_vec @@ to_tsquery('simple', %s) OR r.id ILIKE %s OR r.title ILIKE %s)")
+                params.extend([tsq, f"%{q}%", f"%{q}%"])
+            else:
+                clauses.append("(r.id ILIKE %s OR r.title ILIKE %s)")
+                params.extend([f"%{q}%", f"%{q}%"])
+        where = " AND ".join(clauses)
+
+        with self.pg.pool.connection() as conn:
+            summary_row = conn.execute(
+                """
+                SELECT
+                    count(*) AS total_ocr,
+                    count(*) FILTER (WHERE rev.record_id IS NULL) AS unreviewed,
+                    count(*) FILTER (WHERE rev.status = 'verified') AS verified,
+                    count(*) FILTER (WHERE rev.status = 'corrected') AS corrected,
+                    count(*) FILTER (WHERE rev.status = 'flagged') AS flagged
+                FROM verso_serve.records r
+                LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
+                WHERE (r.body->'fields' @> '[{"label": "OCR adapter"}]'::jsonb)
+                """
+            ).fetchone()
+            matched_row = conn.execute(
+                f"""
+                SELECT count(*) AS n
+                FROM verso_serve.records r
+                LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
+                WHERE {where}
+                """,
+                params,
+            ).fetchone()
+            rows = conn.execute(
+                f"""
+                SELECT r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb, r.body,
+                       rev.status AS review_status, rev.fields AS review_fields,
+                       rev.note AS review_note, rev.adapter AS review_adapter,
+                       rev.updated_at AS review_updated_at
+                FROM verso_serve.records r
+                LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
+                WHERE {where}
+                ORDER BY (rev.record_id IS NOT NULL), r.id
+                LIMIT %s OFFSET %s
+                """,
+                params + [limit, offset],
+            ).fetchall()
+
+        items = []
+        for r in rows:
+            body = r["body"] if isinstance(r["body"], dict) else json.loads(r["body"])
+            fields = body.get("fields") or []
+            adapter = ""
+            ocr_fields: dict[str, str] = {}
+            for f in fields:
+                if not isinstance(f, dict):
+                    continue
+                lbl = str(f.get("label") or "")
+                val = str(f.get("value") or "")
+                if lbl.lower() == "ocr adapter":
+                    adapter = val
+                elif lbl.lower().startswith("ocr ") or "(ocr)" in lbl.lower():
+                    key = re.sub(r"^ocr\s+|\s*\(ocr\)$", "", lbl, flags=re.I).strip().lower()
+                    key = re.sub(r"[^a-z0-9]+", "_", key).strip("_")
+                    if key:
+                        ocr_fields[key] = val
+
+            imgs = body.get("images") or []
+            if not imgs and isinstance(r.get("thumb"), dict) and (r["thumb"].get("file") or r["thumb"].get("url")):
+                imgs = [r["thumb"]]
+            src = r["source"] if isinstance(r["source"], dict) else {}
+            review = None
+            if r["review_status"]:
+                rf = r["review_fields"] if isinstance(r["review_fields"], dict) else json.loads(r["review_fields"] or "{}")
+                review = {
+                    "record_id": r["id"],
+                    "status": r["review_status"],
+                    "fields": rf,
+                    "note": r["review_note"] or "",
+                    "adapter": r["review_adapter"] or adapter,
+                    "updated_at": r["review_updated_at"].strftime("%Y-%m-%dT%H:%M:%SZ") if r["review_updated_at"] else "",
+                }
+            items.append({
+                "id": r["id"],
+                "kind": r["kind"],
+                "kind_label": r["kind_label"] or r["kind"],
+                "title": r["title"] or "Untitled",
+                "artist": r["artist"] or "",
+                "source_name": src.get("name") or "",
+                "ref": src.get("ref") or "",
+                "url": src.get("url") or "",
+                "adapter": adapter,
+                "ocr_fields": ocr_fields,
+                "images": imgs,
+                "review": review,
+            })
+
+        return {
+            "total": int(matched_row["n"]) if matched_row else 0,
+            "offset": offset,
+            "limit": limit,
+            "summary": {
+                "total_ocr": int(summary_row["total_ocr"]) if summary_row else 0,
+                "unreviewed": int(summary_row["unreviewed"]) if summary_row else 0,
+                "verified": int(summary_row["verified"]) if summary_row else 0,
+                "corrected": int(summary_row["corrected"]) if summary_row else 0,
+                "flagged": int(summary_row["flagged"]) if summary_row else 0,
+            },
+            "items": items,
+        }
 
 
 class PgFindingsStore:

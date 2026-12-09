@@ -14,7 +14,7 @@ import { navigateTo } from "./router";
 import { toggleCaseDrawer, useCaseStore } from "./caseStore";
 
 /** The section a page belongs to, marked in the header; "none" for the start page. */
-export type Section = "find" | "review" | "places" | "network" | "sources" | "map" | "ask" | "none";
+export type Section = "find" | "review" | "ocr" | "places" | "network" | "sources" | "map" | "ask" | "none";
 /** A page's own search: the words in its address, what the box says it searches, and where typing goes. */
 export interface PageSearch { q: string; /** "findings", "places": the box reads "Search findings". */ what: string; hint: string; onLive: (words: string, push: boolean) => void }
 export const RECORDS_HINT = "number, name or title";
@@ -187,6 +187,7 @@ export function PvHeader({ search, noSearch, onFind, onMap, current = "find" }: 
       <nav className="pv-nav" aria-label="Verso">
         <a href={findUrl(EMPTY_FIND)} aria-current={current === "find" ? "page" : undefined} onClick={e => { if (!onFind || !plainClick(e)) return; e.preventDefault(); onFind(); }}>Records</a>
         <a href="/provenance/review" aria-current={current === "review" ? "page" : undefined}>Review</a>
+        <a href="/provenance/ocr-queue" aria-current={current === "ocr" ? "page" : undefined}>OCR Queue</a>
         <a href="/provenance/places" aria-current={current === "places" ? "page" : undefined}>Places</a>
         <a href="/provenance/network" aria-current={current === "network" ? "page" : undefined}>Network</a>
         <a href="/provenance/sources" aria-current={current === "sources" ? "page" : undefined}>Sources</a>

@@ -9,7 +9,7 @@ import { countryName, fmt, works, type FilterAnswer, type ProvConfig, type Works
 import { dateWords, EMPTY_FIND, findQuery, findUrl, nameOf, recordsOf } from "./findModel";
 import { countOf, pageOf, sortClick } from "./listModel";
 import { Empty, FilterButton, Filters, Foot, ListHead, ListSkeleton, NamedChoices, Problem, SearchBox, SortHead, Tabs } from "./parts";
-import { countryCounts, licenceLine, linkedWorks, listPlaces, MAP_VIEW, NETWORK_PATH, parsePlaces, PLACES_PAGE, PLACES_PATH, placesUrl, placeUrl, providerLine, SOURCES_PATH, totals, typeTabs, typeOne, type PlaceSort, type PlacesState } from "./placesModel";
+import { countryCounts, licenceLine, linkedWorks, listPlaces, MAP_VIEW, NETWORK_PATH, OCR_QUEUE_PATH, parsePlaces, PLACES_PAGE, PLACES_PATH, placesUrl, placeUrl, providerLine, SOURCES_PATH, totals, typeTabs, typeOne, type PlaceSort, type PlacesState } from "./placesModel";
 import { fileUrl } from "./recordModel";
 import { REVIEW_PATH } from "./reviewModel";
 import { GlobalTypeahead, PvHeader, RECORDS_HINT, type Section } from "./PvHeader";
@@ -108,6 +108,11 @@ export function StartPage() {
             <span className="pv-way-tag is-warn">Concord checks</span>
             <b>Discrepancy Review</b>
             <span>{differ.data ? `Inspect ${fmt(differ.data.works_only)} works where two archival records disagree as written` : "Inspect where two archival records disagree, side by side"}</span>
+          </a>
+          <a href={OCR_QUEUE_PATH}>
+            <span className="pv-way-tag">Human-in-the-loop</span>
+            <b>OCR Verification Queue</b>
+            <span>Verify and correct LoRA-extracted archival property cards alongside primary scans, then export gold JSONL</span>
           </a>
           <a href={NETWORK_PATH}>
             <span className="pv-way-tag">Corridors</span>
