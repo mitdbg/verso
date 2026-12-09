@@ -471,7 +471,17 @@ def create_app(
                 act_row = conn.execute(
                     "SELECT (SELECT count(*) FROM verso_serve.actors) AS actors, (SELECT count(*) FROM verso_serve.event_claims) AS events"
                 ).fetchone()
+                meta_rows = {
+                    r["key"]: r["value"]
+                    for r in conn.execute(
+                        "SELECT key, value FROM verso_serve.meta WHERE key IN ('akmon_store', 'akmon_generation_id', 'akmon_nodes', 'akmon_edges')"
+                    ).fetchall()
+                }
             return {
+                "akmon_store": meta_rows.get("akmon_store") or None,
+                "akmon_generation_id": meta_rows.get("akmon_generation_id") or None,
+                "akmon_nodes": int(meta_rows["akmon_nodes"]) if meta_rows.get("akmon_nodes", "").isdigit() else 0,
+                "akmon_edges": int(meta_rows["akmon_edges"]) if meta_rows.get("akmon_edges", "").isdigit() else 0,
                 "visible_works": int(wrow["visible_works"]) if wrow else 0,
                 "multi_record_works": int(wrow["multi_record_works"]) if wrow else 0,
                 "cross_source_works": int(wrow["cross_source_works"]) if wrow else 0,

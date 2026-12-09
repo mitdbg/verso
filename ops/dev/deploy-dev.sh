@@ -101,6 +101,15 @@ if [ -n "$SHARED_PY" ]; then
 else
   (cd "$REL" && "$UV_BIN" sync --frozen --no-dev)
 fi
+
+if [ -d "${ROOT}/akmon/.git" ]; then
+  rm -rf "$REL/akmon"
+  ln -sfn "${ROOT}/akmon" "$REL/akmon"
+  if [ -d "${ROOT}/provenance-venv" ]; then
+    ln -sfn "${ROOT}/provenance-venv" "$REL/deployment/provenance/.venv"
+  fi
+fi
+
 chown -R verso-dev:verso-dev "$REL"
 
 ln -sfn "$REL" "${ROOT}/current"

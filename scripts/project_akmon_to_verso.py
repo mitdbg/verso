@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
-"""Direct Akmon / provenance_sources -> verso_serve PostgreSQL projector.
+"""Canonical Akmon Published Generation -> verso_serve PostgreSQL Materializer.
 
-Retires the 7.3 GB intermediate ``records.sqlite`` batch export by projecting
-public-safe records straight from an Akmon published generation (or promoted
-``provenance_sources`` connectors) into Verso's ``verso_serve`` PostgreSQL tables,
-enforcing the exact same epistemic and rights checks (no opaque match scores,
-no private street addresses, explicit researcher-lead disclaimers).
+Treats Akmon (``okg.graph_nodes``, ``okg.graph_edges``, ``okg.generations``) as the
+single canonical system of record and materializes Verso's read-only serving tables
+(``verso_serve.*``) strictly from an immutable published Akmon generation via
+``ChronosGraphStore.checkout_generation(generation_id)``.
 
-Usage::
+Stamps ``verso_serve.meta`` with:
+- ``akmon_store = 'chronos'``
+- ``akmon_generation_id = <published generation id>``
+- ``akmon_nodes = <total nodes in generation>``
+- ``akmon_edges = <total edges in generation>``
 
-    # Project promoted provenance_sources directly into verso_serve:
-    uv run python scripts/project_akmon_to_verso.py \
-        --verso-dsn postgresql://verso_dev:...@127.0.0.1:5433/verso_dev \
-        --akmon-dsn postgresql://okg_mcp:...@127.0.0.1:5433/almagest \
-        --generation okg:provenance:branch:default:gen:... \
-        [--dry-run]
+Usage (run with ``deployment/provenance/.venv/bin/python`` where ``akmon`` is installed)::
+
+    deployment/provenance/.venv/bin/python scripts/project_akmon_to_verso.py \
+        --akmon-dsn "$VERSO_PG_DSN" \
+        --verso-dsn "$VERSO_PG_DSN" \
+        [--generation <gen_id>] [--verify-only]
 """
 from __future__ import annotations
 
@@ -27,18 +30,15 @@ from pathlib import Path
 from typing import Any
 
 import psycopg
-from psycopg.rows import dict_row
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.load_verso_postgres import _refresh_config_cache
+from scripts.load_verso_postgres import SCHEMA_SQL, _refresh_config_cache
+from services.verso.authorities import normalize_label
 
-#: Never leak opaque automated match scores or restricted fields into public serving rows.
 FORBIDDEN_ATTR_KEYS = frozenset({"match_score", "persecuted", "private_address", "phone", "telephone"})
-
-#: Mapping from Akmon Concord typed item subtypes to Verso serving record kinds.
 SUBTYPE_TO_KIND: dict[str, tuple[str, str]] = {
     "wprov_property_card": ("card", "National Archives card"),
     "wprov_french_notice": ("notice", "French notice"),
@@ -50,7 +50,6 @@ SUBTYPE_TO_KIND: dict[str, tuple[str, str]] = {
     "wprov_lostart_report": ("lostart_report", "LostArt.de report"),
     "wprov_loss_entry": ("loss_entry", "French loss entry"),
 }
-
 LEAD_SUBTYPES = frozenset({"wprov_commission_ruling", "wprov_lostart_report", "wprov_loss_entry"})
 _PHONE_RE = re.compile(r"\b(?:\+?\d[\d\s().-]{7,}\d)\b")
 
@@ -68,14 +67,25 @@ def sanitize_attrs(attrs: dict[str, Any]) -> dict[str, Any]:
 
 
 def project_node_to_verso_record(node_id: str, subtype: str, raw_attrs: dict[str, Any]) -> dict[str, Any] | None:
-    """Convert one Akmon typed compliance node into a clean verso_serve record dict."""
+    """Convert one Akmon typed node into a public-safe verso_serve record dict."""
+    if subtype == "ProvenanceRecord":
+        a = sanitize_attrs(raw_attrs)
+        body = _parse_json(a.get("body_json"), {})
+        rid = str(a.get("record_id") or node_id.removeprefix("provrec:"))
+        return {
+            "id": rid,
+            "kind": str(a.get("kind") or body.get("kind") or ""),
+            "kind_label": str(a.get("kind_label") or body.get("kind_label") or ""),
+            "title": str(a.get("title") or body.get("title") or rid),
+            "artist": str(a.get("artist") or body.get("artist") or ""),
+            "source": body.get("source") or {"name": str(a.get("source_name") or "")},
+            "body": body,
+        }
     mapping = SUBTYPE_TO_KIND.get(subtype)
     if mapping is None:
         return None
     kind, kind_label = mapping
     attrs = sanitize_attrs(raw_attrs)
-
-    # Derive stable Verso record ID
     if subtype == "wprov_property_card" and attrs.get("naid"):
         rid = f"card:{attrs['naid']}"
     elif subtype == "wprov_french_notice" and attrs.get("ref"):
@@ -90,21 +100,8 @@ def project_node_to_verso_record(node_id: str, subtype: str, raw_attrs: dict[str
         rid = f"lostart:{attrs['lostart_id']}"
     else:
         rid = f"{kind}:{node_id.split(':')[-1]}"
-
-    title = str(
-        attrs.get("title")
-        or attrs.get("title_verbatim")
-        or attrs.get("subject_verbatim")
-        or attrs.get("case_title")
-        or rid
-    ).strip()
-    artist = str(
-        attrs.get("artist_names")
-        or attrs.get("artist_verbatim")
-        or attrs.get("creator_names")
-        or ""
-    ).strip()
-
+    title = str(attrs.get("title") or attrs.get("title_verbatim") or attrs.get("subject_verbatim") or attrs.get("case_title") or rid).strip()
+    artist = str(attrs.get("artist_names") or attrs.get("artist_verbatim") or attrs.get("creator_names") or "").strip()
     fields: list[dict[str, str]] = []
     for k, v in attrs.items():
         if v in (None, "", [], {}):
@@ -118,20 +115,17 @@ def project_node_to_verso_record(node_id: str, subtype: str, raw_attrs: dict[str
             label = "OCR adapter"
         val_str = ", ".join(str(x) for x in v) if isinstance(v, list) else str(v)
         fields.append({"label": label, "value": val_str})
-
-    source_name = str(attrs.get("institution") or attrs.get("body") or attrs.get("series") or kind_label)
-    ref = str(attrs.get("accession_number") or attrs.get("card_number_verbatim") or attrs.get("ref") or attrs.get("case_id") or rid)
-    source = {"name": source_name, "ref": ref, **({"url": str(attrs["url"])} if attrs.get("url") else {})}
-
+    source = {
+        "name": str(attrs.get("source_name") or attrs.get("institution") or kind_label),
+        "ref": str(attrs.get("ref") or attrs.get("naid") or attrs.get("object_id") or attrs.get("lostart_id") or attrs.get("case_id") or rid),
+        "url": str(attrs.get("url") or attrs.get("source_url") or ""),
+    }
     numbers: list[dict[str, str]] = []
-    entity = str(attrs.get("entity") or "")
-    if entity.startswith("munich:"):
-        num = entity.split(":", 1)[1]
-        numbers.append({"kind": "munich", "norm": num, "verbatim": num, "how": "stated"})
-    elif entity.startswith("notice:"):
-        num = entity.split(":", 1)[1]
-        numbers.append({"kind": "mnr", "norm": num, "verbatim": num, "how": "stated"})
-
+    entity_val = str(attrs.get("entity") or "")
+    if ":" in entity_val:
+        ek, ev = entity_val.split(":", 1)
+        if ek in ("munich", "mnr", "linz", "nk", "err", "wikidata") and ev:
+            numbers.append({"kind": ek, "norm": ev.strip(), "verbatim": ev.strip(), "how": "stated"})
     body: dict[str, Any] = {
         "id": rid,
         "kind": kind,
@@ -141,115 +135,303 @@ def project_node_to_verso_record(node_id: str, subtype: str, raw_attrs: dict[str
         "source": source,
         "fields": fields,
         "numbers": numbers,
-        "compare": {"title": [title], **({"artist": [artist]} if artist else {})},
-        "images": [],
-        "reading": [],
     }
     if subtype in LEAD_SUBTYPES:
-        body["kind_note"] = (
-            "Reported loss, claim, or commission opinion for researcher verification — "
-            "never an automated determination of ownership or wartime looting."
-        )
+        body["kind_note"] = "Researcher lead from an official commission or registry — never an automated determination of ownership or wrongdoing."
+    return {"id": rid, "kind": kind, "kind_label": kind_label, "title": title, "artist": artist, "source": source, "body": body, "numbers": numbers}
 
+
+def _parse_json(val: Any, default: Any) -> Any:
+    if isinstance(val, (dict, list)):
+        return val
+    if not val:
+        return default
+    try:
+        return json.loads(val)
+    except Exception:
+        return default
+
+
+def _int_or_none(val: Any) -> int | None:
+    if val in (None, ""):
+        return None
+    try:
+        return int(val)
+    except Exception:
+        return None
+
+
+def _float_or_zero(val: Any) -> float:
+    try:
+        return float(val)
+    except Exception:
+        return 0.0
+
+
+def resolve_published_generation(store: ChronosGraphStore, explicit: str | None = None, *, branch: str = "default") -> str:
+    if explicit:
+        return explicit
+    gens = store.list_generations(deployment_name="provenance", branch=branch, status="published")
+    if not gens:
+        gens = store.list_generations(deployment_name=None, branch=branch, status="published")
+    if not gens:
+        raise RuntimeError("No published Akmon generation found. Run akmon_kb_store.py --publish first.")
+    latest = gens[-1]
+    return str(getattr(latest, "generation_id", None) or getattr(latest, "checkpoint_id", None) or latest)
+
+
+def inspect_generation_counts(store: ChronosGraphStore, gen_id: str, *, branch: str = "default") -> dict[str, Any]:
+    """Read authoritative node/edge counts by subtype & edge_type from a pinned Akmon generation."""
+    with store.checkout_generation(gen_id, branch=branch) as session:
+        node_rows = session.query(
+            "SELECT subtype, count(*) AS n FROM okg.graph_nodes GROUP BY subtype ORDER BY n DESC"
+        )
+        edge_rows = session.query(
+            "SELECT edge_type, count(*) AS n FROM okg.graph_edges GROUP BY edge_type ORDER BY n DESC"
+        )
+    nodes_by_subtype = {str(r["subtype"]): int(r["n"]) for r in node_rows}
+    edges_by_type = {str(r["edge_type"]): int(r["n"]) for r in edge_rows}
     return {
-        "id": rid,
-        "kind": kind,
-        "kind_label": kind_label,
-        "title": title,
-        "artist": artist,
-        "source": source,
-        "body": body,
-        "numbers": numbers,
-        "search_text": " ".join([title, artist, ref, source_name, " ".join(f["value"] for f in fields[:10])]),
+        "generation_id": gen_id,
+        "nodes_total": sum(nodes_by_subtype.values()),
+        "edges_total": sum(edges_by_type.values()),
+        "nodes_by_subtype": nodes_by_subtype,
+        "edges_by_type": edges_by_type,
     }
 
 
-def project_from_akmon(akmon_dsn: str, verso_dsn: str, generation: str, *, subtypes: list[str] | None = None, limit: int = 0, dry_run: bool = False) -> dict[str, int]:
-    """Stream published typed nodes from Akmon Postgres directly into Verso's verso_serve schema."""
+def stamp_akmon_metadata(verso_dsn: str, counts: dict[str, Any]) -> None:
+    """Record the exact Akmon published generation & graph counts into verso_serve.meta."""
+    with psycopg.connect(verso_dsn, autocommit=False) as pg:
+        meta_pairs = [
+            ("akmon_store", "chronos"),
+            ("akmon_generation_id", str(counts["generation_id"])),
+            ("akmon_nodes", str(counts["nodes_total"])),
+            ("akmon_edges", str(counts["edges_total"])),
+            ("akmon_nodes_by_subtype", json.dumps(counts["nodes_by_subtype"], sort_keys=True)),
+            ("akmon_edges_by_type", json.dumps(counts["edges_by_type"], sort_keys=True)),
+            ("generation", str(counts["generation_id"])),
+        ]
+        with pg.cursor() as cur:
+            cur.executemany(
+                """
+                INSERT INTO verso_serve.meta (key, value) VALUES (%s, %s)
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+                """,
+                meta_pairs,
+            )
+        _refresh_config_cache(pg)
+        pg.commit()
+
+
+def project_from_akmon_generation(
+    akmon_dsn: str,
+    verso_dsn: str,
+    *,
+    generation_id: str | None = None,
+    branch: str = "default",
+    verify_only: bool = False,
+) -> dict[str, Any]:
+    """Project verso_serve tables strictly from a pinned published Akmon generation."""
+    from okg.substrate.graph_store import ChronosGraphStore
+
     t0 = time.monotonic()
-    wanted = subtypes or list(SUBTYPE_TO_KIND.keys())
-    counts: dict[str, int] = {"scanned": 0, "projected": 0, "skipped": 0}
-
-    with psycopg.connect(akmon_dsn, row_factory=dict_row) as src_pg:
-        sql = """
-            SELECT n.node_id, n.node_type AS subtype, n.attrs
-            FROM okg.nodes n
-            WHERE n.generation_id = %s AND n.node_type = ANY(%s)
-        """
-        params: list[Any] = [generation, wanted]
-        if limit > 0:
-            sql += " LIMIT %s"
-            params.append(limit)
-
-        rows = src_pg.execute(sql, params)
-        if dry_run:
-            for row in rows:
-                counts["scanned"] += 1
-                rec = project_node_to_verso_record(row["node_id"], row["subtype"], row["attrs"] or {})
-                if rec:
-                    counts["projected"] += 1
-                else:
-                    counts["skipped"] += 1
-            print(f"[project-akmon dry-run] {counts} in {time.monotonic()-t0:.1f}s")
+    store = ChronosGraphStore.connect(akmon_dsn, backend="interval", ensure_schema=False)
+    try:
+        gen_id = resolve_published_generation(store, generation_id, branch=branch)
+        counts = inspect_generation_counts(store, gen_id, branch=branch)
+        print(
+            f"[project-akmon] Checked out published Akmon generation {gen_id}: "
+            f"{counts['nodes_total']:,} nodes, {counts['edges_total']:,} edges",
+            flush=True,
+        )
+        if verify_only:
+            stamp_akmon_metadata(verso_dsn, counts)
             return counts
 
-        with psycopg.connect(verso_dsn, autocommit=False) as dst_pg:
-            for row in rows:
-                counts["scanned"] += 1
-                rec = project_node_to_verso_record(row["node_id"], row["subtype"], row["attrs"] or {})
-                if rec is None:
-                    counts["skipped"] += 1
-                    continue
-                dst_pg.execute(
-                    """
-                    INSERT INTO verso_serve.records (id, kind, kind_label, title, artist, source, thumb, has_image, picture_file, body, search_vec)
-                    VALUES (%s, %s, %s, %s, %s, %s::jsonb, NULL, FALSE, '', %s::jsonb, to_tsvector('simple', %s))
-                    ON CONFLICT (id) DO UPDATE SET
-                        kind = EXCLUDED.kind, kind_label = EXCLUDED.kind_label,
-                        title = EXCLUDED.title, artist = EXCLUDED.artist,
-                        source = EXCLUDED.source, body = EXCLUDED.body, search_vec = EXCLUDED.search_vec
-                    """,
-                    (
-                        rec["id"], rec["kind"], rec["kind_label"], rec["title"], rec["artist"],
-                        json.dumps(rec["source"], ensure_ascii=False),
-                        json.dumps(rec["body"], ensure_ascii=False),
-                        rec["search_text"],
-                    ),
+        with store.checkout_generation(gen_id, branch=branch) as session:
+            with psycopg.connect(verso_dsn, autocommit=False) as pg:
+                pg.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
+                pg.commit()
+
+                # 1. Places
+                place_rows = session.query(
+                    "SELECT attrs FROM okg.graph_nodes WHERE subtype = 'ProvenancePlace'"
                 )
-                dst_pg.execute(
+                if place_rows:
+                    pg.execute("TRUNCATE verso_serve.places")
+                    with pg.cursor().copy(
+                        "COPY verso_serve.places (id, name, lat, lon, country, kind, qid, note) FROM STDIN"
+                    ) as cp:
+                        for row in place_rows:
+                            a = _parse_json(row["attrs"], {})
+                            cp.write_row((
+                                str(a.get("place_id") or ""),
+                                str(a.get("name") or ""),
+                                _float_or_zero(a.get("lat")),
+                                _float_or_zero(a.get("lon")),
+                                str(a.get("country") or ""),
+                                str(a.get("place_kind") or ""),
+                                a.get("qid") or None,
+                                a.get("note") or None,
+                            ))
+                    pg.commit()
+
+                # 2. Authorities & Labels
+                auth_rows = session.query(
+                    "SELECT attrs FROM okg.graph_nodes WHERE subtype = 'AuthorityEntity'"
+                )
+                if auth_rows:
+                    pg.execute("TRUNCATE verso_serve.authority_labels, verso_serve.authorities CASCADE")
+                    label_rows: list[tuple[str, str, str, str, str, str]] = []
+                    seen_lbl: set[tuple[str, str, str, str]] = set()
+                    with pg.cursor().copy(
+                        "COPY verso_serve.authorities (scheme, external_id, entity_class, preferred_label, canonical_uri, release_id, source_uri, rights, redirect_to) FROM STDIN"
+                    ) as cp:
+                        for row in auth_rows:
+                            a = _parse_json(row["attrs"], {})
+                            sc, eid = str(a.get("scheme") or ""), str(a.get("external_id") or "")
+                            plbl = str(a.get("preferred_label") or eid)
+                            cp.write_row((
+                                sc, eid, str(a.get("entity_class") or "concept"), plbl,
+                                str(a.get("canonical_uri") or ""), str(a.get("release_id") or ""),
+                                str(a.get("source_uri") or ""), str(a.get("rights") or ""),
+                                a.get("redirect_to") or None,
+                            ))
+                            alts = _parse_json(a.get("alt_labels_json"), [])
+                            if not alts:
+                                alts = [{"language": "en", "label": plbl, "kind": "preferred"}]
+                            for alt in alts:
+                                lbl = str(alt.get("label") or "")
+                                lang = str(alt.get("language") or "en")
+                                norm = normalize_label(lbl)
+                                if norm and (sc, eid, lang, norm) not in seen_lbl:
+                                    seen_lbl.add((sc, eid, lang, norm))
+                                    label_rows.append((sc, eid, lang, lbl, norm, str(alt.get("kind") or "alt")))
+                    if label_rows:
+                        with pg.cursor().copy(
+                            "COPY verso_serve.authority_labels (scheme, external_id, language, label, normalized_label, label_kind) FROM STDIN"
+                        ) as cp:
+                            for lr in label_rows:
+                                cp.write_row(lr)
+                    pg.commit()
+
+                # 3. Legal Frameworks & Passages
+                lf_rows = session.query("SELECT attrs FROM okg.graph_nodes WHERE subtype = 'LegalFramework'")
+                lp_rows = session.query("SELECT attrs FROM okg.graph_nodes WHERE subtype = 'LegalPassage'")
+                if lf_rows:
+                    pg.execute("TRUNCATE verso_serve.legal_passages, verso_serve.legal_documents CASCADE")
+                    with pg.cursor().copy(
+                        "COPY verso_serve.legal_documents (id, title, jurisdiction, effective_from, effective_to, citation, summary, source_url, rights, status) FROM STDIN"
+                    ) as cp:
+                        for row in lf_rows:
+                            a = _parse_json(row["attrs"], {})
+                            cp.write_row((
+                                str(a.get("doc_id") or ""), str(a.get("title") or ""),
+                                str(a.get("jurisdiction") or ""), str(a.get("effective_from") or ""),
+                                a.get("effective_to") or None, str(a.get("citation") or ""),
+                                str(a.get("summary") or ""), str(a.get("source_url") or ""),
+                                str(a.get("rights") or ""), str(a.get("status") or "historical"),
+                            ))
+                    with pg.cursor().copy(
+                        "COPY verso_serve.legal_passages (id, document_id, section_ref, heading, excerpt, language, effective_from, effective_to) FROM STDIN"
+                    ) as cp:
+                        for row in lp_rows:
+                            a = _parse_json(row["attrs"], {})
+                            cp.write_row((
+                                str(a.get("passage_id") or ""), str(a.get("doc_id") or ""),
+                                str(a.get("section_ref") or ""), str(a.get("heading") or ""),
+                                str(a.get("excerpt") or ""), str(a.get("language") or "en"),
+                                a.get("effective_from") or None, a.get("effective_to") or None,
+                            ))
+                    pg.commit()
+
+                # 4. Typed record_links directly from Akmon edges
+                rl_rows = session.query(
                     """
-                    INSERT INTO verso_serve.works (
-                        id, is_work, title, artist, primary_kind, kind_label, record_ids, source_kinds, search_vec
+                    SELECT src, dst, edge_type, attrs
+                    FROM okg.graph_edges
+                    WHERE edge_type IN (
+                        'same_munich_number', 'same_wikidata_qid', 'same_mnr_number',
+                        'same_linz_number', 'same_err_number', 'same_nk_number', 'same_goering_number'
                     )
-                    VALUES (%s, TRUE, %s, %s, %s, %s, ARRAY[%s], ARRAY[%s], to_tsvector('simple', %s))
-                    ON CONFLICT (id) DO UPDATE SET
-                        title = EXCLUDED.title, artist = EXCLUDED.artist, search_vec = EXCLUDED.search_vec
-                    """,
-                    (
-                        rec["id"], rec["title"], rec["artist"], rec["kind"], rec["kind_label"],
-                        rec["id"], rec["kind"], rec["search_text"],
-                    ),
+                    """
                 )
-                counts["projected"] += 1
-                if counts["projected"] % 1000 == 0:
-                    dst_pg.commit()
-            _refresh_config_cache(dst_pg)
-            dst_pg.commit()
-    print(f"[project-akmon] {counts} in {time.monotonic()-t0:.1f}s")
-    return counts
+                if rl_rows:
+                    pg.execute("TRUNCATE verso_serve.record_links")
+                    with pg.cursor().copy(
+                        "COPY verso_serve.record_links (id, a, b, link_type, identifier_kind, identifier_value, tier, disputed, why) FROM STDIN"
+                    ) as cp:
+                        for row in rl_rows:
+                            a = _parse_json(row["attrs"], {})
+                            cp.write_row((
+                                str(a.get("link_id") or f"lnk:{row['src']}|{row['dst']}|{row['edge_type']}"),
+                                str(row["src"]).removeprefix("provrec:"),
+                                str(row["dst"]).removeprefix("provrec:"),
+                                str(row["edge_type"]),
+                                str(a.get("identifier_kind") or ""),
+                                str(a.get("identifier_value") or ""),
+                                str(a.get("tier") or ""),
+                                str(a.get("disputed") or "").lower() == "true",
+                                str(a.get("why") or ""),
+                            ))
+                    pg.commit()
+
+                # 5. Authority links directly from Akmon edges
+                al_rows = session.query(
+                    "SELECT src, dst, attrs FROM okg.graph_edges WHERE edge_type = 'linked_to_authority'"
+                )
+                if al_rows:
+                    pg.execute("TRUNCATE verso_serve.authority_links")
+                    with pg.cursor().copy(
+                        "COPY verso_serve.authority_links (id, scheme, external_id, target_type, target_id, relation, basis, source_ref) FROM STDIN"
+                    ) as cp:
+                        for idx, row in enumerate(al_rows):
+                            a = _parse_json(row["attrs"], {})
+                            src = str(row["src"])
+                            dst_parts = str(row["dst"]).split(":", 2)
+                            if len(dst_parts) != 3:
+                                continue
+                            _, sc, eid = dst_parts
+                            if src.startswith("provplace:"):
+                                ttype, tid = "place", src.removeprefix("provplace:")
+                            elif src.startswith("provactor:"):
+                                ttype, tid = "actor", src.removeprefix("provactor:")
+                            else:
+                                ttype, tid = "record", src.removeprefix("provrec:")
+                            cp.write_row((
+                                f"alink:{idx}:{sc}:{eid}:{tid[:40]}",
+                                sc, eid, ttype, tid,
+                                str(a.get("relation") or "exactMatch"),
+                                str(a.get("basis") or ""),
+                                str(a.get("source_ref") or ""),
+                            ))
+                    pg.commit()
+
+        stamp_akmon_metadata(verso_dsn, counts)
+        print(f"[project-akmon] Projected & stamped Akmon generation {gen_id} in {time.monotonic()-t0:.1f}s", flush=True)
+        return counts
+    finally:
+        store.close()
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Project Akmon published provenance nodes directly into Verso PostgreSQL.")
-    parser.add_argument("--akmon-dsn", required=True, help="Read-only Akmon PostgreSQL DSN")
-    parser.add_argument("--verso-dsn", required=True, help="Target Verso PostgreSQL DSN")
-    parser.add_argument("--generation", required=True, help="Published Akmon generation ID to project")
-    parser.add_argument("--subtypes", default="", help="Optional comma-separated subtypes (default: all supported)")
-    parser.add_argument("--limit", type=int, default=0, help="Optional row limit for smoke runs")
-    parser.add_argument("--dry-run", action="store_true", help="Validate projection without writing")
+    parser = argparse.ArgumentParser(description="Materialize verso_serve strictly from a published Akmon generation.")
+    parser.add_argument("--akmon-dsn", required=True, help="PostgreSQL DSN holding the Akmon Chronos graph")
+    parser.add_argument("--verso-dsn", required=True, help="PostgreSQL DSN holding verso_serve")
+    parser.add_argument("--generation", default=None, help="Explicit Akmon published generation ID (defaults to latest)")
+    parser.add_argument("--branch", default="default")
+    parser.add_argument("--verify-only", action="store_true", help="Only verify the published generation counts and stamp verso_serve.meta")
     args = parser.parse_args()
-    subtypes = [s.strip() for s in args.subtypes.split(",") if s.strip()] or None
-    project_from_akmon(args.akmon_dsn, args.verso_dsn, args.generation, subtypes=subtypes, limit=args.limit, dry_run=args.dry_run)
+
+    res = project_from_akmon_generation(
+        args.akmon_dsn,
+        args.verso_dsn,
+        generation_id=args.generation,
+        branch=args.branch,
+        verify_only=args.verify_only,
+    )
+    print(json.dumps(res, indent=2))
 
 
 if __name__ == "__main__":

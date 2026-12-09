@@ -1,0 +1,146 @@
+id: https://mitdbg.github.io/verso/schemas/verso_kb_links
+name: verso_kb_links
+title: Verso Provenance Knowledge Base Edge Narrowings
+description: >-
+  Authorized edge triples for the Verso provenance knowledge base in Akmon.
+prefixes:
+  linkml: https://w3id.org/linkml/
+  okg: https://palimpzest.mit.edu/okg/
+  verso: https://mitdbg.github.io/verso/ontology/
+default_range: string
+imports:
+- linkml:types
+
+classes:
+  EdgeNarrowings:
+    description: |-
+      Authorized edge triples for the Verso provenance knowledge base.
+    annotations:
+      okg_edge_narrowings: 'true'
+      okg_relation_kind:
+        contains: contains
+        work_includes_record: contains
+        record_has_stop: contains
+        passage_of_framework: references
+        stop_at_place: references
+        claim_documented_in: references
+        actor_participates_in: references
+        linked_to_authority: references
+        finding_references_record: references
+        same_munich_number: references
+        same_wikidata_qid: references
+        same_mnr_number: references
+        same_linz_number: references
+        same_err_number: references
+        same_nk_number: references
+        same_goering_number: references
+        record_twin: references
+    attributes:
+      work_includes_record:
+        description: A clustered ProvenanceWork includes this ProvenanceRecord.
+        annotations:
+          edge_archetype: work_includes_record
+          src_subtypes: ProvenanceWork
+          dst_subtypes: ProvenanceRecord
+      record_has_stop:
+        description: A ProvenanceRecord states this ordered ProvenanceStop.
+        annotations:
+          edge_archetype: record_has_stop
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceStop
+      stop_at_place:
+        description: A placed ProvenanceStop resolves to this canonical ProvenancePlace.
+        annotations:
+          edge_archetype: stop_at_place
+          src_subtypes: ProvenanceStop
+          dst_subtypes: ProvenancePlace
+      claim_documented_in:
+        description: A source-attributed EventClaim is documented in this ProvenanceRecord.
+        annotations:
+          edge_archetype: claim_documented_in
+          src_subtypes: EventClaim
+          dst_subtypes: ProvenanceRecord
+      actor_participates_in:
+        description: A ProvenanceActor participates in this EventClaim under a source-stated role.
+        annotations:
+          edge_archetype: actor_participates_in
+          src_subtypes: ProvenanceActor
+          dst_subtypes: EventClaim
+      place_linked_to_authority:
+        description: A ProvenancePlace links to a canonical AuthorityEntity (e.g. TGN/Wikidata).
+        annotations:
+          edge_archetype: linked_to_authority
+          src_subtypes: ProvenancePlace
+          dst_subtypes: AuthorityEntity
+      actor_linked_to_authority:
+        description: A ProvenanceActor links to a canonical AuthorityEntity (e.g. ULAN/GND).
+        annotations:
+          edge_archetype: linked_to_authority
+          src_subtypes: ProvenanceActor
+          dst_subtypes: AuthorityEntity
+      record_linked_to_authority:
+        description: A ProvenanceRecord links to a canonical AuthorityEntity (e.g. ULAN/AAT).
+        annotations:
+          edge_archetype: linked_to_authority
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: AuthorityEntity
+      passage_of_framework:
+        description: A LegalPassage belongs to its parent LegalFramework.
+        annotations:
+          edge_archetype: passage_of_framework
+          src_subtypes: LegalPassage
+          dst_subtypes: LegalFramework
+      finding_references_record:
+        description: A ConcordFinding references a ProvenanceRecord.
+        annotations:
+          edge_archetype: finding_references_record
+          src_subtypes: ConcordFinding
+          dst_subtypes: ProvenanceRecord
+      record_same_munich_number:
+        description: Two ProvenanceRecords share a normalized Munich CCP number (disputed attribute marks Concord conflicts kept unmerged).
+        annotations:
+          edge_archetype: same_munich_number
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_same_wikidata_qid:
+        description: Two ProvenanceRecords state the same Wikidata QID.
+        annotations:
+          edge_archetype: same_wikidata_qid
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_same_mnr_number:
+        description: Two ProvenanceRecords share a normalized French MNR number.
+        annotations:
+          edge_archetype: same_mnr_number
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_same_linz_number:
+        description: Two ProvenanceRecords share a normalized Sonderauftrag Linz number.
+        annotations:
+          edge_archetype: same_linz_number
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_same_err_number:
+        description: Two ProvenanceRecords share a normalized ERR or M-Aktion inventory number.
+        annotations:
+          edge_archetype: same_err_number
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_same_nk_number:
+        description: Two ProvenanceRecords share a normalized Dutch NK number.
+        annotations:
+          edge_archetype: same_nk_number
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_same_goering_number:
+        description: Two ProvenanceRecords share a normalized Göring RM inventory number.
+        annotations:
+          edge_archetype: same_goering_number
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_twin:
+        description: Two ProvenanceRecords are confirmed archival twins (e.g. front/back card or duplicate microfilm).
+        annotations:
+          edge_archetype: record_twin
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord

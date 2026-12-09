@@ -96,3 +96,68 @@ sources:
     publication_mode: published_generation
     params:
       data_root: ${PROVENANCE_DATA_ROOT}
+
+  knoedler:
+    module: provenance_sources.open_kb_sources
+    class: KnoedlerSource
+    ownership_id: provenance.knoedler
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [record_id]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      raw_root: ${PROVENANCE_RAW_RECORDS_ROOT}
+
+  belgium_looted:
+    module: provenance_sources.open_kb_sources
+    class: BelgiumLootedSource
+    ownership_id: provenance.belgium_looted
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [record_id]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      raw_root: ${PROVENANCE_RAW_RECORDS_ROOT}
+
+  agorha:
+    module: provenance_sources.open_kb_sources
+    class: AgorhaSource
+    ownership_id: provenance.agorha
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [record_id]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      raw_root: ${PROVENANCE_RAW_RECORDS_ROOT}
+
+  mkg_hamburg:
+    module: provenance_sources.open_kb_sources
+    class: MkgHamburgSource
+    ownership_id: provenance.mkg_hamburg
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [record_id]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      raw_root: ${PROVENANCE_RAW_RECORDS_ROOT}
+
+  reference_kb:
+    module: provenance_sources.open_kb_sources
+    class: ReferenceKbSource
+    ownership_id: provenance.reference_kb
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [authority]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      reference_dir: ${manifest_dir}/reference

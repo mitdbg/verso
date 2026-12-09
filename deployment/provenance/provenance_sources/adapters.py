@@ -34,7 +34,9 @@ def load_pack(pack_path: Any) -> Any:
 
 def concord_options(deployment_dir: Path) -> dict[str, Any]:
     raw = yaml.safe_load((deployment_dir / "deployment.yaml").read_text(encoding="utf-8"))
-    return dict(raw["concord"]["options"])
+    if "concord" in raw:
+        return dict(raw["concord"]["options"])
+    return dict(raw["modules_config"]["wartime_provenance"]["options"])
 
 
 def _token(run: SourceRun, probe: ContentHashProbe, hashes: dict[str, str]) -> SourceRun:
