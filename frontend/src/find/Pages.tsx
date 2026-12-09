@@ -41,7 +41,7 @@ export function StartPage() {
   const config = useConfig();
   const differ = useLoad<FilterAnswer>("start-differ", s => works.filter({ ...NONE, differ: "1" }, { sort: "featured", desc: false, offset: 0, limit: 1 }, s));
   const showcase = useLoad<MatchQueuePage>("start-showcase", s => provenance.matchQueue({ kind: "visual_candidate", decision: "all", q: "", offset: 0, limit: 6 }, s));
-  const gallery = useLoad<FilterAnswer>("start-gallery", s => works.filter({ ...NONE, pic: "1" }, { sort: "featured", desc: false, offset: 0, limit: 4 }, s));
+  const gallery = useLoad<FilterAnswer>("start-gallery", s => works.filter({ ...NONE, pic: "1", src: "museum" }, { sort: "featured", desc: false, offset: 0, limit: 4 }, s));
   const [plateIdx, setPlateIdx] = useState(0);
   const [typed, setTyped] = useState("");
   const [focused, setFocused] = useState(false);
@@ -96,7 +96,11 @@ export function StartPage() {
                     src={provenance.imageUrl(featuredPair.a.picture_file!)}
                     alt={featuredPair.a.title}
                   />
-                  <figcaption>Munich CCP · {featuredPair.a.source?.ref || "Archival photo"}</figcaption>
+                  <figcaption>
+                    {featuredPair.a.source?.ref
+                      ? featuredPair.a.source.ref.replace(/^Munich photo,\s*number\s*/i, "Munich CCP · #")
+                      : "Munich CCP · Archival photo"}
+                  </figcaption>
                 </figure>
                 <figure className="pv-diptych-frame is-b">
                   <img
@@ -176,22 +180,21 @@ export function StartPage() {
       <section className="pv-gallery-band" aria-labelledby="home-gallery-heading">
         <div className="pv-home-wrap">
           <div className="pv-section-head">
-            <h2 id="home-gallery-heading">From the Archive · Multi-Source Dossiers</h2>
+            <h2 id="home-gallery-heading">From the Collections</h2>
             <a className="pv-section-link" href={findUrl(EMPTY_FIND)}>Explore all works →</a>
           </div>
           <div className="pv-wall">
             {galleryWorks.map(w => {
               const artist = nameOf(w);
-              const nSources = w.source?.length ?? 1;
               return (
                 <a key={w.id} className="pv-wall-item" href={fileUrl(w.id)}>
                   <figure className="pv-wall-mat">
                     <img src={provenance.imageUrl(w.picture!)} alt={w.title} loading="lazy" />
                   </figure>
                   <div className="pv-wall-caption">
-                    <span className="pv-wall-kicker">{nSources} archives · {fmt(w.records.length)} records</span>
+                    <span className="pv-wall-kicker">{w.place || "Museum Collection"}</span>
                     <strong>{w.title || "Untitled"}</strong>
-                    <span>{[artist.name || "Unattributed", w.place].filter(Boolean).join(" · ")}</span>
+                    <span>{artist.name || "Unattributed"}</span>
                   </div>
                 </a>
               );
