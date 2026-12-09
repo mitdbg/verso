@@ -20,11 +20,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, Optional
 
-from okg.substrate.library.sources.document_versions import (
-    DocumentBlock,
-    DocumentValue,
-    DocumentVersion,
-)
+try:
+    from okg.substrate.library.sources.document_versions import (
+        DocumentBlock,
+        DocumentValue,
+        DocumentVersion,
+    )
+except ImportError:  # pragma: no cover - allows standalone HTML parsing without akmon installed
+    DocumentBlock = DocumentValue = DocumentVersion = Any  # type: ignore[assignment,misc]
 
 USER_AGENT = os.environ.get("VERSO_USER_AGENT", "Verso research (https://github.com/mitdbg/verso)")
 LOSTART_BASE = "https://www.lostart.de"
@@ -39,6 +42,64 @@ LOSTART_CLAIM_LABEL = (
 )
 
 _CM_PAIR = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:cm)?\s*[×xX]\s*(\d+(?:[.,]\d+)?)\s*(?:cm)?", re.I)
+_ARTICLE_RE = re.compile(r"(?is)<article\b[^>]*class=\"[^\"]*teaser[^\"]*\"[^>]*>(.*?)</article>")
+_HREF_ID_RE = re.compile(r"href=\"(/de/(verlust|fund)/objekt/[^\"]+/(\d+))\"", re.I)
+_H3_TITLE_RE = re.compile(r"(?is)<h3[^>]*>(.*?)</h3>")
+_REPORT_TYPE_RE = re.compile(r"(?is)field--name-field-report-type[^>]*>(.*?)</div>")
+_INLINE_FIELD_RE = re.compile(
+    r"(?is)<div class=\"field__label\"[^>]*>(.*?)</div>\s*<div class=\"field__item\"[^>]*>(.*?)</div>"
+)
+_STATUS_TAG_RE = re.compile(r"(?is)<div class=\"overlay-tag[^\"]*\"[^>]*>(.*?)</div>")
+
+
+def _strip_tags(raw: str) -> str:
+    import html as _html
+
+    return " ".join(_html.unescape(re.sub(r"(?s)<[^>]+>", " ", raw)).split()).strip()
+
+
+def parse_lostart_search_html(page: str) -> list[dict[str, Any]]:
+    """Parse live ``lostart.de/de/suche`` Drupal search HTML into normalized Lost Art records."""
+    out: list[dict[str, Any]] = []
+    for art in _ARTICLE_RE.findall(page or ""):
+        m_href = _HREF_ID_RE.search(art)
+        if not m_href:
+            continue
+        rel_url, kind_slug, la_id = m_href.group(1), m_href.group(2).lower(), m_href.group(3)
+        m_title = _H3_TITLE_RE.search(art)
+        m_type = _REPORT_TYPE_RE.search(art)
+        m_status = _STATUS_TAG_RE.search(art)
+
+        raw: dict[str, Any] = {
+            "lostart_id": la_id,
+            "type": _strip_tags(m_type.group(1)) if m_type else ("Fundmeldung" if kind_slug == "fund" else "Suchmeldung"),
+            "title": _strip_tags(m_title.group(1)) if m_title else None,
+            "source_url": f"{LOSTART_BASE}{rel_url}",
+        }
+        status_txt = _strip_tags(m_status.group(1)) if m_status else None
+        for raw_label, raw_val in _INLINE_FIELD_RE.findall(art):
+            label = _strip_tags(raw_label).lower()
+            val = _strip_tags(raw_val)
+            if not val:
+                continue
+            if "hersteller" in label or "künstler" in label:
+                raw.setdefault("artist", val)
+            elif "objektart" in label:
+                raw.setdefault("object_type", val)
+            elif "datierung" in label:
+                raw.setdefault("date_created", val)
+            elif "maße" in label:
+                raw.setdefault("dimensions", val)
+            elif "institution" in label or "meldende" in label:
+                raw.setdefault("reporter", val)
+            elif "provenienz" in label:
+                raw.setdefault("provenance", val)
+        rec = parse_lostart_record(raw)
+        if rec is not None:
+            if status_txt:
+                rec["status_tag"] = status_txt
+            out.append(rec)
+    return out
 
 
 def parse_lostart_record(raw: Mapping[str, Any]) -> Optional[dict[str, Any]]:

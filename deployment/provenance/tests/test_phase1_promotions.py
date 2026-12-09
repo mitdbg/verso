@@ -215,3 +215,30 @@ def test_lostart_de_parser_and_versions():
     assert p0["height_cm"] == "65.5"
     assert p0["width_cm"] == "52"
     assert "researcher to read" in p0["claim_label"]
+
+
+def test_lostart_search_html_parser():
+    sample_html = """
+    <article class="teaser teaser--image-left background-secondary">
+      <div class="teaser__image relative">
+        <a href="/de/verlust/objekt/rembrandts-vater/57219"></a>
+        <div class="overlay-tag font-h4">restituiert</div>
+      </div>
+      <div class="teaser__title">
+        <div class="field field--name-field-report-type field--label-hidden">Suchmeldung</div>
+        <h3 class="heading"><a href="/de/verlust/objekt/rembrandts-vater/57219"><span>Rembrandts Vater</span></a></h3>
+      </div>
+      <div class="teaser__text">
+        <div class="field__label">Hersteller/Künstler:in</div><div class="field__item">Dou, Gerrit (Kopie nach)</div>
+        <div class="field__label">Objektart</div><div class="field__item">Malerei (allgemein)</div>
+      </div>
+    </article>
+    """
+    recs = lostart_de.parse_lostart_search_html(sample_html)
+    assert len(recs) == 1
+    assert recs[0]["lostart_id"] == "57219"
+    assert recs[0]["record_type"] == "search"
+    assert recs[0]["title_verbatim"] == "Rembrandts Vater"
+    assert recs[0]["artist_verbatim"] == "Dou, Gerrit (Kopie nach)"
+    assert recs[0]["object_type_verbatim"] == "Malerei (allgemein)"
+    assert recs[0]["status_tag"] == "restituiert"

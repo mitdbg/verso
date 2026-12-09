@@ -15,7 +15,10 @@ import re
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, Optional
 
-from okg.substrate.library.sources.document_versions import DocumentBlock, DocumentValue, DocumentVersion
+try:
+    from okg.substrate.library.sources.document_versions import DocumentBlock, DocumentValue, DocumentVersion
+except ImportError:  # pragma: no cover - allows standalone IIIF parsing without akmon installed
+    DocumentBlock = DocumentValue = DocumentVersion = Any  # type: ignore[assignment,misc]
 
 HEIDELBERG_BASE = "https://digi.ub.uni-heidelberg.de/diglit/"
 HEIDELBERG_TERMS = (
