@@ -101,36 +101,58 @@ def create_app(
     edge: EdgeSettings | None = None,
     findings: Any = _FROM_ENV,
     provenance_chat: Any = _FROM_ENV,
+    pg_dsn: Any = _FROM_ENV,
 ) -> FastAPI:
     """Build the Verso FastAPI application."""
     edge = EdgeSettings.from_env() if edge is None else edge
     finding_settings: PF.Settings | None = PF.Settings.from_env() if findings is _FROM_ENV else findings
-    finding_store = PF.FindingsStore(finding_settings) if finding_settings is not None else None
-    workbench_settings = W.Settings.from_env(finding_settings.root) if finding_settings is not None else None
-    record_store = W.RecordStore(workbench_settings.records) if workbench_settings is not None else None
-    notes_store = (
-        W.NotesStore(workbench_settings.notes)
-        if workbench_settings is not None and workbench_settings.notes is not None
-        else None
-    )
-    ocr_review_store = (
-        OCR.OcrReviewStore(workbench_settings.notes)
-        if workbench_settings is not None and workbench_settings.notes is not None
-        else None
-    )
-    place_store = (
-        PM.PlaceStore(finding_settings.root / "places.sqlite", record_store)
-        if finding_settings is not None and record_store is not None
-        else None
-    )
-    work_index = (
-        WK.WorkIndex(place_store, record_store, reader=RD.Reader(finding_settings.root))
-        if place_store is not None and record_store is not None and finding_settings is not None
-        else None
-    )
+    resolved_pg_dsn: str | None = None
+    if pg_dsn is _FROM_ENV:
+        resolved_pg_dsn = (os.environ.get("VERSO_PG_DSN") or "").strip() or None
+    elif pg_dsn:
+        resolved_pg_dsn = str(pg_dsn).strip() or None
+
+    pg_db: Any = None
+    backend_kind = "sqlite"
+    if resolved_pg_dsn is not None and findings is _FROM_ENV:
+        from . import pg_store as PG
+
+        backend_kind = "postgres"
+        pg_db = PG.PgDatabase(resolved_pg_dsn)
+        images_root = (finding_settings.root / "images") if finding_settings is not None else None
+        finding_store: Any = PG.PgFindingsStore(pg_db, images_root=images_root)
+        record_store: Any = PG.PgRecordStore(pg_db)
+        notes_store: Any = PG.PgNotesStore(pg_db)
+        ocr_review_store: Any = PG.PgOcrReviewStore(pg_db)
+        place_store: Any = PG.PgPlaceStore(pg_db, record_store)
+        work_index: Any = PG.PgWorkIndex(pg_db, place_store, record_store)
+    else:
+        finding_store = PF.FindingsStore(finding_settings) if finding_settings is not None else None
+        workbench_settings = W.Settings.from_env(finding_settings.root) if finding_settings is not None else None
+        record_store = W.RecordStore(workbench_settings.records) if workbench_settings is not None else None
+        notes_store = (
+            W.NotesStore(workbench_settings.notes)
+            if workbench_settings is not None and workbench_settings.notes is not None
+            else None
+        )
+        ocr_review_store = (
+            OCR.OcrReviewStore(workbench_settings.notes)
+            if workbench_settings is not None and workbench_settings.notes is not None
+            else None
+        )
+        place_store = (
+            PM.PlaceStore(finding_settings.root / "places.sqlite", record_store)
+            if finding_settings is not None and record_store is not None
+            else None
+        )
+        work_index = (
+            WK.WorkIndex(place_store, record_store, reader=RD.Reader(finding_settings.root))
+            if place_store is not None and record_store is not None and finding_settings is not None
+            else None
+        )
 
     def warm_works() -> None:
-        if work_index is None or not work_index.available():
+        if pg_db is not None or work_index is None or not work_index.available():
             return
         try:
             work_index.year(2026)
@@ -141,9 +163,13 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        if work_index is not None and work_index.available():
+        if pg_db is None and work_index is not None and work_index.available():
             threading.Thread(target=warm_works, name="verso-works", daemon=True).start()
-        yield
+        try:
+            yield
+        finally:
+            if pg_db is not None:
+                pg_db.close()
 
     app = FastAPI(title="Verso Art Provenance", lifespan=lifespan)
     app.add_middleware(Edge, settings=edge)
@@ -177,6 +203,7 @@ def create_app(
                 generation = ""
         return {
             "app": "verso",
+            "backend": backend_kind,
             "generation": generation,
             "provenance_findings": finding_store is not None,
             "provenance_records": record_store is not None and record_store.available(),

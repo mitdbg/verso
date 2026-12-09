@@ -47,6 +47,9 @@ def build_place_network(
     if not place_store.available() or not record_store.available():
         return {"nodes": [], "edges": [], "summary": {"nodes": 0, "edges": 0, "records": 0}}
 
+    if getattr(place_store, "is_pg", False):
+        return place_store.network(y0=y0, y1=y1, layer=layer, kind=kind, limit=limit)  # type: ignore[attr-defined]
+
     cache_key = (y0, y1, layer or "", kind or "", limit)
     net_cache: dict[tuple[Any, ...], dict[str, Any]] | None = getattr(place_store, "_network_cache", None)
     if net_cache is None:

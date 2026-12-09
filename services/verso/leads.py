@@ -117,7 +117,8 @@ def find_candidate_leads(
                 existing["tier"] = tier
 
     # Tier 1: Shared normalized wartime / archive identifiers
-    db = records.db()
+    use_pg_num = hasattr(records, "records_by_number")
+    db = None if use_pg_num else records.db()
     stated_numbers = (file_data.get("numbers") or {}).get("stated") or []
     seen_num_queries: set[tuple[str, str]] = set()
     for num in stated_numbers:
@@ -129,12 +130,15 @@ def find_candidate_leads(
         if (kind, norm) in seen_num_queries:
             continue
         seen_num_queries.add((kind, norm))
-        rows = db.execute(
-            "select r.* from numbers n join records r on r.id = n.record_id where n.kind = ? and n.norm = ? limit 25",
-            (kind, norm),
-        ).fetchall()
-        for r in rows:
-            row_dict = records.row(r)
+        if use_pg_num:
+            matched_rows = records.records_by_number(kind, norm, limit=25)  # type: ignore[attr-defined]
+        else:
+            raw_rows = db.execute(  # type: ignore[union-attr]
+                "select r.* from numbers n join records r on r.id = n.record_id where n.kind = ? and n.norm = ? limit 25",
+                (kind, norm),
+            ).fetchall()
+            matched_rows = [records.row(r) for r in raw_rows]
+        for row_dict in matched_rows:
             register(
                 row_dict,
                 tier="shared_identifier",
