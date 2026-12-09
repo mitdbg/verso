@@ -318,11 +318,12 @@ CREATE TABLE IF NOT EXISTS verso_serve.record_links (
     link_type TEXT NOT NULL CHECK (link_type IN (
         'same_wikidata_qid', 'same_mnr_number', 'same_munich_number',
         'same_linz_number', 'same_nk_number', 'same_err_number',
-        'same_goering_number', 'ruling_cites_number', 'same_accession'
+        'same_goering_number', 'ruling_cites_number', 'same_accession',
+        'candidate_match', 'visual_candidate'
     )),
     identifier_kind TEXT NOT NULL,
     identifier_value TEXT NOT NULL,
-    tier TEXT NOT NULL CHECK (tier IN ('exact_authority', 'exact_wartime_number', 'cited_reference')),
+    tier TEXT NOT NULL CHECK (tier IN ('exact_authority', 'exact_wartime_number', 'cited_reference', 'candidate_review', 'visual_review')),
     disputed BOOLEAN NOT NULL DEFAULT FALSE,
     why TEXT NOT NULL,
     UNIQUE (a, b, link_type, identifier_value)

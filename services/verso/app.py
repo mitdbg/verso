@@ -1050,6 +1050,13 @@ def create_app(
         from .chat import routes as chat_routes
         try:
             provenance_cfg = chat_routes.ChatConfig.provenance_from_env()
+            if provenance_cfg.generation is None and pg_db is not None and os.environ.get("ATLAS_PROVENANCE_MCP_URL"):
+                with pg_db.pool.connection() as conn:
+                    mrow = conn.execute(
+                        "SELECT value FROM verso_serve.meta WHERE key = 'akmon_generation_id'"
+                    ).fetchone()
+                    if mrow and mrow["value"]:
+                        provenance_cfg = replace(provenance_cfg, generation=str(mrow["value"]))
         except Exception:
             logging.getLogger("uvicorn.error").exception(
                 "ask: the Art provenance Ask settings could not be read; it stays off"

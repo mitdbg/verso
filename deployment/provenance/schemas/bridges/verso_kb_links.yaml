@@ -35,6 +35,8 @@ classes:
         same_nk_number: references
         same_goering_number: references
         record_twin: references
+        candidate_match: references
+        visual_candidate: references
     attributes:
       work_includes_record:
         description: A clustered ProvenanceWork includes this ProvenanceRecord.
@@ -142,5 +144,17 @@ classes:
         description: Two ProvenanceRecords are confirmed archival twins (e.g. front/back card or duplicate microfilm).
         annotations:
           edge_archetype: record_twin
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_candidate_match:
+        description: Non-auto-merged cross-source candidate match (artist/title/dimensions) awaiting researcher review.
+        annotations:
+          edge_archetype: candidate_match
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_visual_candidate:
+        description: Non-auto-merged multi-vector + geometric visual match candidate awaiting side-by-side researcher review.
+        annotations:
+          edge_archetype: visual_candidate
           src_subtypes: ProvenanceRecord
           dst_subtypes: ProvenanceRecord

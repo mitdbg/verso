@@ -389,34 +389,65 @@ def project_from_akmon_generation(
                     pg.execute("UPDATE verso_serve.legal_passages SET search_vec = to_tsvector('simple', coalesce(section_label,'') || ' ' || coalesce(heading,'') || ' ' || coalesce(text,''))")
                     pg.commit()
 
-                # 4. Typed record_links directly from Akmon edges
+                # 4. Typed record_links directly from Akmon edges (including candidate_match & visual_candidate leads)
                 rl_rows = session.query(
                     """
                     SELECT src, dst, edge_type, attrs
                     FROM okg.graph_edges
                     WHERE edge_type IN (
                         'same_munich_number', 'same_wikidata_qid', 'same_mnr_number',
-                        'same_linz_number', 'same_err_number', 'same_nk_number', 'same_goering_number'
+                        'same_linz_number', 'same_err_number', 'same_nk_number', 'same_goering_number',
+                        'candidate_match', 'visual_candidate'
                     )
                     """
                 )
                 if rl_rows:
+                    # Ensure CHECK constraints accept candidate_match / visual_candidate on upgraded DBs
+                    pg.execute("ALTER TABLE verso_serve.record_links DROP CONSTRAINT IF EXISTS record_links_link_type_check")
+                    pg.execute(
+                        """
+                        ALTER TABLE verso_serve.record_links ADD CONSTRAINT record_links_link_type_check
+                        CHECK (link_type IN (
+                            'same_wikidata_qid', 'same_mnr_number', 'same_munich_number',
+                            'same_linz_number', 'same_nk_number', 'same_err_number',
+                            'same_goering_number', 'ruling_cites_number', 'same_accession',
+                            'candidate_match', 'visual_candidate'
+                        ))
+                        """
+                    )
+                    pg.execute("ALTER TABLE verso_serve.record_links DROP CONSTRAINT IF EXISTS record_links_tier_check")
+                    pg.execute(
+                        """
+                        ALTER TABLE verso_serve.record_links ADD CONSTRAINT record_links_tier_check
+                        CHECK (tier IN ('exact_authority', 'exact_wartime_number', 'cited_reference', 'candidate_review', 'visual_review'))
+                        """
+                    )
                     pg.execute("TRUNCATE verso_serve.record_links")
+                    seen_rl: set[tuple[str, str, str, str]] = set()
                     with pg.cursor().copy(
                         "COPY verso_serve.record_links (id, a, b, link_type, identifier_kind, identifier_value, tier, disputed, why) FROM STDIN"
                     ) as cp:
                         for row in rl_rows:
                             a = _parse_json(row["attrs"], {})
+                            src_id = str(row["src"]).removeprefix("provrec:")
+                            dst_id = str(row["dst"]).removeprefix("provrec:")
+                            et = str(row["edge_type"])
+                            ival = str(a.get("identifier_value") or a.get("basis_key") or et)
+                            dedupe_k = (src_id, dst_id, et, ival)
+                            if dedupe_k in seen_rl:
+                                continue
+                            seen_rl.add(dedupe_k)
+                            tier = str(a.get("tier") or ("visual_review" if et == "visual_candidate" else "candidate_review" if et == "candidate_match" else "exact_wartime_number"))
                             cp.write_row((
-                                str(a.get("link_id") or f"lnk:{row['src']}|{row['dst']}|{row['edge_type']}"),
-                                str(row["src"]).removeprefix("provrec:"),
-                                str(row["dst"]).removeprefix("provrec:"),
-                                str(row["edge_type"]),
-                                str(a.get("identifier_kind") or ""),
-                                str(a.get("identifier_value") or ""),
-                                str(a.get("tier") or ""),
+                                str(a.get("link_id") or f"lnk:{src_id}|{dst_id}|{et}|{ival}")[:120],
+                                src_id,
+                                dst_id,
+                                et,
+                                str(a.get("identifier_kind") or et),
+                                ival,
+                                tier,
                                 str(a.get("disputed") or "").lower() == "true",
-                                str(a.get("why") or ""),
+                                str(a.get("why") or a.get("basis") or ""),
                             ))
                     pg.commit()
 

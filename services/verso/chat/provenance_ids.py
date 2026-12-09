@@ -61,6 +61,11 @@ def _parts(node_id: str) -> tuple[str, str] | None:
 def file_candidates(node_id: str) -> list[str]:
     """Record ids a cited id may stand for, most specific first. The id itself is always the first."""
     out: dict[str, None] = {node_id: None}
+    # Canonical Akmon verso_kb node IDs: provrec:<record_id>, provwork:<work_id>
+    for prefix in ("provrec:", "provwork:"):
+        if node_id.startswith(prefix) and len(node_id) > len(prefix):
+            out.setdefault(node_id[len(prefix):], None)
+            return list(out)
     parts = _parts(node_id)
     if parts is None:
         return list(out)

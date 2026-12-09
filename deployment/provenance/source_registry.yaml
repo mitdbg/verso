@@ -161,3 +161,68 @@ sources:
     publication_mode: published_generation
     params:
       reference_dir: ${manifest_dir}/reference
+
+  met_openaccess:
+    module: provenance_sources.open_museum_adapters
+    class: MetOpenAccessSource
+    ownership_id: provenance.met_openaccess
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [record_id]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      raw_root: ${PROVENANCE_RAW_RECORDS_ROOT}
+
+  cleveland_openaccess:
+    module: provenance_sources.open_museum_adapters
+    class: ClevelandOpenAccessSource
+    ownership_id: provenance.cleveland_openaccess
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [record_id]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      raw_root: ${PROVENANCE_RAW_RECORDS_ROOT}
+
+  aic_openaccess:
+    module: provenance_sources.open_museum_adapters
+    class: AicOpenAccessSource
+    ownership_id: provenance.aic_openaccess
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [record_id]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      raw_root: ${PROVENANCE_RAW_RECORDS_ROOT}
+
+  smk_public_domain:
+    module: provenance_sources.open_museum_adapters
+    class: SmkPublicDomainSource
+    ownership_id: provenance.smk_public_domain
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [record_id]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      raw_root: ${PROVENANCE_RAW_RECORDS_ROOT}
+
+  rkd_collectors:
+    module: provenance_sources.open_museum_adapters
+    class: RkdCollectorsSource
+    ownership_id: provenance.rkd_collectors
+    source_class: discovery_crawl
+    record_identity_kind: scoped_locator
+    record_identity_fields: [record_id]
+    source_revision_kind: content_hash
+    deletion_semantics: missing_from_completed_scope
+    publication_mode: published_generation
+    params:
+      raw_root: ${PROVENANCE_RAW_RECORDS_ROOT}

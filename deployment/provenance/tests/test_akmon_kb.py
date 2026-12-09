@@ -111,3 +111,41 @@ def test_reference_kb_source_emits_authorities_and_legal_edges() -> None:
     edge_types = {getattr(f, "edge_type", None) for f in facts}
     assert {"authority_entity", "legal_framework", "legal_passage"} <= subtypes
     assert "passage_of_framework" in edge_types
+
+
+def test_open_museum_parsers_enforce_rights_and_ulan() -> None:
+    from provenance_sources.open_museum_adapters import (
+        parse_aic_item,
+        parse_cleveland_item,
+        parse_met_row,
+        parse_smk_item,
+    )
+
+    rec, ulans = parse_met_row({
+        "Object ID": "436105",
+        "Object Number": "29.100.12",
+        "Title": "Still Life with Apples",
+        "Artist Display Name": "Paul Cézanne",
+        "Artist ULAN URL": "http://vocab.getty.edu/page/ulan/500004793",
+        "Object Wikidata URL": "https://www.wikidata.org/wiki/Q19911675",
+        "Classification": "Paintings",
+    })
+    assert ulans == [("500004793", "Paul Cézanne")]
+    assert rec is not None and rec["id"] == "met_open:436105"
+
+    aic = parse_aic_item({
+        "id": 123,
+        "title": "Water Lilies",
+        "artist_title": "Claude Monet",
+        "provenance_text": "Durand-Ruel, Paris, 1906.",
+        "description": "CC BY 4.0 long narrative that must be omitted",
+    })
+    assert aic is not None
+    assert "CC BY 4.0 long narrative" not in json.dumps(aic)
+
+    assert parse_smk_item({"id": "1", "public_domain": False, "object_history_note": "Held 1940"}) is None
+    smk = parse_smk_item({"object_number": "KMS1", "public_domain": True, "object_history_note": "Acquired 1950", "titles": [{"title": "Harbor"}]})
+    assert smk is not None and smk["id"] == "smk_open:KMS1"
+
+    cma = parse_cleveland_item({"id": "99", "title": "Portrait", "provenance": [{"description": "Galerie Matthiesen", "dates": "1938"}]})
+    assert cma is not None and cma["id"] == "cma_open:99"

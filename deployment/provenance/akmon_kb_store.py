@@ -47,6 +47,13 @@ from provenance_sources.open_kb_sources import (
     MkgHamburgSource,
     ReferenceKbSource,
 )
+from provenance_sources.open_museum_adapters import (
+    AicOpenAccessSource,
+    ClevelandOpenAccessSource,
+    MetOpenAccessSource,
+    RkdCollectorsSource,
+    SmkPublicDomainSource,
+)
 
 DEFAULT_BATCH_SIZE = 20_000
 
@@ -648,7 +655,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Ingest/migrate the full Verso KB into Akmon Chronos graph and publish a generation.")
     parser.add_argument("--dsn", required=True, help="PostgreSQL DSN with Akmon schema migrated")
     parser.add_argument("--raw-root", type=Path, help="Raw provenance records root for adapter ingestion")
-    parser.add_argument("--ingest", default="", help="Comma-separated open adapters: knoedler,belgium_looted,agorha,mkg_hamburg,reference_kb")
+    parser.add_argument("--ingest", default="", help="Comma-separated adapters: knoedler,belgium_looted,agorha,mkg_hamburg,reference_kb,met_openaccess,cleveland_openaccess,aic_openaccess,smk_public_domain,rkd_collectors")
+    parser.add_argument("--ingest-visual-candidates", type=Path, default=None, help="JSONL of geometrically verified visual candidates to ingest into Akmon as visual_candidate edges")
     parser.add_argument("--migrate-from-serving", action="store_true", help="Migrate all Verso KB entities & edges into Akmon Chronos graph")
     parser.add_argument("--phases", default="places,authorities,legal,records,stops,findings,actors,links_works", help="Phases to run")
     parser.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
@@ -672,6 +680,11 @@ def main() -> None:
                 "agorha": lambda: AgorhaSource(deployment="provenance", raw_root=args.raw_root),
                 "mkg_hamburg": lambda: MkgHamburgSource(deployment="provenance", raw_root=args.raw_root),
                 "reference_kb": lambda: ReferenceKbSource(deployment="provenance", reference_dir=HERE / "reference"),
+                "met_openaccess": lambda: MetOpenAccessSource(deployment="provenance", raw_root=args.raw_root),
+                "cleveland_openaccess": lambda: ClevelandOpenAccessSource(deployment="provenance", raw_root=args.raw_root),
+                "aic_openaccess": lambda: AicOpenAccessSource(deployment="provenance", raw_root=args.raw_root),
+                "smk_public_domain": lambda: SmkPublicDomainSource(deployment="provenance", raw_root=args.raw_root),
+                "rkd_collectors": lambda: RkdCollectorsSource(deployment="provenance", raw_root=args.raw_root),
             }
             for key in wanted:
                 if key not in adapter_map:
@@ -717,6 +730,39 @@ def main() -> None:
                     summary["links_works"] = _apply_stream(
                         store, stream_links_and_works(read_pg), source="system:verso_links_works", label="links_works", branch=args.branch, batch_size=args.batch_size
                     )
+
+        if args.ingest_visual_candidates and args.ingest_visual_candidates.is_file():
+            vis_edges: list[EdgeFact] = []
+            for line in args.ingest_visual_candidates.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                a_id = f"provrec:{row['a_record_id']}"
+                b_id = f"provrec:{row['b_record_id']}"
+                src_n, dst_n = (a_id, b_id) if a_id < b_id else (b_id, a_id)
+                lid = f"vis:{_sha16(f'{src_n}|{dst_n}|visual_candidate')}"
+                vis_edges.append(
+                    EdgeFact(
+                        src=src_n,
+                        dst=dst_n,
+                        edge_type="visual_candidate",
+                        attrs={
+                            "link_id": lid,
+                            "identifier_kind": "visual_geometry",
+                            "identifier_value": f"inliers:{row.get('inliers', 0)}",
+                            "tier": "visual_review",
+                            "review_state": "unreviewed",
+                            "disputed": "false",
+                            "why": str(row.get("public_why") or "Multi-vector visual + geometric keypoint candidate — awaiting side-by-side researcher review"),
+                        },
+                        source_record_id={"link_id": lid},
+                        source_revision={"v": "1"},
+                    )
+                )
+            summary["visual_candidates"] = _apply_stream(
+                store, vis_edges, source="system:verso_visual_pilot", label="visual_candidates",
+                branch=args.branch, batch_size=args.batch_size, strict_endpoints=True,
+            )
 
         if args.publish:
             gen_id = store.checkpoint_generation(
