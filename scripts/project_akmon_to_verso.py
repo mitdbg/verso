@@ -322,28 +322,45 @@ def project_from_akmon_generation(
                 if lf_rows:
                     pg.execute("TRUNCATE verso_serve.legal_passages, verso_serve.legal_documents CASCADE")
                     with pg.cursor().copy(
-                        "COPY verso_serve.legal_documents (id, title, jurisdiction, effective_from, effective_to, citation, summary, source_url, rights, status) FROM STDIN"
+                        "COPY verso_serve.legal_documents (id, instrument_key, edition, language, title, issuer, jurisdiction, document_kind, legal_effect, published_on, effective_from, effective_to, source_uri, content_sha256, rights, supersedes_id) FROM STDIN"
                     ) as cp:
                         for row in lf_rows:
                             a = _parse_json(row["attrs"], {})
+                            meta = _parse_json(a.get("summary"), {})
+                            doc_id = str(a.get("doc_id") or "")
                             cp.write_row((
-                                str(a.get("doc_id") or ""), str(a.get("title") or ""),
-                                str(a.get("jurisdiction") or ""), str(a.get("effective_from") or ""),
-                                a.get("effective_to") or None, str(a.get("citation") or ""),
-                                str(a.get("summary") or ""), str(a.get("source_url") or ""),
-                                str(a.get("rights") or ""), str(a.get("status") or "historical"),
+                                doc_id,
+                                str(meta.get("instrument_key") or doc_id),
+                                str(meta.get("edition") or "1"),
+                                str(meta.get("language") or "en"),
+                                str(a.get("title") or doc_id),
+                                str(meta.get("issuer") or ""),
+                                str(a.get("jurisdiction") or ""),
+                                str(meta.get("document_kind") or "declaration"),
+                                str(meta.get("legal_effect") or a.get("status") or "non_binding_principles"),
+                                str(meta.get("published_on") or a.get("effective_from") or ""),
+                                a.get("effective_from") or None,
+                                a.get("effective_to") or None,
+                                str(a.get("source_url") or ""),
+                                str(meta.get("content_sha256") or ""),
+                                str(a.get("rights") or ""),
+                                meta.get("supersedes_id") or None,
                             ))
                     with pg.cursor().copy(
-                        "COPY verso_serve.legal_passages (id, document_id, section_ref, heading, excerpt, language, effective_from, effective_to) FROM STDIN"
+                        "COPY verso_serve.legal_passages (document_id, anchor, section_label, heading, text) FROM STDIN"
                     ) as cp:
                         for row in lp_rows:
                             a = _parse_json(row["attrs"], {})
+                            pid = str(a.get("passage_id") or "")
+                            anchor = str(a.get("effective_from") or (pid.split("#", 1)[1] if "#" in pid else pid))
                             cp.write_row((
-                                str(a.get("passage_id") or ""), str(a.get("doc_id") or ""),
-                                str(a.get("section_ref") or ""), str(a.get("heading") or ""),
-                                str(a.get("excerpt") or ""), str(a.get("language") or "en"),
-                                a.get("effective_from") or None, a.get("effective_to") or None,
+                                str(a.get("doc_id") or ""),
+                                anchor,
+                                str(a.get("section_ref") or anchor),
+                                str(a.get("heading") or ""),
+                                str(a.get("excerpt") or ""),
                             ))
+                    pg.execute("UPDATE verso_serve.legal_passages SET search_vec = to_tsvector('simple', coalesce(section_label,'') || ' ' || coalesce(heading,'') || ' ' || coalesce(text,''))")
                     pg.commit()
 
                 # 4. Typed record_links directly from Akmon edges
@@ -384,7 +401,7 @@ def project_from_akmon_generation(
                 if al_rows:
                     pg.execute("TRUNCATE verso_serve.authority_links")
                     with pg.cursor().copy(
-                        "COPY verso_serve.authority_links (id, scheme, external_id, target_type, target_id, relation, basis, source_ref) FROM STDIN"
+                        "COPY verso_serve.authority_links (id, scheme, external_id, actor_id, place_id, record_id, basis, evidence_uri, review_state, explanation) FROM STDIN"
                     ) as cp:
                         for idx, row in enumerate(al_rows):
                             a = _parse_json(row["attrs"], {})
@@ -393,18 +410,20 @@ def project_from_akmon_generation(
                             if len(dst_parts) != 3:
                                 continue
                             _, sc, eid = dst_parts
+                            act_id = pl_id = rec_id = None
                             if src.startswith("provplace:"):
-                                ttype, tid = "place", src.removeprefix("provplace:")
+                                pl_id = src.removeprefix("provplace:")
                             elif src.startswith("provactor:"):
-                                ttype, tid = "actor", src.removeprefix("provactor:")
+                                act_id = src.removeprefix("provactor:")
                             else:
-                                ttype, tid = "record", src.removeprefix("provrec:")
+                                rec_id = src.removeprefix("provrec:")
+                            lid = str(a.get("link_id") or f"alink:{idx}:{sc}:{eid}")
                             cp.write_row((
-                                f"alink:{idx}:{sc}:{eid}:{tid[:40]}",
-                                sc, eid, ttype, tid,
-                                str(a.get("relation") or "exactMatch"),
-                                str(a.get("basis") or ""),
-                                str(a.get("source_ref") or ""),
+                                lid, sc, eid, act_id, pl_id, rec_id,
+                                str(a.get("basis") or "curated_reference"),
+                                str(a.get("evidence_uri") or ""),
+                                str(a.get("review_state") or "verified"),
+                                str(a.get("explanation") or ""),
                             ))
                     pg.commit()
 

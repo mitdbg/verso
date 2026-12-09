@@ -187,36 +187,44 @@ def stream_authorities(pg: psycopg.Connection) -> Iterator[NodeFact]:
 def stream_legal(pg: psycopg.Connection) -> Iterator[NodeFact | EdgeFact]:
     for r in pg.execute(
         """
-        SELECT id, title, jurisdiction, effective_from, effective_to, citation, summary, source_url, rights, status
+        SELECT id, instrument_key, edition, language, title, issuer, jurisdiction,
+               document_kind, legal_effect, published_on, effective_from, effective_to,
+               source_uri, content_sha256, rights, supersedes_id
         FROM verso_serve.legal_documents ORDER BY id
         """
     ).fetchall():
         doc_id = str(r[0])
+        meta_json = json.dumps({
+            "instrument_key": r[1], "edition": r[2], "language": r[3], "issuer": r[5],
+            "document_kind": r[7], "legal_effect": r[8], "published_on": r[9],
+            "content_sha256": r[13], "supersedes_id": r[15],
+        }, ensure_ascii=False)
         yield NodeFact(
             node_id=f"legal_framework:{doc_id}",
             subtype="LegalFramework",
             attrs={
                 "doc_id": doc_id,
-                "title": str(r[1] or doc_id),
-                "jurisdiction": str(r[2] or ""),
-                "effective_from": str(r[3] or ""),
-                "effective_to": str(r[4] or ""),
-                "citation": str(r[5] or ""),
-                "summary": str(r[6] or ""),
-                "source_url": str(r[7] or ""),
-                "rights": str(r[8] or ""),
-                "status": str(r[9] or "historical"),
+                "title": str(r[4] or doc_id),
+                "jurisdiction": str(r[6] or ""),
+                "effective_from": str(r[10] or ""),
+                "effective_to": str(r[11] or ""),
+                "citation": f"{r[5]} ({r[9]})",
+                "summary": meta_json,
+                "source_url": str(r[12] or ""),
+                "rights": str(r[14] or ""),
+                "status": str(r[8] or "non_binding_principles"),
             },
             source_record_id={"legal_doc": doc_id},
             source_revision={"v": "1"},
         )
     for r in pg.execute(
         """
-        SELECT id, document_id, section_ref, heading, excerpt, language, effective_from, effective_to
-        FROM verso_serve.legal_passages ORDER BY id
+        SELECT document_id, anchor, section_label, heading, text
+        FROM verso_serve.legal_passages ORDER BY document_id, anchor
         """
     ).fetchall():
-        pid, doc_id = str(r[0]), str(r[1])
+        doc_id, anchor = str(r[0]), str(r[1])
+        pid = f"{doc_id}#{anchor}"
         pnid = f"legal_passage:{pid}"
         fnid = f"legal_framework:{doc_id}"
         yield NodeFact(
@@ -225,12 +233,12 @@ def stream_legal(pg: psycopg.Connection) -> Iterator[NodeFact | EdgeFact]:
             attrs={
                 "passage_id": pid,
                 "doc_id": doc_id,
-                "section_ref": str(r[2] or ""),
+                "section_ref": str(r[2] or anchor),
                 "heading": str(r[3] or ""),
                 "excerpt": str(r[4] or ""),
-                "language": str(r[5] or "en"),
-                "effective_from": str(r[6] or ""),
-                "effective_to": str(r[7] or ""),
+                "language": "en",
+                "effective_from": anchor,
+                "effective_to": "",
             },
             source_record_id={"legal_passage": pid},
             source_revision={"v": "1"},
@@ -239,7 +247,7 @@ def stream_legal(pg: psycopg.Connection) -> Iterator[NodeFact | EdgeFact]:
             src=pnid,
             dst=fnid,
             edge_type="passage_of_framework",
-            attrs={"section_ref": str(r[2] or "")},
+            attrs={"section_ref": str(r[2] or anchor), "anchor": anchor},
             source_record_id={"legal_passage": pid},
             source_revision={"v": "1"},
         )
@@ -542,25 +550,35 @@ def stream_links_and_works(pg: psycopg.Connection) -> Iterator[NodeFact | EdgeFa
                 source_revision={"v": "1"},
             )
 
-    # 3. Authority links (places/actors -> AuthorityEntity)
-    for aid, sc, eid, ttype, tid, rel, basis, sref in pg.execute(
-        "SELECT id, scheme, external_id, target_type, target_id, relation, basis, source_ref FROM verso_serve.authority_links"
+    # 3. Authority links (places/actors/records -> AuthorityEntity)
+    for aid, sc, eid, act_id, pl_id, rec_id, basis, ev_uri, rev_state, expl in pg.execute(
+        """
+        SELECT id, scheme, external_id, actor_id, place_id, record_id,
+               basis, evidence_uri, review_state, explanation
+        FROM verso_serve.authority_links
+        """
     ).fetchall():
         if (str(sc), str(eid)) not in valid_auths:
             continue
         src_nid = ""
-        if ttype == "place" and str(tid) in valid_places:
-            src_nid = f"provplace:{tid}"
-        elif ttype == "actor" and str(tid) in valid_actors:
-            src_nid = f"provactor:{tid}"
-        elif ttype == "record" and str(tid) in valid_recs:
-            src_nid = f"provrec:{tid}"
+        if pl_id and str(pl_id) in valid_places:
+            src_nid = f"provplace:{pl_id}"
+        elif act_id and str(act_id) in valid_actors:
+            src_nid = f"provactor:{act_id}"
+        elif rec_id and str(rec_id) in valid_recs:
+            src_nid = f"provrec:{rec_id}"
         if src_nid:
             yield EdgeFact(
                 src=src_nid,
                 dst=f"authority:{sc}:{eid}",
                 edge_type="linked_to_authority",
-                attrs={"relation": str(rel or "exactMatch"), "basis": str(basis or ""), "source_ref": str(sref or "")},
+                attrs={
+                    "link_id": str(aid),
+                    "basis": str(basis or "curated_reference"),
+                    "evidence_uri": str(ev_uri or ""),
+                    "review_state": str(rev_state or "verified"),
+                    "explanation": str(expl or ""),
+                },
                 source_record_id={"auth_link": str(aid)},
                 source_revision={"v": "1"},
             )
