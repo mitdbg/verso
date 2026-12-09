@@ -196,7 +196,7 @@ export function NetworkPage() {
                 <button
                   key={src.key || "all"}
                   type="button"
-                  className={`pv-ocrq-tab${actorSource === src.key ? " is-on" : ""}`}
+                  className={`pv-inline-filter${actorSource === src.key ? " is-on" : ""}`}
                   onClick={() => { setActorSource(src.key); setActorFocus(""); }}
                 >
                   {src.label}

@@ -357,24 +357,37 @@ function CandidateLeadsSection({ workId }: { workId: string }) {
         <b>Researcher leads</b>
         <span>{leads.data.disclaimer}</span>
       </div>
-      <div className="pv-leads-grid">
-        {leads.data.leads.map(lead => (
-          <article key={lead.id} className="pv-lead-card">
-            <div className="pv-lead-card-top">
-              <span className="pv-tag">{lead.kind_label || lead.kind}</span>
-              {lead.cross_source && <span className="pv-badge is-close">Cross-source</span>}
-            </div>
-            <a className="pv-strong" href={fileUrl(lead.id)}>{lead.title}</a>
-            <span className="pv-meta">{[lead.artist, lead.source_name, lead.ref].filter(Boolean).join(" · ")}</span>
-            <ul className="pv-lead-reasons">
-              {lead.reasons.map((reason, idx) => <li key={idx}>{reason}</li>)}
-            </ul>
-            <div className="pv-lead-card-foot">
-              <a className="pv-btn" href={fileUrl(lead.id)}>Open record</a>
-              <a className="pv-btn is-primary" href={compareUrl({ ids: [workId, lead.id], view: "fields", differ: false })}>Compare</a>
-            </div>
-          </article>
-        ))}
+      <div className="pv-scroll">
+        <table className="pv-plain">
+          <thead>
+            <tr>
+              <th>Candidate record</th>
+              <th>Source</th>
+              <th>Basis</th>
+              <th className="pv-col-act" />
+            </tr>
+          </thead>
+          <tbody>
+            {leads.data.leads.map(lead => (
+              <tr key={lead.id}>
+                <td>
+                  <a className="pv-strong" href={fileUrl(lead.id)}>{lead.title}</a>
+                  <small>{[lead.artist, lead.ref].filter(Boolean).join(" · ")}</small>
+                </td>
+                <td className="pv-quiet">
+                  {lead.source_name || lead.kind_label || lead.kind}
+                  {lead.cross_source && <small>Cross-source</small>}
+                </td>
+                <td className="pv-note-cell">
+                  {lead.reasons.map((reason, idx) => <span key={idx}>{reason}</span>)}
+                </td>
+                <td className="pv-col-act">
+                  <a className="pv-btn" href={compareUrl({ ids: [workId, lead.id], view: "fields", differ: false })}>Compare</a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </section>
   );

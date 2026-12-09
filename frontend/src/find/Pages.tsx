@@ -50,8 +50,8 @@ export function StartPage() {
 
   return <Shell section="none" title="Art Provenance Workbench" noSearch>
     <div className="pv-home">
-      <section className="pv-hero">
-        <p className="pv-kicker">Art Provenance Research Workbench</p>
+      <section className="pv-masthead">
+        <p className="pv-kicker">Verso · Art Provenance Archive</p>
         <h1>Trace artworks across wartime archives, museum collections, and restitution records.</h1>
         <p className="pv-hero-sub">Search inventory numbers, collecting point cards, museum ownership histories, commission rulings, and auction catalogs — with primary wording preserved side by side.</p>
 
@@ -68,82 +68,99 @@ export function StartPage() {
         </div>
 
         <div className="pv-sample-row">
-          <span>Try:</span>
+          <span>Examples</span>
           {SAMPLE_QUERIES.map(s => (
-            <a key={s.q} className="pv-sample-chip" href={findUrl({ ...EMPTY_FIND, q: s.q })}>{s.label}</a>
+            <a key={s.q} className="pv-sample-link" href={findUrl({ ...EMPTY_FIND, q: s.q })}>{s.label}</a>
           ))}
         </div>
       </section>
 
       {config.error ? <Failed what="the corpus totals" retry={config.retry} /> : t && (
-        <section className="pv-kpi-strip" aria-label="Corpus summary">
-          <a className="pv-kpi" href={findUrl(EMPTY_FIND)}>
+        <section className="pv-ledger" aria-label="Corpus summary">
+          <a className="pv-ledger-cell" href={findUrl(EMPTY_FIND)}>
+            <span className="pv-ledger-label">Linked works</span>
             <strong>{fmt(t.works)}</strong>
-            <span>Linked works</span>
           </a>
-          <a className="pv-kpi" href={SOURCES_PATH}>
+          <a className="pv-ledger-cell" href={SOURCES_PATH}>
+            <span className="pv-ledger-label">Indexed records</span>
             <strong>{fmt(t.records)}</strong>
-            <span>Indexed records</span>
           </a>
-          <a className="pv-kpi" href={SOURCES_PATH}>
+          <a className="pv-ledger-cell" href={SOURCES_PATH}>
+            <span className="pv-ledger-label">Archival sources</span>
             <strong>{fmt(t.sources)}</strong>
-            <span>Archival sources</span>
           </a>
-          <a className="pv-kpi is-accent" href={REVIEW_PATH}>
+          <a className="pv-ledger-cell is-accent" href={REVIEW_PATH}>
+            <span className="pv-ledger-label">Flagged discrepancies</span>
             <strong>{differ.data ? fmt(differ.data.works_only) : "…"}</strong>
-            <span>Flagged discrepancies</span>
           </a>
         </section>
       )}
 
       <section className="pv-home-section">
-        <h2>Workspaces</h2>
-        <nav className="pv-home-ways" aria-label="Browse">
-          <a href={findUrl(EMPTY_FIND)}>
-            <span className="pv-way-tag">Explore</span>
+        <div className="pv-section-head">
+          <h2>Workspaces</h2>
+        </div>
+        <nav className="pv-dir-grid" aria-label="Browse">
+          <a className="pv-dir-item" href={findUrl(EMPTY_FIND)}>
+            <div className="pv-dir-top">
+              <span className="pv-dir-kicker">01 · Explore</span>
+              <span className="pv-dir-arrow" aria-hidden="true">→</span>
+            </div>
             <b>Catalogue, Map &amp; Trails</b>
-            <span>{t ? `Browse ${fmt(t.works)} catalogued works across archival lists, geographic maps, place gazetteers, and wartime corridors.` : "Browse works across archival lists, geographic maps, places, and movement corridors."}</span>
+            <p>{t ? `Browse ${fmt(t.works)} catalogued works across archival lists, geographic maps, place gazetteers, and wartime corridors.` : "Browse works across archival lists, geographic maps, places, and movement corridors."}</p>
           </a>
-          <a href={REVIEW_PATH}>
-            <span className="pv-way-tag is-warn">Triage</span>
+          <a className="pv-dir-item" href={REVIEW_PATH}>
+            <div className="pv-dir-top">
+              <span className="pv-dir-kicker is-warn">02 · Triage</span>
+              <span className="pv-dir-arrow" aria-hidden="true">→</span>
+            </div>
             <b>Curatorial Review Desk</b>
-            <span>Inspect provenance discrepancies, side-by-side photographic correspondences, candidate records, and archival card transcriptions.</span>
+            <p>Inspect provenance discrepancies, side-by-side photographic correspondences, candidate records, and archival card transcriptions.</p>
           </a>
-          <a href="/provenance/ask">
-            <span className="pv-way-tag">Inquiry</span>
-            <b>Ask Verso</b>
-            <span>Pose research questions in plain language, answered directly from catalogued records with verifiable dossier citations.</span>
+          <a className="pv-dir-item" href="/provenance/ask">
+            <div className="pv-dir-top">
+              <span className="pv-dir-kicker">03 · Ask</span>
+              <span className="pv-dir-arrow" aria-hidden="true">→</span>
+            </div>
+            <b>Provenance Inquiry</b>
+            <p>Pose research questions in plain language, answered directly from catalogued records with verifiable dossier citations.</p>
           </a>
-          <a href={SOURCES_PATH}>
-            <span className="pv-way-tag">Reference</span>
+          <a className="pv-dir-item" href={SOURCES_PATH}>
+            <div className="pv-dir-top">
+              <span className="pv-dir-kicker">04 · Data</span>
+              <span className="pv-dir-arrow" aria-hidden="true">→</span>
+            </div>
             <b>Sources, Authorities &amp; Law</b>
-            <span>Examine contributing archives, institutional licences, Getty and GND authority records, and restitution frameworks.</span>
+            <p>Examine contributing archives, institutional licences, Getty and GND authority records, and restitution frameworks.</p>
           </a>
         </nav>
       </section>
 
-      {topSources.length > 0 && (
-        <section className="pv-home-section pv-home-sources">
-          <div className="pv-section-head">
-            <h2>Archival &amp; museum coverage</h2>
-            <a href={SOURCES_PATH}>All {fmt(t?.sources ?? topSources.length)} sources →</a>
-          </div>
-          <div className="pv-source-bars">
-            {topSources.map(s => (
-              <a key={s.kind} className="pv-source-bar-row" href={findUrl({ ...EMPTY_FIND, src: s.kind })}>
-                <span className="pv-source-bar-name">{s.label}</span>
-                <Bar share={s.records / maxSrc} />
-                <span className="pv-source-bar-num">{fmt(s.records)}</span>
-              </a>
-            ))}
-          </div>
-        </section>
-      )}
+      <div className="pv-home-lower">
+        {topSources.length > 0 && (
+          <section className="pv-home-coverage">
+            <div className="pv-section-head">
+              <h2>Archival &amp; museum coverage</h2>
+              <a className="pv-section-link" href={SOURCES_PATH}>All {fmt(t?.sources ?? topSources.length)} sources →</a>
+            </div>
+            <div className="pv-source-bars">
+              {topSources.map(s => (
+                <a key={s.kind} className="pv-source-bar-row" href={findUrl({ ...EMPTY_FIND, src: s.kind })}>
+                  <span className="pv-source-bar-name">{s.label}</span>
+                  <Bar share={s.records / maxSrc} />
+                  <span className="pv-source-bar-num">{fmt(s.records)}</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
 
-      <footer className="pv-charter">
-        <strong>Epistemic standard:</strong> Verso never fills undocumented gaps, re-dates records, or declares a work looted. Automated discrepancies, structured OCR readings, and cross-source matches are researcher leads to verify against the primary scan or catalog entry.
-        {t?.date && <span className="pv-charter-release">Data release {t.date}</span>}
-      </footer>
+        <footer className="pv-colophon-block">
+          <h2>Epistemic standard</h2>
+          <p>Verso never fills undocumented gaps, re-dates records, or declares a work looted. Automated discrepancies, structured transcriptions, and cross-source correspondences remain unmerged leads for verification against primary scans or catalogue entries.</p>
+          {t?.date && <p className="pv-colophon-meta">Data release · {t.date}</p>}
+        </footer>
+      </div>
     </div>
   </Shell>;
 }
@@ -294,22 +311,22 @@ export function SourcesPage() {
         <DataSwitch current="sources" />
       </ListHead>
       {stats.data && stats.data.record_links_total > 0 && (
-        <section className="pv-kpi-strip pv-sources-kpis" aria-label="Knowledge base link structure">
-          <div className="pv-kpi">
+        <section className="pv-ledger pv-ledger-flush" aria-label="Knowledge base link structure">
+          <div className="pv-ledger-cell">
+            <span className="pv-ledger-label">Cross-source linked works</span>
             <strong>{fmt(stats.data.cross_source_works)}</strong>
-            <span>Cross-source linked works</span>
           </div>
-          <div className="pv-kpi">
+          <div className="pv-ledger-cell">
+            <span className="pv-ledger-label">Typed cross-source links</span>
             <strong>{fmt(stats.data.record_links_total)}</strong>
-            <span>Typed cross-source links</span>
           </div>
-          <a className="pv-kpi" href={`${NETWORK_PATH}?mode=actors`}>
+          <a className="pv-ledger-cell" href={`${NETWORK_PATH}?mode=actors`}>
+            <span className="pv-ledger-label">Actor &amp; ERR claims ↗</span>
             <strong>{fmt(stats.data.event_claims)}</strong>
-            <span>Actor &amp; ERR event claims</span>
           </a>
-          <a className="pv-kpi" href={FRAMEWORKS_PATH}>
+          <a className="pv-ledger-cell" href={FRAMEWORKS_PATH}>
+            <span className="pv-ledger-label">Getty / GND authorities ↗</span>
             <strong>{fmt(stats.data.authorities_total)}</strong>
-            <span>Getty / GND authorities</span>
           </a>
         </section>
       )}

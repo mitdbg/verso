@@ -85,7 +85,7 @@ export function FrameworksPage() {
                   <button
                     key={j || "all"}
                     type="button"
-                    className={`pv-ocrq-tab${jurisdiction === j ? " is-on" : ""}`}
+                    className={`pv-inline-filter${jurisdiction === j ? " is-on" : ""}`}
                     onClick={() => setJurisdiction(j)}
                   >
                     {j || "All jurisdictions"}
@@ -105,29 +105,24 @@ export function FrameworksPage() {
               ) : (
                 <div className="pv-fw-list">
                   {fw.data.documents.map(doc => (
-                    <article key={doc.id} className="pv-fw-card">
-                      <div className="pv-fw-card-head">
-                        <div>
-                          <div className="pv-fw-badges">
-                            <span className="pv-tag">{doc.jurisdiction}</span>
-                            <span className="pv-tag">{doc.edition}</span>
-                            <span className={`pv-badge ${doc.legal_effect === "binding_arbitral_award" ? "is-verified" : "is-close"}`}>
-                              {doc.legal_effect_label}
-                            </span>
-                            {doc.effective_to && <span className="pv-tag">Superseded {doc.effective_to}</span>}
-                          </div>
-                          <h2>{doc.title}</h2>
-                          <p className="pv-meta">
-                            {doc.issuer} · Published {doc.published_on}
-                            {doc.source_uri && (
-                              <>
-                                {" · "}
-                                <a href={doc.source_uri} target="_blank" rel="noreferrer">Official source ↗</a>
-                              </>
-                            )}
-                          </p>
-                        </div>
-                      </div>
+                    <article key={doc.id} className="pv-fw-entry">
+                      <header className="pv-fw-entry-head">
+                        <p className="pv-fw-eyebrow">
+                          {[doc.jurisdiction, doc.edition, doc.legal_effect_label, doc.effective_to ? `Superseded ${doc.effective_to}` : ""]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                        <h2>{doc.title}</h2>
+                        <p className="pv-meta">
+                          {doc.issuer} · Published {doc.published_on}
+                          {doc.source_uri && (
+                            <>
+                              {" · "}
+                              <a href={doc.source_uri} target="_blank" rel="noreferrer">Official source ↗</a>
+                            </>
+                          )}
+                        </p>
+                      </header>
                       <dl className="pv-facts-list pv-fw-passages">
                         {doc.passages.map(p => (
                           <div key={p.anchor}>
@@ -157,7 +152,7 @@ export function FrameworksPage() {
                   <button
                     key={sc.key || "all"}
                     type="button"
-                    className={`pv-ocrq-tab${scheme === sc.key ? " is-on" : ""}`}
+                    className={`pv-inline-filter${scheme === sc.key ? " is-on" : ""}`}
                     onClick={() => setScheme(sc.key)}
                   >
                     {sc.label}
