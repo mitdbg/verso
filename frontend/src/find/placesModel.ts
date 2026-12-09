@@ -8,10 +8,12 @@ import { isFindPath, PLACE_TYPES } from "./findModel";
 import { fileId } from "./recordModel";
 import { isReviewPath } from "./reviewModel";
 import { isAskPath } from "./askModel";
+import { isNetworkPath, NETWORK_PATH } from "./networkModel";
 
 /** Find, shown as a map: the map of Art provenance. */
 export const MAP_VIEW = "/provenance/find?view=map";
 export const START_PATH = "/provenance", PLACES_PATH = "/provenance/places", SOURCES_PATH = "/provenance/sources";
+export { NETWORK_PATH };
 const trim = (pathname: string) => pathname.replace(/\/+$/, "") || "/";
 export const placeUrl = (id: string) => `/provenance/place/${encodeURIComponent(id)}`;
 /** The place a place address names, or "". */
@@ -21,9 +23,9 @@ export function placeId(pathname: string): string {
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
 
-export type Page = "start" | "find" | "compare" | "file" | "review" | "ask" | "places" | "place" | "sources" | "map";
+export type Page = "start" | "find" | "compare" | "file" | "review" | "ask" | "network" | "places" | "place" | "sources" | "map";
 /** The pages only the new layout has, the pages only the map layout has, and the addresses both can show. */
-const OWN: Page[] = ["find", "compare", "file", "review", "ask"];
+const OWN: Page[] = ["find", "compare", "file", "review", "ask", "network"];
 const SHARED: Page[] = ["start", "places", "place", "sources"];
 export function pageOf(pathname: string): Page {
   const p = trim(pathname);
@@ -32,6 +34,7 @@ export function pageOf(pathname: string): Page {
   if (fileId(p)) return "file";
   if (isReviewPath(p)) return "review";
   if (isAskPath(p)) return "ask";
+  if (isNetworkPath(p)) return "network";
   if (p === START_PATH) return "start";
   if (p === PLACES_PATH) return "places";
   if (placeId(p)) return "place";

@@ -57,13 +57,50 @@ function History({ r }: { r: FileRecord }) {
   </table></div></>;
 }
 
+const LEAD_KINDS = new Set(["commission_ruling", "lostart_report", "loss_entry"]);
+
+function StructuredOcrPanel({ r }: { r: FileRecord }) {
+  const ocrFields = r.fields.filter(f =>
+    /^(?:ocr|lora|presumed owner \(ocr\)|history.*ocr|dhm)/i.test(f.label),
+  );
+  const adapterField = r.fields.find(f => /^ocr.?adapter$/i.test(f.label));
+  if (!ocrFields.length && !adapterField) return null;
+  return (
+    <div className="pv-ocr-panel" role="region" aria-label="Structured OCR extraction">
+      <div className="pv-ocr-head">
+        <b>Structured OCR extraction</b>
+        {adapterField && <span className="pv-tag">{adapterField.value}</span>}
+        <span className="pv-meta">Verify extracted fields against the scan above.</span>
+      </div>
+      <dl className="pv-facts-list">
+        {ocrFields
+          .filter(f => f !== adapterField)
+          .map((f, i) => (
+            <div key={i}>
+              <dt>{f.label}</dt>
+              <dd lang={f.lang || undefined}>{f.value}</dd>
+            </div>
+          ))}
+      </dl>
+    </div>
+  );
+}
+
 function RecordSection({ r, index, reading, sources }: { r: FileRecord; index: number; reading: string; sources?: SourceInfo[] }) {
   const kind = kindWord(r, sources);
+  const isLead = LEAD_KINDS.has(r.kind);
   return <section aria-labelledby={`record-${index}`}>
     <h2 id={`record-${index}`}>{r.label || kind}<span className="pv-h2n">{[r.label && kind !== r.label ? kind : "", r.ref, r.catalogued ? `catalogue name: ${r.catalogued}` : ""].filter(Boolean).join(" · ")}{r.url && <> · <a href={r.url} target="_blank" rel="noreferrer">{r.url_label || "Source record"}</a></>}</span></h2>
+    {isLead && (
+      <div className="pv-lead" role="note">
+        <b>Researcher lead</b>
+        <span>This record is a reported loss, claim, or commission opinion for a researcher to verify against primary sources — never an automated determination of ownership or looting.</span>
+      </div>
+    )}
     {r.why.length > 0 && <p className="pv-why-read">Linked: {r.why.join(" ")}</p>}
     {r.kind_note && <p className="pv-meta">{r.kind_note}</p>}
     <Images r={r} reading={reading} />
+    <StructuredOcrPanel r={r} />
     <History r={r} />
     {r.facts.length > 0 && <dl className="pv-facts-list">{r.facts.map((f, i) => <div key={i}><dt>{f.label}</dt><dd lang={f.lang || undefined}>{f.record ? <a href={fileUrl(f.record)}>{f.value}</a> : f.value}</dd></div>)}</dl>}
     {r.blocks.map((b, i) => <div key={i} className="pv-block"><h3 className="pv-h3">{b.label}</h3><p lang={b.lang || undefined}>{b.value}</p></div>)}

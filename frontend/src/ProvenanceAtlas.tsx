@@ -33,6 +33,7 @@ import { FindPage } from "./find/FindPage";
 import { RecordPage } from "./find/RecordPage";
 import { ReviewPage } from "./find/ReviewPage";
 import { AskPage } from "./find/AskPage";
+import { NetworkPage } from "./find/NetworkPage";
 import { fileId } from "./find/recordModel";
 import { FIND_PATH } from "./find/findModel";
 import { PlacePage as PvPlacePage, PlacesPage as PvPlacesPage, SourcesPage as PvSourcesPage, StartPage as PvStartPage } from "./find/Pages";
@@ -73,7 +74,7 @@ export function ProvenanceAtlas() {
   }, []);
   if (at.layout === "map") return <ProvenanceMap />;
   const page = pageOf(at.path), file = fileId(at.path), place = placeId(at.path);
-  return page === "find" ? <FindPage /> : page === "compare" ? <ComparePage /> : page === "file" ? <RecordPage key={file} id={file} /> : page === "review" ? <ReviewPage /> : page === "ask" ? <AskPage />
+  return page === "find" ? <FindPage /> : page === "compare" ? <ComparePage /> : page === "file" ? <RecordPage key={file} id={file} /> : page === "review" ? <ReviewPage /> : page === "ask" ? <AskPage /> : page === "network" ? <NetworkPage />
     : page === "places" ? <PvPlacesPage /> : page === "place" ? <PvPlacePage key={place} id={place} /> : page === "sources" ? <PvSourcesPage /> : <PvStartPage />;
 }
 

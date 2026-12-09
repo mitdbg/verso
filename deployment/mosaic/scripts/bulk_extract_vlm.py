@@ -81,6 +81,66 @@ def fetch_or_open_image(url: str | None, local_path: Path | None, *, pause_s: fl
     return Image.open(io.BytesIO(data)).convert("RGB")
 
 
+def _parse_side_output(raw: str, family: str) -> dict[str, Any]:
+    if family in ("munich_ccp", "wiesbaden_marburg"):
+        try:
+            res = paddle_ocr.parse_vl_response(raw, model="bulk-vlm")
+            return {k: v.get("original") for k, v in res["fields"].items()}
+        except Exception:
+            pass
+    try:
+        start, end = raw.find("{"), raw.rfind("}")
+        if start >= 0 and end > start:
+            obj = json.loads(raw[start : end + 1])
+            if isinstance(obj, dict):
+                return obj
+    except Exception:
+        pass
+    return {}
+
+
+def infer_batch_sides(
+    processor,
+    model,
+    images: list[Any],
+    prompts: list[str],
+    *,
+    family: str = "munich_ccp",
+    max_img_dim: int = 1288,
+    max_new_tokens: int = 768,
+) -> list[tuple[str, dict[str, Any]]]:
+    """Run left-padded batched VLM generation across multiple card sides in one GPU forward pass."""
+    import torch
+
+    if not images:
+        return []
+    ims = []
+    text_prompts = []
+    for image, prompt in zip(images, prompts):
+        im = image.copy()
+        if max(im.size) > max_img_dim:
+            im.thumbnail((max_img_dim, max_img_dim))
+        ims.append(im)
+        msgs = [{"role": "user", "content": [{"type": "image", "image": im}, {"type": "text", "text": prompt}]}]
+        text_prompts.append(processor.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True))
+
+    if len(ims) > 1 and hasattr(processor, "tokenizer"):
+        processor.tokenizer.padding_side = "left"
+        if processor.tokenizer.pad_token_id is None and processor.tokenizer.eos_token_id is not None:
+            processor.tokenizer.pad_token_id = processor.tokenizer.eos_token_id
+
+    inputs = processor(text=text_prompts, images=ims, padding=True, return_tensors="pt").to(model.device)
+    in_len = inputs["input_ids"].shape[-1]
+    with torch.inference_mode():
+        out_ids = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False, use_cache=True)
+
+    results: list[tuple[str, dict[str, Any]]] = []
+    for row_ids in out_ids:
+        raw = processor.decode(row_ids[in_len:], skip_special_tokens=True).strip()
+        results.append((raw, _parse_side_output(raw, family)))
+    return results
+
+
 def infer_one_side(
     processor,
     model,
@@ -91,35 +151,9 @@ def infer_one_side(
     max_img_dim: int = 1288,
     max_new_tokens: int = 768,
 ) -> tuple[str, dict[str, Any]]:
-    import torch
-
-    im = image.copy()
-    if max(im.size) > max_img_dim:
-        im.thumbnail((max_img_dim, max_img_dim))
-    msgs = [{"role": "user", "content": [{"type": "image", "image": im}, {"type": "text", "text": prompt}]}]
-    text_prompt = processor.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
-    inputs = processor(text=[text_prompt], images=[im], return_tensors="pt").to(model.device)
-    with torch.inference_mode():
-        out_ids = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False, use_cache=True)
-    raw = processor.decode(out_ids[0][inputs["input_ids"].shape[-1]:], skip_special_tokens=True).strip()
-    parsed: dict[str, Any] = {}
-    if family in ("munich_ccp", "wiesbaden_marburg"):
-        try:
-            res = paddle_ocr.parse_vl_response(raw, model="bulk-vlm")
-            parsed = {k: v.get("original") for k, v in res["fields"].items()}
-            return raw, parsed
-        except Exception:
-            pass
-    # Direct JSON parsing for non-Munich schemas (err_card, heidelberg_sale) and fallback.
-    try:
-        start, end = raw.find("{"), raw.rfind("}")
-        if start >= 0 and end > start:
-            obj = json.loads(raw[start : end + 1])
-            if isinstance(obj, dict):
-                parsed = obj
-    except Exception:
-        parsed = {}
-    return raw, parsed
+    return infer_batch_sides(
+        processor, model, [image], [prompt], family=family, max_img_dim=max_img_dim, max_new_tokens=max_new_tokens
+    )[0]
 
 
 def main() -> None:
@@ -139,6 +173,7 @@ def main() -> None:
     parser.add_argument("--num-shards", type=int, default=1)
     parser.add_argument("--limit", type=int, default=0, help="Optional max cards per shard (0 = all)")
     parser.add_argument("--max-img-dim", type=int, default=1288)
+    parser.add_argument("--batch-size", type=int, default=1, help="Number of card sides to batch per GPU generate() call")
     parser.add_argument("--download-pause", type=float, default=0.05)
     args = parser.parse_args()
 
@@ -189,60 +224,94 @@ def main() -> None:
     sides = (("front", 0),) if args.family == "err_card" else (("front", 0), ("back", 1))
     t0 = time.time()
     ok = fail = 0
+    bs = max(1, int(args.batch_size))
+
+    # Process cards in chunks so GPU generate() can batch ``bs`` sides at once (~2-3x speedup on V100).
+    cards_per_chunk = max(1, (bs + len(sides) - 1) // len(sides))
+    processed = 0
 
     with args.out_jsonl.open("a", encoding="utf-8") as out_fh:
-        for idx, card in enumerate(shard_cards, start=1):
-            naid = str(card.get("naid") or card.get("doc_id"))
-            imgs = card.get("images") or []
-            merged_fields: dict[str, Any] = {}
-            raw_sides: dict[str, str] = {}
-            side_errors: list[str] = []
+        for chunk_start in range(0, len(shard_cards), cards_per_chunk):
+            chunk = shard_cards[chunk_start : chunk_start + cards_per_chunk]
+            # Collect images + prompts for all valid sides in this chunk.
+            side_jobs: list[tuple[int, str, Any, str]] = []
+            card_errors: dict[int, list[str]] = {ci: [] for ci in range(len(chunk))}
+            for ci, card in enumerate(chunk):
+                naid = str(card.get("naid") or card.get("doc_id"))
+                imgs = card.get("images") or []
+                row_sides = ((str(card["side"]), 0),) if (card.get("side") and card.get("image") and not imgs) else sides
+                for side_name, side_idx in row_sides:
+                    local_p = (args.image_cache_dir / f"{naid}_{side_idx}.jpg") if args.image_cache_dir else None
+                    url = None
+                    if side_idx < len(imgs):
+                        url = imgs[side_idx].get("download_url") or imgs[side_idx].get("url")
+                    elif side_idx == 0 and card.get("image"):
+                        local_p = Path(card["image"])
+                    try:
+                        img = fetch_or_open_image(url, local_p, pause_s=args.download_pause)
+                        if img is not None:
+                            side_jobs.append((ci, side_name, img, fav.prompt_for(args.family, side_name)))
+                    except Exception as exc:
+                        card_errors[ci].append(f"{side_name}: {exc}")
 
-            row_sides = ((str(card["side"]), 0),) if (card.get("side") and card.get("image") and not imgs) else sides
-            for side_name, side_idx in row_sides:
-                local_p = (args.image_cache_dir / f"{naid}_{side_idx}.jpg") if args.image_cache_dir else None
-                url = None
-                if side_idx < len(imgs):
-                    url = imgs[side_idx].get("download_url") or imgs[side_idx].get("url")
-                elif side_idx == 0 and card.get("image"):
-                    local_p = Path(card["image"])
+            merged_by_card: dict[int, dict[str, Any]] = {ci: {} for ci in range(len(chunk))}
+            raw_by_card: dict[int, dict[str, str]] = {ci: {} for ci in range(len(chunk))}
+
+            for bi in range(0, len(side_jobs), bs):
+                sub = side_jobs[bi : bi + bs]
                 try:
-                    img = fetch_or_open_image(url, local_p, pause_s=args.download_pause)
-                    if img is None:
-                        continue
-                    prompt = fav.prompt_for(args.family, side_name)
-                    raw, parsed = infer_one_side(
-                        processor, model, img, prompt, family=args.family, max_img_dim=args.max_img_dim
+                    batch_out = infer_batch_sides(
+                        processor,
+                        model,
+                        [x[2] for x in sub],
+                        [x[3] for x in sub],
+                        family=args.family,
+                        max_img_dim=args.max_img_dim,
                     )
-                    raw_sides[side_name] = raw
-                    for k, v in parsed.items():
-                        if v is not None or k not in merged_fields:
-                            merged_fields[k] = v
                 except Exception as exc:
-                    side_errors.append(f"{side_name}: {exc}")
+                    # Fallback to single-side inference on batch OOM or shape mismatch so one odd scan never fails a chunk.
+                    batch_out = []
+                    for _ci, _sn, _im, _pr in sub:
+                        try:
+                            batch_out.append(
+                                infer_one_side(processor, model, _im, _pr, family=args.family, max_img_dim=args.max_img_dim)
+                            )
+                        except Exception as sub_exc:
+                            card_errors[_ci].append(f"{_sn}: {sub_exc or exc}")
+                            batch_out.append(("", {}))
 
-            record = {
-                "naid": int(naid) if naid.isdigit() else naid,
-                "series": card.get("series"),
-                "family": args.family,
-                "munich_no": card.get("munich_no"),
-                "model": args.model,
-                "adapter": str(args.adapter) if args.adapter else None,
-                "lora_fields": merged_fields,
-                "raw_sides": raw_sides,
-                "errors": side_errors,
-            }
-            out_fh.write(json.dumps(record, ensure_ascii=False) + "\n")
-            if idx % 5 == 0 or idx == len(shard_cards):
-                out_fh.flush()
-            if merged_fields:
-                ok += 1
-            else:
-                fail += 1
-            if idx % 10 == 0 or idx == len(shard_cards):
-                rate = idx / max(0.1, time.time() - t0)
+                for (ci, side_name, _im, _pr), (raw, parsed) in zip(sub, batch_out):
+                    if raw:
+                        raw_by_card[ci][side_name] = raw
+                    for k, v in parsed.items():
+                        if v is not None or k not in merged_by_card[ci]:
+                            merged_by_card[ci][k] = v
+
+            for ci, card in enumerate(chunk):
+                naid = str(card.get("naid") or card.get("doc_id"))
+                merged_fields = merged_by_card[ci]
+                record = {
+                    "naid": int(naid) if naid.isdigit() else naid,
+                    "series": card.get("series"),
+                    "family": args.family,
+                    "munich_no": card.get("munich_no"),
+                    "model": args.model,
+                    "adapter": str(args.adapter) if args.adapter else None,
+                    "lora_fields": merged_fields,
+                    "raw_sides": raw_by_card[ci],
+                    "errors": card_errors[ci],
+                }
+                out_fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+                processed += 1
+                if merged_fields:
+                    ok += 1
+                else:
+                    fail += 1
+            out_fh.flush()
+            if processed % 10 < len(chunk) or processed == len(shard_cards):
+                rate = processed / max(0.1, time.time() - t0)
                 print(
-                    f"[shard {args.shard_index}] {idx}/{len(shard_cards)} ok={ok} fail={fail} "
+                    f"[shard {args.shard_index} bs={bs}] {processed}/{len(shard_cards)} ok={ok} fail={fail} "
                     f"rate={rate*60:.1f} cards/min elapsed={time.time()-t0:.1f}s",
                     flush=True,
                 )

@@ -9,7 +9,7 @@ import { EMPTY_FIND, findUrl } from "./findModel";
 import { SearchBox, useLive } from "./parts";
 
 /** The section a page belongs to, marked in the header; "none" for the start page. */
-export type Section = "find" | "review" | "places" | "sources" | "map" | "ask" | "none";
+export type Section = "find" | "review" | "places" | "network" | "sources" | "map" | "ask" | "none";
 /** A page's own search: the words in its address, what the box says it searches, and where typing goes. */
 export interface PageSearch { q: string; /** "findings", "places": the box reads "Search findings". */ what: string; hint: string; onLive: (words: string, push: boolean) => void }
 export const RECORDS_HINT = "number, name or title";
@@ -45,6 +45,7 @@ export function PvHeader({ search, noSearch, onFind, onMap, current = "find" }: 
       <a href={findUrl(EMPTY_FIND)} aria-current={current === "find" ? "page" : undefined} onClick={e => { if (!onFind || !plainClick(e)) return; e.preventDefault(); onFind(); }}>Records</a>
       <a href="/provenance/review" aria-current={current === "review" ? "page" : undefined}>Review</a>
       <a href="/provenance/places" aria-current={current === "places" ? "page" : undefined}>Places</a>
+      <a href="/provenance/network" aria-current={current === "network" ? "page" : undefined}>Network</a>
       <a href="/provenance/sources" aria-current={current === "sources" ? "page" : undefined}>Sources</a>
       <a href="/provenance/find?view=map" aria-current={current === "map" ? "page" : undefined} onClick={e => { if (!onMap || !plainClick(e)) return; e.preventDefault(); onMap(); }}>Map</a>
       <a href="/provenance/ask" aria-current={current === "ask" ? "page" : undefined}>Ask</a>

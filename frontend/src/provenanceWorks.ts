@@ -66,6 +66,9 @@ export interface ProvConfig { generation: string; exported_at: string; now: numb
 export interface PersonRow { name: string; records: number }
 export interface LookupAnswer { query: string; places: { id: string; name: string; kind: string; country: string }[]; people: PersonRow[]; works: FilterWork[] }
 export interface ProvRecord { id: string; kind: string; kind_label: string; title: string; artist: string | null; source: { name: string; ref: string; url: string | null; series?: string; licence?: string; note?: string; credit?: string }; fields: { label: string; value: string; lang?: string }[]; images: { url?: string; file?: string; rights?: string; source?: string; caption: string }[]; numbers: { kind: string; verbatim: string; how: string }[]; image_note: string | null; meta: { generation: string; kind_notes?: Record<string, string> } }
+export interface NetworkNode { id: string; name: string; kind: string; country: string; lat: number; lon: number; records: number; in_weight: number; out_weight: number }
+export interface NetworkEdge { source: string; target: string; weight: number; sample_records: string[] }
+export interface NetworkAnswer { nodes: NetworkNode[]; edges: NetworkEdge[]; summary: { nodes: number; edges: number; records: number } }
 
 /** What a filter asks of the service, as it travels. */
 export interface WorksQuery { /** "1": only entries with an image. */ pic?: string; q: string; from: string; to: string; how: string; src: string; kind: string; place: string; differ?: string; /** One kind of difference (a check's key). */ differs?: string; /** A holder (a place id): only works a record says it holds now. */ held?: string; /** An auction sale (its record id, "sale:D-51"): only its lots. */ sale?: string; /** "1": only the records of a kind that describes an object that no work joins. */ loose?: string }
@@ -106,6 +109,8 @@ export const works = {
   people: (q: string, offset: number, signal?: AbortSignal) => fetchJson<{ total: number; items: PersonRow[] }>(`/api/atlas/provenance/works/people?${qs({ q, offset, limit: 25 })}`, signal),
   lookup: (q: string, signal?: AbortSignal) => fetchJson<LookupAnswer>(`/api/atlas/provenance/works/lookup?q=${encodeURIComponent(q)}`, signal),
   list: (q: string, person: string, offset: number, limit: number, signal?: AbortSignal) => fetchJson<{ total: number; items: unknown[] }>(`/api/atlas/provenance/works/list?${qs({ q, person, offset, limit })}`, signal),
+  network: (opts: { y0?: number; y1?: number; layer?: string; kind?: string; limit?: number }, signal?: AbortSignal) =>
+    fetchJson<NetworkAnswer>(`/api/atlas/provenance/network?${qs(opts)}`, signal),
 };
 export const csvHref = (f: WorksQuery, table: "works" | "places", sort: string, desc: boolean) => `/api/atlas/provenance/works/filter.csv?${filterQs(f)}&${qs({ table, sort, desc })}`;
 
