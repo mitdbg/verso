@@ -278,14 +278,14 @@ export function FindPage() {
       search={{ q: state.q, what: "records", hint: RECORDS_HINT, onLive: (q, push) => go({ q }, push) }} />
 
     <main className="pv-main" id="pv-main">
-      <ListHead title={state.view === "map" ? "Explore · Map" : "Explore"} detail={answer ? countDetail(answer, cfg?.sources) : undefined}
+      <ListHead title="Explore" detail={answer ? countDetail(answer, cfg?.sources) : undefined}
         line={list.error && !answer ? "Couldn’t load results." : !answer ? "Loading…" : headline(answer, answeredQ.current)}>
         <ExploreSwitch
           current={state.view === "map" ? "map" : "list"}
           onList={() => go({ view: "", page: state.page })}
           onMap={() => go({ view: "map", page: 1 })}
         />
-        {state.view === "" && <div className="pv-seg" role="group" aria-label="Density">
+        {state.view === "" && <div className="pv-seg pv-density-seg" role="group" aria-label="Density">
           <button type="button" aria-pressed={density === "comfortable"} aria-label="Comfortable" title="Comfortable" onClick={() => pickDensity("comfortable")}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 4h12M2 8h12M2 12h12" /></svg></button>
           <button type="button" aria-pressed={density === "compact"} aria-label="Compact" title="Compact" onClick={() => pickDensity("compact")}>

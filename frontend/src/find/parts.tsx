@@ -291,10 +291,10 @@ export function DataSwitch({ current }: { current: "sources" | "frameworks" }) {
   return (
     <div className="pv-seg pv-seg-words pv-explore-switch" role="group" aria-label="Data section">
       <a href="/provenance/sources" className={current === "sources" ? "is-on" : undefined} aria-current={current === "sources" ? "page" : undefined}>
-        Sources &amp; Akmon KB
+        Sources &amp; Coverage
       </a>
       <a href="/provenance/frameworks" className={current === "frameworks" ? "is-on" : undefined} aria-current={current === "frameworks" ? "page" : undefined}>
-        Legal Frameworks &amp; IDs
+        Frameworks &amp; Authorities
       </a>
     </div>
   );

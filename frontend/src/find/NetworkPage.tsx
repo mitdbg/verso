@@ -146,19 +146,19 @@ export function NetworkPage() {
       />
       <main className="pv-main pv-page" id="pv-main">
         <ListHead
-          title={mode === "actors" ? "Human trail & ERR network" : "Wartime movement network"}
+          title="Explore"
           line={
             mode === "actors"
               ? actorNet.error
                 ? "Couldn’t load the actor network."
                 : !actorNet.data
                   ? "Loading…"
-                  : `${fmt(actorNet.data.summary.actors)} actors & collections · ${fmt(actorNet.data.summary.events)} source-attributed claims · ${fmt(actorNet.data.summary.records)} records`
+                  : `Human trail & ERR network · ${fmt(actorNet.data.summary.actors)} actors & collections · ${fmt(actorNet.data.summary.events)} source-attributed claims · ${fmt(actorNet.data.summary.records)} records`
               : net.error
                 ? "Couldn’t load the movement network."
                 : !net.data
                   ? "Loading…"
-                  : `${fmt(net.data.summary.nodes)} places · ${fmt(visibleEdges.length)} documented corridors · ${fmt(net.data.summary.records)} records`
+                  : `Wartime movement corridors · ${fmt(net.data.summary.nodes)} places · ${fmt(visibleEdges.length)} documented corridors · ${fmt(net.data.summary.records)} records`
           }
         >
           <div className="pv-seg pv-seg-words" role="tablist" aria-label="Network view">
@@ -186,12 +186,12 @@ export function NetworkPage() {
 
         {mode === "actors" ? (
           <div className="pv-read-page">
-            <div className="pv-lead" role="note" style={{ marginBottom: 14 }}>
+            <div className="pv-lead" role="note">
               <b>Source-attributed claims</b>
               <span>{actorNet.data?.summary.disclaimer || "Roles reflect original archival wording and never imply wrongdoing or legal ownership."}</span>
             </div>
 
-            <div className="pv-ocrq-tabs" role="group" aria-label="Archival source">
+            <div className="pv-subfilter-row" role="group" aria-label="Archival source">
               {ACTOR_SOURCES.map(src => (
                 <button
                   key={src.key || "all"}
@@ -416,7 +416,7 @@ export function NetworkPage() {
                 >
                   <defs>
                     <marker id="pv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4f7c" fillOpacity="0.55" />
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#43403b" fillOpacity="0.65" />
                     </marker>
                   </defs>
                   {diagram.columns.map(col => (
@@ -434,8 +434,8 @@ export function NetworkPage() {
                         key={`${e.source}-${e.target}`}
                         d={d}
                         fill="none"
-                        stroke="#1d4f7c"
-                        strokeOpacity={state.hub ? 0.65 : 0.32}
+                        stroke={state.hub ? "#8c6d3f" : "#43403b"}
+                        strokeOpacity={state.hub ? 0.68 : 0.3}
                         strokeWidth={e.strokeWidth}
                         markerEnd="url(#pv-arrow)"
                       >
@@ -457,8 +457,8 @@ export function NetworkPage() {
                         <circle
                           cx={n.x}
                           cy={n.y}
-                          r={active ? 9 : 6.5}
-                          fill={active ? "#2f6fde" : "#1d4f7c"}
+                          r={active ? 8.5 : 6}
+                          fill={active ? "#8c6d3f" : "#141413"}
                           stroke="#ffffff"
                           strokeWidth="2"
                         />

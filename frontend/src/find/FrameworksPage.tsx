@@ -54,25 +54,25 @@ export function FrameworksPage() {
         <div className="pv-read-page">
           <div className="pv-bar pv-bar-flush">
             <div className="pv-bar-title">
-              <h1>Data · Legal Frameworks &amp; Authorities</h1>
+              <h1>Legal Frameworks &amp; Authorities</h1>
               <p className="pv-sub">
                 Dated international principles, restitution commission procedures, and reconciled Getty ULAN / TGN / AAT &amp; DNB GND identifiers.
               </p>
             </div>
             <DataSwitch current="frameworks" />
           </div>
-          <div className="pv-ocrq-tabs" role="tablist" aria-label="Reference section" style={{ marginBottom: 14 }}>
-            <button type="button" role="tab" className={`pv-ocrq-tab${tab === "frameworks" ? " is-on" : ""}`} aria-selected={tab === "frameworks"} onClick={() => setTab("frameworks")}>
-              Legal frameworks
+          <div className="pv-filter-strip pv-filter-strip-flush" role="tablist" aria-label="Reference section">
+            <button type="button" role="tab" className={`pv-filter-tab${tab === "frameworks" ? " is-on" : ""}`} aria-selected={tab === "frameworks"} onClick={() => setTab("frameworks")}>
+              <span>Legal frameworks</span>
             </button>
-            <button type="button" role="tab" className={`pv-ocrq-tab${tab === "authorities" ? " is-on" : ""}`} aria-selected={tab === "authorities"} onClick={() => setTab("authorities")}>
-              Authority IDs (Getty / GND)
+            <button type="button" role="tab" className={`pv-filter-tab${tab === "authorities" ? " is-on" : ""}`} aria-selected={tab === "authorities"} onClick={() => setTab("authorities")}>
+              <span>Authority IDs (Getty / GND)</span>
             </button>
           </div>
 
           {tab === "frameworks" ? (
             <>
-              <div className="pv-lead" role="note" style={{ marginBottom: 16 }}>
+              <div className="pv-lead" role="note">
                 <b>Reference context only</b>
                 <span>
                   {fw.data?.disclaimer ||
@@ -80,7 +80,7 @@ export function FrameworksPage() {
                 </span>
               </div>
 
-              <div className="pv-ocrq-tabs" role="group" aria-label="Jurisdiction filter">
+              <div className="pv-subfilter-row" role="group" aria-label="Jurisdiction filter">
                 {["", "International", "Germany", "Netherlands"].map(j => (
                   <button
                     key={j || "all"}
@@ -145,14 +145,14 @@ export function FrameworksPage() {
             </>
           ) : (
             <>
-              <div className="pv-lead" role="note" style={{ marginBottom: 16 }}>
+              <div className="pv-lead" role="note">
                 <b>Reconciliation discipline</b>
                 <span>
                   Authority links come only from source-stated IDs, verified Wikidata crosswalks (P245 / P1667 / P1014 / P227), or curated reference records. Private individuals absent from authority files intentionally remain unlinked (“no authority record”).
                 </span>
               </div>
 
-              <div className="pv-ocrq-tabs" role="group" aria-label="Authority scheme filter">
+              <div className="pv-subfilter-row" role="group" aria-label="Authority scheme filter">
                 {SCHEMES.map(sc => (
                   <button
                     key={sc.key || "all"}
