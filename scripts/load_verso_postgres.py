@@ -594,78 +594,251 @@ def _refresh_config_cache(pg: psycopg.Connection) -> None:
     )
 
 
-def upsert_ocr_jsonl(dsn: str, jsonl_path: Path) -> None:
-    """Incrementally merge structured LoRA OCR fields from a bulk_extract_vlm.py JSONL into verso_serve."""
+def upsert_ocr_jsonl(dsn: str, jsonl_paths: list[Path]) -> None:
+    """Incrementally merge structured LoRA OCR fields from one or more bulk_extract_vlm.py JSONLs into verso_serve."""
     t0 = time.monotonic()
     updated = 0
     skipped = 0
+    with psycopg.connect(dsn, autocommit=False) as pg:
+        for jsonl_path in jsonl_paths:
+            for line in jsonl_path.open("r", encoding="utf-8"):
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                naid = str(row.get("naid") or "").strip()
+                lf = row.get("lora_fields") or {}
+                if not naid or not isinstance(lf, dict) or not lf:
+                    skipped += 1
+                    continue
+                rid = naid if ":" in naid else f"card:{naid}"
+                adapter = str(row.get("adapter") or row.get("model") or "lora-vlm")
+
+                existing = pg.execute("SELECT body FROM verso_serve.records WHERE id = %s", (rid,)).fetchone()
+                if not existing:
+                    skipped += 1
+                    continue
+                body = existing[0] if isinstance(existing[0], dict) else json.loads(existing[0])
+                fields = [
+                    f for f in (body.get("fields") or [])
+                    if not str(f.get("label") or "").startswith(("OCR ", "LoRA ", "Presumed owner (OCR)", "History / ownership (OCR)"))
+                ]
+                fields.append({"label": "OCR adapter", "value": adapter})
+                for key, label in (
+                    ("presumed_owner", "Presumed owner (OCR)"),
+                    ("history_ownership", "History / ownership (OCR)"),
+                    ("depot_possessor", "OCR depot / possessor"),
+                    ("subject", "OCR subject"),
+                    ("classification", "OCR classification"),
+                    ("measurements", "OCR measurements"),
+                    ("material", "OCR material"),
+                ):
+                    val = str(lf.get(key) or "").strip()
+                    if val:
+                        fields.append({"label": label, "value": val})
+                body["fields"] = fields
+                ocr_text = " ".join(str(v) for v in lf.values() if isinstance(v, str) and v.strip())
+                pg.execute(
+                    """
+                    UPDATE verso_serve.records
+                    SET body = %s::jsonb,
+                        search_vec = search_vec || setweight(to_tsvector('simple', %s), 'C')
+                    WHERE id = %s
+                    """,
+                    (json.dumps(body, ensure_ascii=False), ocr_text, rid),
+                )
+                pg.execute(
+                    """
+                    UPDATE verso_serve.works
+                    SET search_vec = search_vec || setweight(to_tsvector('simple', %s), 'C')
+                    WHERE id = %s OR record_ids @> ARRAY[%s]::text[]
+                    """,
+                    (ocr_text, rid, rid),
+                )
+                updated += 1
+                if updated % 500 == 0:
+                    pg.commit()
+        pg.commit()
+    print(f"[upsert-ocr] Updated {updated:,} cards, skipped {skipped:,} in {time.monotonic()-t0:.1f}s")
+
+
+def upsert_lostart_jsonl(dsn: str, jsonl_path: Path) -> None:
+    """Upsert harvested LostArt.de search/found reports into verso_serve.records and verso_serve.works."""
+    t0 = time.monotonic()
+    upserted = 0
     with psycopg.connect(dsn, autocommit=False) as pg:
         for line in jsonl_path.open("r", encoding="utf-8"):
             line = line.strip()
             if not line:
                 continue
-            row = json.loads(line)
-            naid = str(row.get("naid") or "").strip()
-            lf = row.get("lora_fields") or {}
-            if not naid or not isinstance(lf, dict) or not lf:
-                skipped += 1
+            r = json.loads(line)
+            la_id = str(r.get("lostart_id") or r.get("id") or "").strip()
+            if not la_id:
                 continue
-            rid = naid if ":" in naid else f"card:{naid}"
-            adapter = str(row.get("adapter") or row.get("model") or "lora-vlm")
-
-            existing = pg.execute("SELECT body FROM verso_serve.records WHERE id = %s", (rid,)).fetchone()
-            if not existing:
-                skipped += 1
-                continue
-            body = existing[0] if isinstance(existing[0], dict) else json.loads(existing[0])
+            rid = la_id if la_id.startswith("lostart:") else f"lostart:{la_id}"
+            title = str(r.get("title") or "Untitled LostArt report").strip()
+            artist = str(r.get("artist") or "").strip()
+            url = str(r.get("url") or f"https://www.lostart.de/en/search/{la_id}").strip()
             fields = [
-                f for f in (body.get("fields") or [])
-                if not str(f.get("label") or "").startswith(("OCR ", "LoRA ", "Presumed owner (OCR)", "History / ownership (OCR)"))
+                {"label": k, "value": str(v)}
+                for k, v in (
+                    ("LostArt ID", la_id),
+                    ("Report type", r.get("report_type") or r.get("kind") or "Search report"),
+                    ("Reported institution / claimant", r.get("institution") or r.get("claimant") or ""),
+                    ("Object type", r.get("object_type") or ""),
+                    ("Dating", r.get("dating") or ""),
+                    ("Measurements", r.get("measurements") or ""),
+                    ("Provenance / description", r.get("description") or r.get("provenance") or ""),
+                )
+                if v
             ]
-            fields.append({"label": "OCR adapter", "value": adapter})
-            for key, label in (
-                ("presumed_owner", "Presumed owner (OCR)"),
-                ("history_ownership", "History / ownership (OCR)"),
-                ("depot_possessor", "OCR depot / possessor"),
-                ("subject", "OCR subject"),
-                ("classification", "OCR classification"),
-                ("measurements", "OCR measurements"),
-                ("material", "OCR material"),
-            ):
-                val = str(lf.get(key) or "").strip()
-                if val:
-                    fields.append({"label": label, "value": val})
-            body["fields"] = fields
-            ocr_text = " ".join(str(v) for v in lf.values() if isinstance(v, str) and v.strip())
+            source = {"name": "LostArt.de (Deutsches Zentrum Kulturgutverluste)", "ref": la_id, "url": url, "url_label": "LostArt.de entry"}
+            body = {
+                "id": rid,
+                "kind": "lostart_report",
+                "kind_label": "LostArt.de report",
+                "title": title,
+                "artist": artist,
+                "source": source,
+                "kind_note": "Reported loss or found-object listing for researcher verification; never an automated determination of looting.",
+                "fields": fields,
+                "numbers": [{"kind": "other", "norm": la_id, "verbatim": f"LostArt {la_id}", "how": "stated"}],
+                "compare": {"title": [title], **({"artist": [artist]} if artist else {})},
+                "images": [],
+                "reading": [],
+            }
+            search_text = " ".join([title, artist, la_id, str(r.get("description") or ""), str(r.get("institution") or "")])
             pg.execute(
                 """
-                UPDATE verso_serve.records
-                SET body = %s::jsonb,
-                    search_vec = search_vec || setweight(to_tsvector('simple', %s), 'C')
-                WHERE id = %s
+                INSERT INTO verso_serve.records (id, kind, kind_label, title, artist, source, thumb, has_image, picture_file, body, search_vec)
+                VALUES (%s, 'lostart_report', 'LostArt.de report', %s, %s, %s::jsonb, NULL, FALSE, '', %s::jsonb, to_tsvector('simple', %s))
+                ON CONFLICT (id) DO UPDATE SET
+                    title = EXCLUDED.title, artist = EXCLUDED.artist, source = EXCLUDED.source,
+                    body = EXCLUDED.body, search_vec = EXCLUDED.search_vec
                 """,
-                (json.dumps(body, ensure_ascii=False), ocr_text, rid),
+                (rid, title, artist, json.dumps(source, ensure_ascii=False), json.dumps(body, ensure_ascii=False), search_text),
             )
-            updated += 1
-            if updated % 500 == 0:
-                pg.commit()
+            pg.execute(
+                """
+                INSERT INTO verso_serve.works (
+                    id, is_work, title, artist, primary_kind, kind_label, record_ids, source_kinds, refs, search_vec
+                )
+                VALUES (%s, TRUE, %s, %s, 'lostart_report', 'LostArt.de report', ARRAY[%s], ARRAY['lostart_report'], %s::jsonb, to_tsvector('simple', %s))
+                ON CONFLICT (id) DO UPDATE SET
+                    title = EXCLUDED.title, artist = EXCLUDED.artist, refs = EXCLUDED.refs, search_vec = EXCLUDED.search_vec
+                """,
+                (rid, title, artist, rid, json.dumps([{"kind": "lostart", "value": la_id, "label": "LostArt"}]), search_text),
+            )
+            upserted += 1
+        _refresh_config_cache(pg)
         pg.commit()
-    print(f"[upsert-ocr] Updated {updated:,} cards, skipped {skipped:,} in {time.monotonic()-t0:.1f}s")
+    print(f"[upsert-lostart] Upserted {upserted:,} LostArt.de reports in {time.monotonic()-t0:.1f}s")
+
+
+def upsert_heidelberg_jsonl(dsn: str, jsonl_path: Path) -> None:
+    """Upsert OCR-extracted Heidelberg German Sales auction lots into verso_serve."""
+    t0 = time.monotonic()
+    upserted = 0
+    with psycopg.connect(dsn, autocommit=False) as pg:
+        for line in jsonl_path.open("r", encoding="utf-8"):
+            line = line.strip()
+            if not line:
+                continue
+            r = json.loads(line)
+            page_id = str(r.get("naid") or "").strip()
+            lf = r.get("lora_fields") or {}
+            lots = lf.get("lots") if isinstance(lf, dict) else None
+            if not page_id or not isinstance(lots, list):
+                continue
+            sale_house = str(lf.get("sale_house") or page_id.split("_")[0].title())
+            sale_date = str(lf.get("sale_date") or "")
+            adapter = str(r.get("adapter") or r.get("model") or "Qwen2.5-VL-7B")
+            for idx, lot in enumerate(lots):
+                if not isinstance(lot, dict):
+                    continue
+                lot_no = str(lot.get("lot_no") or idx + 1).strip()
+                rid = f"heidelberg:{page_id}:lot{lot_no}"
+                title = str(lot.get("title") or f"Lot {lot_no}").strip()
+                artist = str(lot.get("artist") or "").strip()
+                fields = [
+                    {"label": "OCR adapter", "value": adapter},
+                    {"label": "Auction house", "value": sale_house},
+                    {"label": "Lot number", "value": lot_no},
+                ]
+                for k, lbl in (
+                    ("measurements", "OCR measurements"),
+                    ("plate_or_frame", "OCR plate / frame"),
+                    ("provenance_note", "OCR provenance note"),
+                    ("estimate", "OCR estimate"),
+                    ("margin_price", "OCR handwritten margin price"),
+                    ("margin_buyer", "OCR handwritten margin buyer"),
+                ):
+                    val = str(lot.get(k) or "").strip()
+                    if val:
+                        fields.append({"label": lbl, "value": val})
+                if sale_date:
+                    fields.append({"label": "Sale date", "value": sale_date})
+                source = {"name": f"Heidelberg German Sales ({sale_house})", "ref": f"{page_id} lot {lot_no}"}
+                body = {
+                    "id": rid,
+                    "kind": "heidelberg_sale",
+                    "kind_label": "Heidelberg auction lot (OCR)",
+                    "title": title,
+                    "artist": artist,
+                    "source": source,
+                    "fields": fields,
+                    "numbers": [{"kind": "other", "norm": lot_no, "verbatim": f"Lot {lot_no}", "how": "machine"}],
+                    "compare": {"title": [title], **({"artist": [artist]} if artist else {})},
+                    "images": [],
+                    "reading": [],
+                }
+                search_text = " ".join([title, artist, sale_house, sale_date, lot_no, " ".join(f["value"] for f in fields)])
+                pg.execute(
+                    """
+                    INSERT INTO verso_serve.records (id, kind, kind_label, title, artist, source, thumb, has_image, picture_file, body, search_vec)
+                    VALUES (%s, 'heidelberg_sale', 'Heidelberg auction lot (OCR)', %s, %s, %s::jsonb, NULL, FALSE, '', %s::jsonb, to_tsvector('simple', %s))
+                    ON CONFLICT (id) DO UPDATE SET
+                        title = EXCLUDED.title, artist = EXCLUDED.artist, source = EXCLUDED.source,
+                        body = EXCLUDED.body, search_vec = EXCLUDED.search_vec
+                    """,
+                    (rid, title, artist, json.dumps(source, ensure_ascii=False), json.dumps(body, ensure_ascii=False), search_text),
+                )
+                pg.execute(
+                    """
+                    INSERT INTO verso_serve.works (
+                        id, is_work, title, artist, primary_kind, kind_label, record_ids, source_kinds, refs, search_vec
+                    )
+                    VALUES (%s, TRUE, %s, %s, 'heidelberg_sale', 'Heidelberg auction lot (OCR)', ARRAY[%s], ARRAY['heidelberg_sale'], %s::jsonb, to_tsvector('simple', %s))
+                    ON CONFLICT (id) DO UPDATE SET
+                        title = EXCLUDED.title, artist = EXCLUDED.artist, refs = EXCLUDED.refs, search_vec = EXCLUDED.search_vec
+                    """,
+                    (rid, title, artist, rid, json.dumps([{"kind": "lot", "value": lot_no, "label": "Lot"}]), search_text),
+                )
+                upserted += 1
+        _refresh_config_cache(pg)
+        pg.commit()
+    print(f"[upsert-heidelberg] Upserted {upserted:,} Heidelberg lots in {time.monotonic()-t0:.1f}s")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Load or incrementally update Verso PostgreSQL serving tables.")
     parser.add_argument("--dsn", required=True, help="PostgreSQL DSN (e.g. postgresql://user:pass@127.0.0.1:5433/verso_dev)")
     parser.add_argument("--data-dir", type=Path, help="Export directory containing records.sqlite, places.sqlite, findings.json")
-    parser.add_argument("--upsert-ocr-jsonl", type=Path, help="Incrementally upsert structured LoRA OCR JSONL into verso_serve.records")
+    parser.add_argument("--upsert-ocr-jsonl", type=Path, nargs="+", help="One or more bulk_extract_vlm.py JSONLs to merge onto cards")
+    parser.add_argument("--upsert-lostart-jsonl", type=Path, help="Harvested LostArt.de JSONL to upsert into verso_serve")
+    parser.add_argument("--upsert-heidelberg-jsonl", type=Path, help="OCR-extracted Heidelberg German Sales JSONL to upsert into verso_serve")
     args = parser.parse_args()
 
     if args.data_dir:
         load_full(args.dsn, args.data_dir)
     if args.upsert_ocr_jsonl:
         upsert_ocr_jsonl(args.dsn, args.upsert_ocr_jsonl)
-    if not args.data_dir and not args.upsert_ocr_jsonl:
-        parser.error("Provide --data-dir and/or --upsert-ocr-jsonl")
+    if args.upsert_lostart_jsonl:
+        upsert_lostart_jsonl(args.dsn, args.upsert_lostart_jsonl)
+    if args.upsert_heidelberg_jsonl:
+        upsert_heidelberg_jsonl(args.dsn, args.upsert_heidelberg_jsonl)
+    if not any((args.data_dir, args.upsert_ocr_jsonl, args.upsert_lostart_jsonl, args.upsert_heidelberg_jsonl)):
+        parser.error("Provide at least one of --data-dir, --upsert-ocr-jsonl, --upsert-lostart-jsonl, or --upsert-heidelberg-jsonl")
 
 
 if __name__ == "__main__":

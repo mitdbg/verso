@@ -78,7 +78,9 @@ FAMILY_PROMPTS: dict[tuple[str, str], str] = {
     ("heidelberg_sale", "page"): (
         "Transcribe this historical German auction catalog page into JSON with keys: "
         "sale_house, sale_date, page_no, lots (list of objects with lot_no, artist, title, "
-        "measurements, estimate, margin_price, margin_buyer). Include handwritten margin prices and buyers verbatim."
+        "measurements, plate_or_frame, provenance_note, estimate, margin_price, margin_buyer). "
+        "Keep printed provenance notes (e.g. 'Ehemals...', 'Aus Sammlung...') and plate/frame notes "
+        "distinct from handwritten margin prices and buyer names; use null for blank fields."
     ),
 }
 
