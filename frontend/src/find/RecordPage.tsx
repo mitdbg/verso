@@ -838,46 +838,42 @@ function File({ w }: { w: WorkAnswer }) {
                   Locations &amp; Documented Stops
                   <span className="pv-h2n">{fmt(places.length)} recorded</span>
                 </h2>
-                {w.stops.some(s => typeof s.place?.lat === "number" && typeof s.place?.lon === "number") && (
-                  <Suspense fallback={<div className="pv-minimap pv-minimap-loading">Loading route map…</div>}>
-                    <DossierMiniMap stops={w.stops} />
-                  </Suspense>
-                )}
-                <div className="pv-scroll">
-                  <table className="pv-plain">
-                    <thead>
-                      <tr>
-                        <th className="pv-col-n">#</th>
-                        <th>Place</th>
-                        <th>Recorded wording</th>
-                        <th>Date</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                <div className={w.stops.some(s => typeof s.place?.lat === "number" && typeof s.place?.lon === "number") ? "pv-loc-split" : ""}>
+                  {w.stops.some(s => typeof s.place?.lat === "number" && typeof s.place?.lon === "number") && (
+                    <Suspense fallback={<div className="pv-minimap pv-minimap-loading">Loading route map…</div>}>
+                      <DossierMiniMap stops={w.stops} />
+                    </Suspense>
+                  )}
+                  <div className="pv-loc-list-wrap">
+                    <ol className="pv-loc-list">
                       {shownStops.map((p, i) => (
-                        <tr key={i}>
-                          <td className="pv-col-n">{p.n}</td>
-                          <td>
-                            {p.id ? <a className="pv-strong" href={`/provenance/place/${encodeURIComponent(p.id)}`}>{p.name}</a> : p.name}
-                            {p.paper && <small>on paper only: “{p.paper}”</small>}
-                          </td>
-                          <td>
-                            {p.words ? `“${p.words}”` : <span className="pv-none">—</span>}
-                            {p.field && <small>{p.field}</small>}
-                          </td>
-                          <td className="pv-quiet">{p.date || <span className="pv-none">—</span>}</td>
-                        </tr>
+                        <li key={i}>
+                          <span className="pv-loc-n">{p.n}</span>
+                          <div className="pv-loc-body">
+                            <div className="pv-loc-top">
+                              {p.id ? <a className="pv-strong" href={`/provenance/place/${encodeURIComponent(p.id)}`}>{p.name}</a> : <strong>{p.name}</strong>}
+                              {p.date && <span className="pv-loc-date">{p.date}</span>}
+                            </div>
+                            {(p.words || p.paper) && (
+                              <p className="pv-loc-quote">
+                                {p.words ? `“${p.words}”` : ""}
+                                {p.paper ? ` (on paper only: “${p.paper}”)` : ""}
+                                {p.field ? ` · ${p.field}` : ""}
+                              </p>
+                            )}
+                          </div>
+                        </li>
                       ))}
-                    </tbody>
-                  </table>
+                    </ol>
+                    {places.length > 12 && (
+                      <p className="pv-loc-more">
+                        <button type="button" className="pv-link pv-link-flush" onClick={() => setShowAllStops(s => !s)}>
+                          {showAllStops ? "Show fewer stops" : `Show all ${fmt(places.length)} stops`}
+                        </button>
+                      </p>
+                    )}
+                  </div>
                 </div>
-                {places.length > 12 && (
-                  <p style={{ marginTop: 10 }}>
-                    <button type="button" className="pv-link pv-link-flush" onClick={() => setShowAllStops(s => !s)}>
-                      {showAllStops ? "Show fewer stops" : `Show all ${fmt(places.length)} documented stops`}
-                    </button>
-                  </p>
-                )}
               </section>
             )}
 
@@ -927,14 +923,27 @@ function File({ w }: { w: WorkAnswer }) {
             )}
 
             {orderedRecords.length === 1 && activeRecord && (
-              <section className="pv-dossier-sec">
-                <h2>Archival Record Details</h2>
-                <RecordReaderDetail
-                  r={activeRecord}
-                  reading={w.file.machine_reading}
-                  sources={sources}
-                  onInspect={(src, caption) => setLightbox({ src, caption })}
-                />
+              <section className="pv-dossier-sec pv-single-source-foot">
+                <div className="pv-single-source-bar">
+                  <div>
+                    <span className="pv-plate-label">Primary Source Record</span>
+                    <p className="pv-meta">
+                      {[activeRecord.label || kindWord(activeRecord, sources), activeRecord.ref, activeRecord.licence]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  <div className="pv-single-source-actions">
+                    <button type="button" className="pv-btn pv-btn-sm" onClick={() => setTab("records")}>
+                      Inspect all source fields ({fmt(activeRecord.fields.length)})
+                    </button>
+                    {activeRecord.url && (
+                      <a className="pv-btn pv-btn-sm" href={activeRecord.url} target="_blank" rel="noreferrer">
+                        {activeRecord.url_label || "Original entry"} ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
               </section>
             )}
           </>
