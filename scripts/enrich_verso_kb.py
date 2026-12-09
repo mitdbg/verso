@@ -384,14 +384,37 @@ def parse_agorha_record(rec: Mapping[str, Any], *, folder: str) -> dict[str, Any
     title = ""
     artist = ""
 
-    # Extract person name (db76 / db81_PERSON)
-    names = ident.get("name")
-    if isinstance(names, list) and names:
-        n0 = names[0] if isinstance(names[0], Mapping) else {}
-        fn = (n0.get("firstname") or {}).get("value", "") if isinstance(n0.get("firstname"), Mapping) else ""
-        ln = (n0.get("lastname") or {}).get("value", "") if isinstance(n0.get("lastname"), Mapping) else ""
-        full = (n0.get("fullname") or {}).get("value", "") if isinstance(n0.get("fullname"), Mapping) else ""
-        title = _strip_html(full or f"{fn} {ln}".strip())
+    # Extract person name (db76 / db81_PERSON) — prefer canonical computedFacetPerson or full surname+forename
+    cfp = content.get("computedFacetPerson")
+    if isinstance(cfp, list) and cfp and isinstance(cfp[0], str):
+        # e.g. "/personne/Schmidt, Heinrich Justus" -> "Schmidt, Heinrich Justus"
+        cand = cfp[0].rsplit("/", 1)[-1].strip()
+        if cand:
+            title = _strip_html(cand)
+    if not title:
+        names = ident.get("name")
+        if isinstance(names, list) and names:
+            n0 = names[0] if isinstance(names[0], Mapping) else {}
+            fn = (n0.get("firstname") or n0.get("firstName") or {}).get("value", "") if isinstance(n0.get("firstname") or n0.get("firstName"), Mapping) else ""
+            ln = (n0.get("lastname") or n0.get("lastName") or n0.get("name") or {}).get("value", "") if isinstance(n0.get("lastname") or n0.get("lastName") or n0.get("name"), Mapping) else ""
+            full = (n0.get("fullname") or n0.get("fullName") or {}).get("value", "") if isinstance(n0.get("fullname") or n0.get("fullName"), Mapping) else ""
+            title = _strip_html(full or f"{fn} {ln}".strip())
+
+    # Extract documented person-to-person links (e.g. RAMA Occupied-Paris art market collaborations)
+    pl_info = content.get("personLinkInformation")
+    if isinstance(pl_info, Mapping):
+        plinks = pl_info.get("personLink")
+        if isinstance(plinks, list):
+            for pl in plinks[:12]:
+                if not isinstance(pl, Mapping):
+                    continue
+                p_obj = pl.get("person")
+                if not isinstance(p_obj, Mapping):
+                    continue
+                p_path = str(p_obj.get("conceptPath") or "").rsplit("/", 1)[-1].strip()
+                p_val = p_path or _strip_html(str(p_obj.get("value") or "")).split("(", 1)[0].strip()
+                if p_val and len(p_val) >= 2:
+                    fields.append({"label": "Documented associate", "value": p_val[:180]})
 
     # Extract collection/artwork title (db68 / db81_COLLECTION)
     if not title:

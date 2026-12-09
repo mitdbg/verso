@@ -1231,7 +1231,7 @@ class PgWorkIndex:
                     if oid in seen_other_ids:
                         continue
                     why_txt = r["why"] or ""
-                    if r["disputed"] and "disputed" not in why_txt.lower():
+                    if r["disputed"] and "unmerged" not in why_txt.lower() and "disputed" not in why_txt.lower():
                         why_txt = f"{why_txt} (Disputed — kept unmerged)".strip()
                     if why_txt:
                         shares_by_id[oid].append(why_txt)

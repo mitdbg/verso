@@ -62,15 +62,24 @@ def _years_of(text: str | None) -> tuple[int | None, int | None]:
     return (min(ys), max(ys)) if ys else (None, None)
 
 
+_PLACEHOLDER_LABELS = frozenset({
+    "[redacted]", "redacted", "n.a", "n.a.", "n/a", "na", "none", "unknown",
+    "unbekannt", "inconnu", "inconnue", "anonymous", "anonyme", "anon", "-", "—", "?",
+})
+
+
 def _clean_party_label(raw: str) -> str:
     text = re.sub(r"\s+", " ", raw).strip(" ;,.-")
-    if "street address withheld" in text.lower() or text.lower() in ("[redacted]", "redacted"):
+    low = text.lower()
+    if "street address withheld" in low or low in _PLACEHOLDER_LABELS:
         return ""
     # Strip trailing location after em-dash on ERR owner strings ("Alphonse Kann — St-Germain-en-Laye, France")
     if " — " in text:
         text = text.split(" — ", 1)[0].strip()
     elif " -- " in text:
         text = text.split(" -- ", 1)[0].strip()
+    if text.lower() in _PLACEHOLDER_LABELS:
+        return ""
     return text[:180]
 
 
@@ -398,6 +407,13 @@ def extract_record_claims(record: Mapping[str, Any]) -> dict[str, list[dict[str,
             tag_actor_kind(aid, "dealer", ev_id)
             cid = add_event(ev_id=ev_id, suffix="rama:bio", event_kind="archival_mention", attributed_to="INHA AGORHA (RAMA)", source_order=1)
             add_party(event_id=cid, ev_id=ev_id, role="mentioned", written=title, actor_id=aid, idx=0)
+            for idx_a, assoc in enumerate(fields_by_label.get("documented associate", [])[:12]):
+                clean_assoc = _clean_party_label(assoc)
+                if clean_assoc and len(clean_assoc) >= 2 and clean_assoc.lower() != title.lower():
+                    ev_a = add_evidence(f"agorha:personLink[{idx_a}]", f"{title} — {assoc}")
+                    a_aid = ensure_actor("rama", clean_assoc, entity_kind="person")
+                    c_a = add_event(ev_id=ev_a, suffix=f"rama:link:{idx_a}", event_kind="archival_mention", attributed_to="INHA AGORHA (RAMA)", source_order=2 + idx_a)
+                    add_party(event_id=c_a, ev_id=ev_a, role="mentioned", written=clean_assoc, actor_id=a_aid, idx=idx_a)
         elif kind == "agorha_rothschild":
             aid = ensure_actor("collection", "Rothschild collections in French public institutions", entity_kind="group")
             tag_actor_kind(aid, "collection", ev_id)
