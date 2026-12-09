@@ -657,16 +657,16 @@ class PgWorkFinder:
         where, params, tsq = self._where(f, box)
         dir_sql = "DESC" if desc else "ASC"
         order_map = {
-            "title": f"lower(w.title) {dir_sql}, w.id",
-            "artist": f"lower(w.artist) {dir_sql}, lower(w.title), w.id",
-            "place": f"lower(w.primary_place_name) {dir_sql}, lower(w.title), w.id",
+            "title": f"lower(left(w.title, 200)) {dir_sql}, w.id",
+            "artist": f"lower(left(w.artist, 200)) {dir_sql}, lower(left(w.title, 200)), w.id",
+            "place": f"lower(left(w.primary_place_name, 200)) {dir_sql}, lower(left(w.title, 200)), w.id",
             "rank": (
-                "ts_rank(w.search_vec, to_tsquery('simple', %s)) DESC, lower(w.title), w.id"
+                "ts_rank(w.search_vec, to_tsquery('simple', %s)) DESC, lower(left(w.title, 200)), w.id"
                 if tsq
-                else f"lower(w.title) {dir_sql}, w.id"
+                else f"lower(left(w.title, 200)) {dir_sql}, w.id"
             ),
         }
-        order_sql = order_map.get(sort, f"lower(w.title) {dir_sql}, w.id")
+        order_sql = order_map.get(sort, f"lower(left(w.title, 200)) {dir_sql}, w.id")
         use_rank_param = sort == "rank" and bool(tsq)
 
         with self.pg.pool.connection() as conn:

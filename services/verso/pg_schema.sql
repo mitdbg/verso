@@ -200,9 +200,10 @@ CREATE INDEX IF NOT EXISTS idx_vs_stops_years ON verso_serve.stops (y0, y1) WHER
 CREATE INDEX IF NOT EXISTS idx_vs_joins_a ON verso_serve.joins (a);
 CREATE INDEX IF NOT EXISTS idx_vs_joins_b ON verso_serve.joins (b);
 
-CREATE INDEX IF NOT EXISTS idx_vs_works_title ON verso_serve.works (title);
-CREATE INDEX IF NOT EXISTS idx_vs_works_artist ON verso_serve.works (artist);
-CREATE INDEX IF NOT EXISTS idx_vs_works_place_name ON verso_serve.works (primary_place_name);
+CREATE INDEX IF NOT EXISTS idx_vs_works_title ON verso_serve.works (lower(left(title, 200)), id);
+CREATE INDEX IF NOT EXISTS idx_vs_works_artist ON verso_serve.works (lower(left(artist, 200)), id);
+CREATE INDEX IF NOT EXISTS idx_vs_works_place_name ON verso_serve.works (lower(left(primary_place_name, 200)), id);
+CREATE INDEX IF NOT EXISTS idx_vs_works_is_work_title ON verso_serve.works (lower(left(title, 200)), id) WHERE is_work = TRUE;
 CREATE INDEX IF NOT EXISTS idx_vs_works_held ON verso_serve.works (held_id) WHERE held_id <> '';
 CREATE INDEX IF NOT EXISTS idx_vs_works_years ON verso_serve.works (min_year, max_year);
 CREATE INDEX IF NOT EXISTS idx_vs_works_image ON verso_serve.works (has_image) WHERE has_image = TRUE;
