@@ -717,7 +717,7 @@
 
 /* scan lightbox, OCR review editor, candidate leads, dossier toolbar */
 .pv-dossier-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.pv-lightbox-backdrop { position: fixed; inset: 0; z-index: 60; background: rgb(16 18 22 / 86%); display: flex; flex-direction: column; padding: 16px; }
+.pv-lightbox-backdrop { position: fixed; inset: 0; z-index: 90; background: rgb(15 13 12 / 96%); display: flex; flex-direction: column; padding: 16px; }
 .pv-lightbox-bar { display: flex; align-items: center; gap: 8px; color: #fff; margin-bottom: 10px; flex-wrap: wrap; }
 .pv-lightbox-cap { flex: 1; min-width: 180px; font-size: 13.5px; color: #e2e6ec; }
 .pv-lightbox-stage { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #0e1014; }

@@ -54,7 +54,7 @@ export const decidedLine = (c: Pick<CheckInfo, "asked" | "decided">) => `${(c?.d
  * French notice by its MNR number, and a museum's record as "<museum>-<its id>".
  */
 export function recordIdOf(artifact: string): string {
-  if (/^(?:notice|card|museum|wikidata|ledger|photo|commission_ruling|lostart_report|knoedler|cma_open|cleveland_open|aic_open|smk_open|met_open|err_card|dhm_ccp):/.test(artifact)) return artifact;
+  if (/^(?:notice|card|museum|wikidata|ledger|photo|commission_ruling|lostart_report|knoedler|cma_open|cleveland_open|aic_open|smk_open|met_open|err_card|dhm_ccp|mae209sup|pinakothek):/.test(artifact)) return artifact;
   if (/^Q\d+$/.test(artifact)) return `wikidata:${artifact}`;
   if (/^MNR/i.test(artifact)) return `notice:${artifact}`;
   const m = /^([a-z]+)-(.+)$/.exec(artifact);

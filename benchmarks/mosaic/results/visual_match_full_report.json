@@ -1,0 +1,21 @@
+{
+  "corpus_queries": 37816,
+  "corpus_query_crops": 9056,
+  "corpus_gallery": 60538,
+  "gold_evaluated": 384,
+  "dense_recall_at_1": 0.9297,
+  "dense_recall_at_5": 0.9583,
+  "dense_recall_at_10": 0.9583,
+  "dense_mrr": 0.9416,
+  "multivec_recall_at_1": 0.9505,
+  "multivec_recall_at_5": 0.9635,
+  "multivec_recall_at_10": 0.9635,
+  "multivec_mrr": 0.9566,
+  "geometric_gold_recall": 0.974,
+  "geometric_gold_tp": 374,
+  "geometric_hard_neg_fpr": 0.0391,
+  "geometric_hard_neg_fp": 15,
+  "novel_candidates_verified": 1144,
+  "novel_crop_region_matches": 45,
+  "elapsed_s": 321.0
+}

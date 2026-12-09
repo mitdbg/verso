@@ -308,6 +308,11 @@ def project_from_akmon_generation(
                     "SELECT attrs FROM okg.graph_nodes WHERE subtype = 'authority_entity'"
                 )
                 if auth_rows:
+                    pg.execute("ALTER TABLE verso_serve.authorities DROP CONSTRAINT IF EXISTS authorities_scheme_check")
+                    pg.execute(
+                        "ALTER TABLE verso_serve.authorities ADD CONSTRAINT authorities_scheme_check "
+                        "CHECK (scheme IN ('ulan', 'tgn', 'aat', 'gnd', 'wikidata', 'lexikon_at'))"
+                    )
                     pg.execute("TRUNCATE verso_serve.authority_labels, verso_serve.authorities CASCADE")
                     label_rows: list[tuple[str, str, str, str, str, str]] = []
                     seen_lbl: set[tuple[str, str, str, str]] = set()
@@ -540,7 +545,7 @@ def project_from_akmon_generation(
                         SELECT node_id, attrs FROM okg.graph_nodes
                         WHERE subtype = 'provenance_record'
                           AND (
-                              attrs->>'kind' IN ('met_open', 'cleveland_open', 'aic_open', 'smk_open')
+                              attrs->>'kind' IN ('met_open', 'cleveland_open', 'aic_open', 'smk_open', 'diplomatie_209sup', 'pinakothek_bstgs')
                               OR coalesce(attrs->>'ocr_adapter', '') <> ''
                           )
                         """
@@ -559,7 +564,7 @@ def project_from_akmon_generation(
                         num_batch: list[tuple[str, str, str, str, str]] = []
                         work_batch: list[tuple[Any, ...]] = []
                         open_num_ids: list[str] = []
-                        open_kinds = frozenset({"met_open", "cleveland_open", "aic_open", "smk_open"})
+                        open_kinds = frozenset({"met_open", "cleveland_open", "aic_open", "smk_open", "diplomatie_209sup", "pinakothek_bstgs"})
                         for row in new_open_rows:
                             a = _parse_json(row["attrs"], {})
                             body = _parse_json(a.get("body_json"), {})
