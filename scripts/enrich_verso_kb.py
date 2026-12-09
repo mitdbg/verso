@@ -534,11 +534,11 @@ def _bulk_upsert_records(pg: psycopg.Connection, recs: list[dict[str, Any]]) -> 
             rec_rows,
         )
         if num_rows:
+            cur.execute("DELETE FROM verso_serve.numbers WHERE record_id = ANY(%s)", ([rec["id"] for rec in recs],))
             cur.executemany(
                 """
                 INSERT INTO verso_serve.numbers (record_id, kind, norm, verbatim, how)
                 VALUES (%s, %s, %s, %s, %s)
-                ON CONFLICT (record_id, kind, norm) DO NOTHING
                 """,
                 num_rows,
             )
@@ -750,8 +750,8 @@ def backfill_coverage(pg: psycopg.Connection) -> dict[str, int]:
     for p in OPEN_MUSEUM_PLACES.values():
         pg.execute(
             """
-            INSERT INTO verso_serve.places (id, name, kind, country, lat, lon, qid, note, opened)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, '', NULL)
+            INSERT INTO verso_serve.places (id, name, kind, country, lat, lon, qid, note)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, '')
             ON CONFLICT (id) DO NOTHING
             """,
             (p["id"], p["name"], p["kind"], p["country"], p["lat"], p["lon"], p["qid"]),
@@ -859,13 +859,15 @@ def backfill_coverage(pg: psycopg.Connection) -> dict[str, int]:
                     min(years) if years else None, max(years) if years else None, rid,
                 ))
 
-    # Delete previous ERR stops idempotently then bulk COPY new stops
+    # Delete previous ERR stops idempotently then bulk COPY new stops with explicit BIGINT ids
     pg.execute("DELETE FROM verso_serve.stops WHERE record_id LIKE 'err-card:%'")
+    next_stop_id = int(pg.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM verso_serve.stops").fetchone()[0])
     with pg.cursor().copy(
-        "COPY verso_serve.stops (record_id, step, layer, status, place_id, written, words, field, how, lang, date_words, date_how, y0, y1) FROM STDIN"
+        "COPY verso_serve.stops (id, record_id, step, layer, status, place_id, written, words, field, how, lang, date_words, date_how, y0, y1) FROM STDIN"
     ) as cp:
         for row in err_stops_batch:
-            cp.write_row(row)
+            cp.write_row((next_stop_id, *row))
+            next_stop_id += 1
     stats["err_stops_added"] = len(err_stops_batch)
 
     with pg.cursor() as cur:
@@ -885,18 +887,23 @@ def backfill_coverage(pg: psycopg.Connection) -> dict[str, int]:
         )
     stats["err_works_placed"] = len(err_work_updates)
 
-    with pg.cursor() as cur:
-        cur.executemany(
-            """
-            INSERT INTO verso_serve.numbers (record_id, kind, norm, verbatim, how)
-            VALUES (%s, %s, %s, %s, %s)
-            ON CONFLICT (record_id, kind, norm) DO NOTHING
-            """,
-            err_nums_batch,
-        )
-    stats["numbers_added"] += len(err_nums_batch)
+    existing_err_nums: set[tuple[str, str, str]] = {
+        (r[0], r[1], r[2])
+        for r in pg.execute("SELECT record_id, kind, norm FROM verso_serve.numbers WHERE record_id LIKE 'err-card:%'").fetchall()
+    }
+    fresh_err_nums: list[tuple[Any, ...]] = []
+    for row in err_nums_batch:
+        key = (row[0], row[1], row[2])
+        if key not in existing_err_nums:
+            existing_err_nums.add(key)
+            fresh_err_nums.append(row)
+    if fresh_err_nums:
+        with pg.cursor().copy("COPY verso_serve.numbers (record_id, kind, norm, verbatim, how) FROM STDIN") as cp:
+            for row in fresh_err_nums:
+                cp.write_row(row)
+    stats["numbers_added"] += len(fresh_err_nums)
     pg.commit()
-    print(f"[coverage] ERR backfill: {stats['err_stops_added']:,} stops, {stats['err_works_placed']:,} placed ERR works, {len(err_nums_batch):,} numbers ({time.monotonic()-t0:.1f}s)")
+    print(f"[coverage] ERR backfill: {stats['err_stops_added']:,} stops, {stats['err_works_placed']:,} placed ERR works, {len(fresh_err_nums):,} numbers ({time.monotonic()-t0:.1f}s)")
 
     # ---- 3b. Holding museum stops for promoted open-museum paintings & MKG Hamburg ----
     t1 = time.monotonic()
@@ -919,11 +926,13 @@ def backfill_coverage(pg: psycopg.Connection) -> dict[str, int]:
 
     if mus_stops:
         pg.execute("DELETE FROM verso_serve.stops WHERE record_id = ANY(%s)", ([r[0] for r in mus_stops],))
+        next_stop_id = int(pg.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM verso_serve.stops").fetchone()[0])
         with pg.cursor().copy(
-            "COPY verso_serve.stops (record_id, step, layer, status, place_id, written, words, field, how, lang, date_words, date_how, y0, y1) FROM STDIN"
+            "COPY verso_serve.stops (id, record_id, step, layer, status, place_id, written, words, field, how, lang, date_words, date_how, y0, y1) FROM STDIN"
         ) as cp:
             for row in mus_stops:
-                cp.write_row(row)
+                cp.write_row((next_stop_id, *row))
+                next_stop_id += 1
         with pg.cursor() as cur:
             cur.executemany(
                 """
@@ -1075,23 +1084,23 @@ def build_links_and_cluster_works(pg: psycopg.Connection) -> dict[str, int]:
     t1 = time.monotonic()
     uf = _UnionFind()
     # Include existing joins so we strictly enrich rather than break existing clusters
-    for a, b in pg.execute("SELECT a, b FROM verso_serve.joins").fetchall():
+    existing_joins: set[tuple[str, str, str]] = set()
+    for a, b, jkind in pg.execute("SELECT a, b, kind FROM verso_serve.joins").fetchall():
         uf.union(a, b)
+        existing_joins.add((a, b, jkind))
 
     new_joins: list[tuple[str, str, str, str]] = []
     for a, b, why in safe_merge_edges:
         uf.union(a, b)
-        new_joins.append((a, b, "identifier_link", why))
+        key = (a, b, "identifier_link")
+        if key not in existing_joins:
+            existing_joins.add(key)
+            new_joins.append((a, b, "identifier_link", why))
 
-    with pg.cursor() as cur:
-        cur.executemany(
-            """
-            INSERT INTO verso_serve.joins (a, b, kind, why)
-            VALUES (%s, %s, %s, %s)
-            ON CONFLICT (a, b, kind) DO NOTHING
-            """,
-            new_joins,
-        )
+    if new_joins:
+        with pg.cursor().copy("COPY verso_serve.joins (a, b, kind, why) FROM STDIN") as cp:
+            for row in new_joins:
+                cp.write_row(row)
     stats["joins_added"] = len(new_joins)
     pg.commit()
 
