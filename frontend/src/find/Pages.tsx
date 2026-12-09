@@ -175,31 +175,41 @@ export function StartPage() {
       </section>
     )}
 
-    {/* 3. From the Archive — Illuminated Museum Gallery Wall */}
-    {galleryWorks.length > 0 && (
+    {/* 3. From the Collections — Illuminated Museum Gallery Wall */}
+    {(gallery.loading || galleryWorks.length > 0) && (
       <section className="pv-gallery-band" aria-labelledby="home-gallery-heading">
         <div className="pv-home-wrap">
           <div className="pv-section-head">
             <h2 id="home-gallery-heading">From the Collections</h2>
             <a className="pv-section-link" href={findUrl(EMPTY_FIND)}>Explore all works →</a>
           </div>
-          <div className="pv-wall">
-            {galleryWorks.map(w => {
-              const artist = nameOf(w);
-              return (
-                <a key={w.id} className="pv-wall-item" href={fileUrl(w.id)}>
-                  <figure className="pv-wall-mat">
-                    <img src={provenance.imageUrl(w.picture!)} alt={w.title} loading="lazy" />
-                  </figure>
-                  <div className="pv-wall-caption">
-                    <span className="pv-wall-kicker">{w.place || "Museum Collection"}</span>
-                    <strong>{w.title || "Untitled"}</strong>
-                    <span>{artist.name || "Unattributed"}</span>
-                  </div>
-                </a>
-              );
-            })}
-          </div>
+          {galleryWorks.length === 0 ? (
+            <div className="pv-wall" aria-busy="true">
+              {[0, 1, 2, 3].map(i => (
+                <div key={i} className="pv-wall-item">
+                  <div className="pv-wall-mat" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="pv-wall">
+              {galleryWorks.map(w => {
+                const artist = nameOf(w);
+                return (
+                  <a key={w.id} className="pv-wall-item" href={fileUrl(w.id)}>
+                    <figure className="pv-wall-mat">
+                      <img src={provenance.imageUrl(w.picture!)} alt={w.title} loading="lazy" />
+                    </figure>
+                    <div className="pv-wall-caption">
+                      <span className="pv-wall-kicker">{w.place || "Museum Collection"}</span>
+                      <strong>{w.title || "Untitled"}</strong>
+                      <span>{artist.name || "Unattributed"}</span>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
     )}

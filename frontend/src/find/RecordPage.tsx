@@ -39,10 +39,11 @@ interface MediaPlate {
   rights: string;
   sourceLabel: string;
   recordId: string;
-  isArtwork: boolean;
+  rank: number;
 }
 
-const ARTWORK_KINDS = new Set(["museum", "museum_open", "wikidata", "photo", "notice", "met_openaccess", "aic_openaccess", "cleveland_openaccess", "smk_public_domain"]);
+const PAINTING_KINDS = new Set(["museum", "museum_open", "wikidata", "notice", "met_openaccess", "aic_openaccess", "cleveland_openaccess", "smk_public_domain"]);
+const ARTWORK_KINDS = new Set([...PAINTING_KINDS, "photo"]);
 const LEAD_KINDS = new Set(["commission_ruling", "lostart_report", "loss_entry"]);
 const IGNORED_OCR_LABELS = /^(?:ocr.?adapter|ocr.?model|ocr.?family|model|family|adapter|confidence)$/i;
 
@@ -546,16 +547,14 @@ function File({ w }: { w: WorkAnswer }) {
     return [focal, ...w.file.records.filter(r => r.id !== focal.id)];
   }, [w.file.records, focal]);
 
-  // Collect every unique image across the work, prioritizing artwork plates over card scans
+  // Collect every unique image across the work, prioritizing color museum/Wikidata paintings -> Munich photos -> card scans
   const allMedia = useMemo<MediaPlate[]>(() => {
     const seen = new Set<string>();
-    const artwork: MediaPlate[] = [];
-    const scans: MediaPlate[] = [];
+    const list: MediaPlate[] = [];
     const push = (plate: MediaPlate) => {
       if (seen.has(plate.src)) return;
       seen.add(plate.src);
-      if (plate.isArtwork) artwork.push(plate);
-      else scans.push(plate);
+      list.push(plate);
     };
     if (w.picture?.file) {
       push({
@@ -565,11 +564,11 @@ function File({ w }: { w: WorkAnswer }) {
         rights: "",
         sourceLabel: focal?.label || w.kind_label || "Archive",
         recordId: focal?.id || w.id,
-        isArtwork: true,
+        rank: 0,
       });
     }
     for (const r of orderedRecords) {
-      const isArt = ARTWORK_KINDS.has(r.kind);
+      const rank = PAINTING_KINDS.has(r.kind) ? 1 : r.kind === "photo" ? 2 : 3;
       for (let i = 0; i < r.images.length; i++) {
         const img = r.images[i];
         push({
@@ -579,11 +578,11 @@ function File({ w }: { w: WorkAnswer }) {
           rights: img.rights || "",
           sourceLabel: [r.label, r.ref].filter(Boolean).join(" · "),
           recordId: r.id,
-          isArtwork: isArt,
+          rank,
         });
       }
     }
-    return [...artwork, ...scans];
+    return list.sort((a, b) => a.rank - b.rank);
   }, [w.picture, w.kind_label, w.id, focal, orderedRecords]);
 
   const [heroIdx, setHeroIdx] = useState(0);

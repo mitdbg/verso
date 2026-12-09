@@ -1474,6 +1474,13 @@
 .pv .pv-nav a.pv-nav-util[aria-current] {
   color: var(--pv-ink);
 }
+.pv .pv-header.is-dark .pv-nav a.pv-nav-util {
+  color: #b5aea2;
+}
+.pv .pv-header.is-dark .pv-nav a.pv-nav-util:hover,
+.pv .pv-header.is-dark .pv-nav a.pv-nav-util[aria-current] {
+  color: #f6f3ec;
+}
 
 .pv-explore-switch a {
   display: inline-flex;
