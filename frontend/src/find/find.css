@@ -2691,3 +2691,282 @@
     gap: 2px;
   }
 }
+
+/* ---------- 1. Chronological Provenance Timeline (Dossier) ---------- */
+.pv-timeline {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.pv-tl-item {
+  position: relative;
+}
+.pv-tl-gap-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 8px;
+  padding: 7px 12px;
+  border-left: 2px dashed var(--pv-gold);
+  background: #f8f3e8;
+  font-family: var(--pv-mono);
+  font-size: 11.5px;
+  color: var(--pv-warn-ink);
+}
+.pv-tl-row {
+  display: grid;
+  grid-template-columns: 82px 20px minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: start;
+}
+.pv-tl-year {
+  padding: 7px 0;
+  font-family: var(--pv-mono);
+  font-size: 11.5px;
+  color: var(--pv-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+.pv-tl-item.is-wartime .pv-tl-year {
+  color: var(--pv-gold);
+  font-weight: 700;
+}
+.pv-tl-axis {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+}
+.pv-tl-axis::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--pv-line);
+}
+.pv-tl-item:first-child .pv-tl-axis::before {
+  top: 13px;
+}
+.pv-tl-item:last-child .pv-tl-axis::before {
+  bottom: calc(100% - 14px);
+}
+.pv-tl-axis i {
+  position: relative;
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-top: 12px;
+  background: var(--pv-rule);
+  border: 2px solid var(--pv-surface);
+  box-sizing: content-box;
+}
+.pv-tl-item.is-wartime .pv-tl-axis i {
+  background: var(--pv-gold);
+}
+.pv-tl-body {
+  padding: 6px 0 11px;
+  border-bottom: 1px solid var(--pv-line2);
+  min-width: 0;
+}
+.pv-tl-item:last-child .pv-tl-body {
+  border-bottom: 0;
+}
+.pv-tl-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--pv-ink);
+}
+.pv-tl-item.is-gap .pv-tl-text {
+  font-style: italic;
+  color: var(--pv-muted);
+}
+.pv-tl-war-flag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 5px;
+  font-style: normal;
+  font-family: var(--pv-mono);
+  font-size: 10.5px;
+  color: var(--pv-gold);
+  border: 1px solid rgba(147, 108, 51, 0.35);
+  border-radius: 2px;
+  vertical-align: 1px;
+}
+.pv-tl-notes {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--pv-muted);
+  line-height: 1.45;
+}
+.pv-tl-more {
+  margin: 6px 0 0 114px;
+}
+@media (max-width: 640px) {
+  .pv-tl-row {
+    grid-template-columns: 64px 16px minmax(0, 1fr);
+    gap: 0 8px;
+  }
+  .pv-tl-more {
+    margin-left: 0;
+  }
+}
+
+/* ---------- 2. Synchronized Dual-Plate Loupe & Curtain Wipe (Triage) ---------- */
+.pv-plate-zoom-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.pv-verdict-keys {
+  margin-left: auto;
+  font-family: var(--pv-mono);
+  font-size: 11px;
+  color: var(--pv-muted);
+}
+.pv-loupe-modes {
+  display: inline-flex;
+  gap: 4px;
+}
+.pv-loupe-body {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pv-loupe-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pv-loupe-pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #11100f;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  touch-action: none;
+}
+.pv-loupe-pane.is-grab,
+.pv-ocrq-stage.is-grab {
+  cursor: grab;
+}
+.pv-loupe-pane.is-grabbing,
+.pv-ocrq-stage.is-grabbing {
+  cursor: grabbing;
+}
+.pv-loupe-pane img {
+  max-width: 96%;
+  max-height: 94%;
+  object-fit: contain;
+  transform-origin: center center;
+  transition: transform 80ms ease-out;
+  pointer-events: none;
+}
+.pv-loupe-tag {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 3;
+  padding: 3px 8px;
+  background: rgba(17, 16, 15, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: var(--pv-mono);
+  font-size: 11px;
+  color: #e6e0d4;
+  pointer-events: none;
+}
+.pv-loupe-tag.is-right {
+  left: auto;
+  right: 12px;
+}
+.pv-curtain-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.pv-curtain-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: min(1040px, 100%);
+  background: #11100f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+}
+.pv-curtain-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.pv-curtain-rule {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #c9a362;
+  z-index: 4;
+  pointer-events: none;
+}
+.pv-curtain-rule span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #151311;
+  border: 1.5px solid #c9a362;
+  color: #f6f3ec;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.pv-curtain-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--pv-mono);
+  font-size: 11.5px;
+  color: #c7c0b4;
+}
+.pv-curtain-slider input {
+  width: 240px;
+  accent-color: #c9a362;
+}
+@media (max-width: 720px) {
+  .pv-loupe-grid {
+    grid-template-columns: 1fr;
+  }
+  .pv-verdict-keys {
+    display: none;
+  }
+}
