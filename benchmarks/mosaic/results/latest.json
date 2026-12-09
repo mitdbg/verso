@@ -1,0 +1,1089 @@
+{
+  "timestamp": "2026-12-09T20:06:11.351416+00:00",
+  "api_url": "http://127.0.0.1:4175",
+  "mcp_url": "http://127.0.0.1:4216/mcp",
+  "akmon_generation_id": "okg:provenance:branch:default:gen:20261209T195427922608Z:b780080dec57",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "checks": [
+    {
+      "case_id": "live_t0_akmon_canonical_store",
+      "tier": "Tier-0",
+      "question": "Invariants",
+      "passed": true,
+      "detail": "generation=okg:provenance:branch:default:gen:20261209T195427922608Z:b780080dec57, nodes=3,605,305, edges=2,381,038",
+      "duration_ms": 3152.5,
+      "metrics": {
+        "generation_id": "okg:provenance:branch:default:gen:20261209T195427922608Z:b780080dec57",
+        "nodes": 3605305,
+        "edges": 2381038
+      }
+    },
+    {
+      "case_id": "live_t0_epistemic_invariants",
+      "tier": "Tier-0",
+      "question": "Invariants",
+      "passed": true,
+      "detail": "zero forbidden keys and zero flat accusation labels across 7 live endpoints",
+      "duration_ms": 227.7,
+      "metrics": {
+        "explore_featured_ms": 0.0
+      }
+    },
+    {
+      "case_id": "live_l2_er_mnr00380_no_overcluster",
+      "tier": "L2",
+      "question": "Q2/ER",
+      "passed": true,
+      "detail": "notice:MNR00380 cluster size=3 (down from 13), unwanted_fused=[]",
+      "duration_ms": 23.3,
+      "metrics": {
+        "cluster_size": 3,
+        "member_ids": [
+          "notice:MNR00380",
+          "card:167629829",
+          "photo:naid-167689620"
+        ]
+      }
+    },
+    {
+      "case_id": "live_l2_visual_candidates_present",
+      "tier": "L2",
+      "question": "Visual",
+      "passed": true,
+      "detail": "unmerged verified visual_candidate leads=1,146 (scaled from 17-lead pilot)",
+      "duration_ms": 30.0,
+      "metrics": {
+        "visual_candidates": 1146
+      }
+    },
+    {
+      "case_id": "live_q1_vienna_anschluss_coverage",
+      "tier": "L3",
+      "question": "Q1",
+      "passed": true,
+      "detail": "Commission rulings (451) + Austrian Lexikon sample (100/453) + 209SUP Vienna (15)",
+      "duration_ms": 19.2,
+      "metrics": {
+        "rulings": 451,
+        "lexikon_at_sampled": 100,
+        "mae209sup_vienne": 15
+      }
+    },
+    {
+      "case_id": "live_q2_linz_human_trail",
+      "tier": "L3",
+      "question": "Q2",
+      "passed": true,
+      "detail": "Linz+Haberstock works=34, human-trail actors=30, edges=60",
+      "duration_ms": 243.6,
+      "metrics": {
+        "linz_haberstock_hits": 34,
+        "actor_nodes": 30,
+        "actor_edges": 60
+      }
+    },
+    {
+      "case_id": "live_q3_m_aktion_209sup_coverage",
+      "tier": "L3",
+      "question": "Q3",
+      "passed": true,
+      "detail": "French 209SUP recovery (20,247) + Belgian looted (2,797) = 23,044",
+      "duration_ms": 211.9,
+      "metrics": {
+        "diplomatie_209sup": 20247,
+        "belgium_looted": 2797
+      }
+    },
+    {
+      "case_id": "live_q4_err_jeu_de_paume_network",
+      "tier": "L3",
+      "question": "Q4",
+      "passed": true,
+      "detail": "Paris focused corridors=60, ERR Jeu de Paume cards=40,727",
+      "duration_ms": 4.0,
+      "metrics": {
+        "paris_corridors": 60,
+        "err_cards": 40727
+      }
+    },
+    {
+      "case_id": "live_mcp_akmon_search",
+      "tier": "L3",
+      "question": "Q4/MCP",
+      "passed": true,
+      "detail": "Akmon MCP search('Jeu de Paume') ok=True (916.9ms)",
+      "duration_ms": 916.9,
+      "metrics": {}
+    },
+    {
+      "case_id": "live_mcp_akmon_map",
+      "tier": "L3",
+      "question": "All/MCP",
+      "passed": true,
+      "detail": "Akmon MCP map() bounded read ok=True (1460.5ms)",
+      "duration_ms": 1460.5,
+      "metrics": {}
+    }
+  ],
+  "evidence_packets": {
+    "Q1": {
+      "retrieved_ids": [
+        "at_beirat:Abeles_Richard_2004-01-27",
+        "at_beirat:Abels_Hans_2007-06-01",
+        "at_beirat:Abels_Hans_2007-06-01~en",
+        "at_beirat:Adler_Guido_2018-03-16",
+        "at_beirat:Adler_Guido_2018-03-16~en",
+        "mae209sup:209SUP_740:01837",
+        "mae209sup:209SUP_741:02617",
+        "mae209sup:209SUP_744:05155",
+        "mae209sup:209SUP_744:05376",
+        "mae209sup:209SUP_745:06046"
+      ],
+      "total_hits": 566,
+      "sample_items": [
+        {
+          "id": "at_beirat:Abeles_Richard_2004-01-27",
+          "title": "Austrian Art Restitution Advisory Board, file Abeles_Richard_2004-01-27",
+          "artist": null,
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "ruling",
+          "kind_label": "Restitution panel ruling",
+          "records": [
+            "at_beirat:Abeles_Richard_2004-01-27"
+          ],
+          "source": [
+            "ruling"
+          ],
+          "sources": [
+            "ruling"
+          ],
+          "place": null,
+          "place_id": null,
+          "held_now": false,
+          "picture": null,
+          "first": null,
+          "last": null,
+          "refs": [],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "at_beirat:Abels_Hans_2007-06-01",
+          "title": "Austrian Art Restitution Advisory Board, file Abels_Hans_2007-06-01",
+          "artist": null,
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "ruling",
+          "kind_label": "Restitution panel ruling",
+          "records": [
+            "at_beirat:Abels_Hans_2007-06-01"
+          ],
+          "source": [
+            "ruling"
+          ],
+          "sources": [
+            "ruling"
+          ],
+          "place": null,
+          "place_id": null,
+          "held_now": false,
+          "picture": null,
+          "first": null,
+          "last": null,
+          "refs": [],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "at_beirat:Abels_Hans_2007-06-01~en",
+          "title": "Austrian Art Restitution Advisory Board, file Abels_Hans_2007-06-01_englisch",
+          "artist": null,
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "ruling",
+          "kind_label": "Restitution panel ruling",
+          "records": [
+            "at_beirat:Abels_Hans_2007-06-01~en"
+          ],
+          "source": [
+            "ruling"
+          ],
+          "sources": [
+            "ruling"
+          ],
+          "place": null,
+          "place_id": null,
+          "held_now": false,
+          "picture": null,
+          "first": null,
+          "last": null,
+          "refs": [],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "at_beirat:Adler_Guido_2018-03-16",
+          "title": "Austrian Art Restitution Advisory Board, file Adler_Guido_2018-03-16",
+          "artist": null,
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "ruling",
+          "kind_label": "Restitution panel ruling",
+          "records": [
+            "at_beirat:Adler_Guido_2018-03-16"
+          ],
+          "source": [
+            "ruling"
+          ],
+          "sources": [
+            "ruling"
+          ],
+          "place": null,
+          "place_id": null,
+          "held_now": false,
+          "picture": null,
+          "first": null,
+          "last": null,
+          "refs": [],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "at_beirat:Adler_Guido_2018-03-16~en",
+          "title": "Austrian Art Restitution Advisory Board, file Adler_Guido_2018-03-16_englisch",
+          "artist": null,
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "ruling",
+          "kind_label": "Restitution panel ruling",
+          "records": [
+            "at_beirat:Adler_Guido_2018-03-16~en"
+          ],
+          "source": [
+            "ruling"
+          ],
+          "sources": [
+            "ruling"
+          ],
+          "place": null,
+          "place_id": null,
+          "held_now": false,
+          "picture": null,
+          "first": null,
+          "last": null,
+          "refs": [],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "mae209sup:209SUP_740:01837",
+          "title": "Vue de la Bourse vers 1830 vers la rue Vivienne",
+          "artist": "GUISEPPE CANELLA",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "diplomatie_209sup",
+          "kind_label": "French 209SUP recovery inventory",
+          "records": [
+            "mae209sup:209SUP_740:01837"
+          ],
+          "source": [
+            "diplomatie_209sup"
+          ],
+          "sources": [
+            "diplomatie_209sup"
+          ],
+          "place": null,
+          "place_id": null,
+          "held_now": false,
+          "picture": null,
+          "first": null,
+          "last": null,
+          "refs": [],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        }
+      ]
+    },
+    "Q2": {
+      "retrieved_ids": [
+        "card:167383993",
+        "card:167384008",
+        "card:167395333",
+        "card:167395336",
+        "card:167399599",
+        "card:167622485"
+      ],
+      "total_hits": 34,
+      "actor_nodes": 30,
+      "sample_items": [
+        {
+          "id": "card:167383993",
+          "title": "Portrait of Hendrikjes Stoffels",
+          "artist": "Rembrandt",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "card",
+          "kind_label": "National Archives card",
+          "records": [
+            "card:167383993",
+            "card:167614837",
+            "photo:naid-167660266",
+            "wikidata:Q21515049"
+          ],
+          "source": [
+            "card",
+            "photo",
+            "wikidata"
+          ],
+          "sources": [
+            "card",
+            "photo",
+            "wikidata"
+          ],
+          "place": "Alt Aussee",
+          "place_id": "aussee",
+          "held_now": false,
+          "picture": "cdcd514893381e166224cb5c.jpg",
+          "first": null,
+          "last": null,
+          "refs": [
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "1407/Aussee 1206"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "1407/1"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "1407"
+            }
+          ],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "card:167384008",
+          "title": "Karls-church in vienna",
+          "artist": "Canaletto (Belotto)",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "card",
+          "kind_label": "National Archives card",
+          "records": [
+            "card:167384008",
+            "card:167614840",
+            "wikidata:Q111635315"
+          ],
+          "source": [
+            "card",
+            "wikidata"
+          ],
+          "sources": [
+            "card",
+            "wikidata"
+          ],
+          "place": "Alt Aussee",
+          "place_id": "aussee",
+          "held_now": false,
+          "picture": "4e6f52ef92d0b5c11ab9a7b5.jpg",
+          "first": null,
+          "last": null,
+          "refs": [
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "1411/Aussee 1210"
+            },
+            {
+              "kind": "linz",
+              "label": "Linz",
+              "value": "30"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "1411"
+            }
+          ],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "card:167395333",
+          "title": "Rinaldo and Two Warriors",
+          "artist": "Tiepolo, [Blank]",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "card",
+          "kind_label": "National Archives card",
+          "records": [
+            "card:167395333",
+            "card:167639165",
+            "wikidata:Q111644859"
+          ],
+          "source": [
+            "card",
+            "wikidata"
+          ],
+          "sources": [
+            "card",
+            "wikidata"
+          ],
+          "place": "Alt Aussee",
+          "place_id": "aussee",
+          "held_now": false,
+          "picture": "67a2447e8baf320be704e3e4.jpg",
+          "first": null,
+          "last": null,
+          "refs": [
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "2812/Aussee/2020"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "2812 Aussee 2020"
+            },
+            {
+              "kind": "linz",
+              "label": "Linz",
+              "value": "1762"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "2812"
+            }
+          ],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "card:167395336",
+          "title": "Scene From Grecian Mythology",
+          "artist": "Tiopolo, Giov Batt",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "card",
+          "kind_label": "National Archives card",
+          "records": [
+            "card:167395336",
+            "card:167639162",
+            "wikidata:Q111644857"
+          ],
+          "source": [
+            "card",
+            "wikidata"
+          ],
+          "sources": [
+            "card",
+            "wikidata"
+          ],
+          "place": "Alt Aussee",
+          "place_id": "aussee",
+          "held_now": false,
+          "picture": "1491311ae9a9d37d18546656.jpg",
+          "first": null,
+          "last": null,
+          "refs": [
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "2813/Aussee/2021"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "2813 Aussee 2021"
+            },
+            {
+              "kind": "linz",
+              "label": "Linz",
+              "value": "1761"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "2813"
+            }
+          ],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "card:167399599",
+          "title": "Boy In The Mountains",
+          "artist": "Knaus, Ludwig",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "card",
+          "kind_label": "National Archives card",
+          "records": [
+            "card:167399599",
+            "card:167637741",
+            "wikidata:Q111637946"
+          ],
+          "source": [
+            "card",
+            "wikidata"
+          ],
+          "sources": [
+            "card",
+            "wikidata"
+          ],
+          "place": "Alt Aussee",
+          "place_id": "aussee",
+          "held_now": false,
+          "picture": "b5a56322153bc212290ad46b.jpg",
+          "first": null,
+          "last": null,
+          "refs": [
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "3721/Aussee 2459"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "3721 Aussee 2459"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "3721"
+            }
+          ],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        }
+      ]
+    },
+    "Q3": {
+      "retrieved_ids": [
+        "mae209sup:209SUP_738:00001",
+        "mae209sup:209SUP_738:00002",
+        "mae209sup:209SUP_738:00003",
+        "mae209sup:209SUP_738:00004",
+        "mae209sup:209SUP_738:00005",
+        "belgium:10000",
+        "belgium:10001",
+        "belgium:10002"
+      ],
+      "total_hits": 23044,
+      "sample_items": [
+        {
+          "id": "mae209sup:209SUP_738:00001",
+          "title": "\"Fleurs\"",
+          "artist": "Van AALST",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "diplomatie_209sup",
+          "kind_label": "French 209SUP recovery inventory",
+          "records": [
+            "mae209sup:209SUP_738:00001"
+          ],
+          "source": [
+            "diplomatie_209sup"
+          ],
+          "sources": [
+            "diplomatie_209sup"
+          ],
+          "place": null,
+          "place_id": null,
+          "held_now": false,
+          "picture": null,
+          "first": null,
+          "last": null,
+          "refs": [],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "mae209sup:209SUP_738:00002",
+          "title": "\"Fleurs\"",
+          "artist": "Van AALST",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "diplomatie_209sup",
+          "kind_label": "French 209SUP recovery inventory",
+          "records": [
+            "mae209sup:209SUP_738:00002"
+          ],
+          "source": [
+            "diplomatie_209sup"
+          ],
+          "sources": [
+            "diplomatie_209sup"
+          ],
+          "place": null,
+          "place_id": null,
+          "held_now": false,
+          "picture": null,
+          "first": null,
+          "last": null,
+          "refs": [],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "mae209sup:209SUP_738:00003",
+          "title": "HOMME",
+          "artist": "M. ABAILLET",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "diplomatie_209sup",
+          "kind_label": "French 209SUP recovery inventory",
+          "records": [
+            "mae209sup:209SUP_738:00003"
+          ],
+          "source": [
+            "diplomatie_209sup"
+          ],
+          "sources": [
+            "diplomatie_209sup"
+          ],
+          "place": null,
+          "place_id": null,
+          "held_now": false,
+          "picture": null,
+          "first": null,
+          "last": null,
+          "refs": [],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "mae209sup:209SUP_738:00004",
+          "title": "PAYSAGE",
+          "artist": "ABBE.",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "diplomatie_209sup",
+          "kind_label": "French 209SUP recovery inventory",
+          "records": [
+            "mae209sup:209SUP_738:00004"
+          ],
+          "source": [
+            "diplomatie_209sup"
+          ],
+          "sources": [
+            "diplomatie_209sup"
+          ],
+          "place": null,
+          "place_id": null,
+          "held_now": false,
+          "picture": null,
+          "first": null,
+          "last": null,
+          "refs": [],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "mae209sup:209SUP_738:00005",
+          "title": "Portrait de Mme J.B.",
+          "artist": "Louise ABBEMA",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "diplomatie_209sup",
+          "kind_label": "French 209SUP recovery inventory",
+          "records": [
+            "mae209sup:209SUP_738:00005"
+          ],
+          "source": [
+            "diplomatie_209sup"
+          ],
+          "sources": [
+            "diplomatie_209sup"
+          ],
+          "place": null,
+          "place_id": null,
+          "held_now": false,
+          "picture": null,
+          "first": null,
+          "last": null,
+          "refs": [],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        }
+      ]
+    },
+    "Q4": {
+      "retrieved_ids": [
+        "notice:MNR00839",
+        "card:167421624",
+        "notice:MNR00933",
+        "card:167422452",
+        "err-card:14981",
+        "notice:MNR00660",
+        "notice:MNR00699",
+        "notice:MNR00733",
+        "card:167629788",
+        "err-card:14916"
+      ],
+      "paris_corridors": 60,
+      "err_cards": 40727,
+      "sample_items": [
+        {
+          "id": "notice:MNR00839",
+          "title": "Paysage de rivière",
+          "artist": "COROT Jean-Baptiste Camille (d'après)",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "notice",
+          "kind_label": "French notice",
+          "records": [
+            "card:167583779",
+            "card:167588697",
+            "dhm_goering:RMG00717",
+            "err-card:15517",
+            "notice:MNR00839",
+            "photo:naid-167733012",
+            "photo:naid-167734096",
+            "photo:naid-167736436",
+            "wikidata:Q111651985"
+          ],
+          "source": [
+            "card",
+            "err_card",
+            "goering_record",
+            "notice",
+            "photo",
+            "wikidata"
+          ],
+          "sources": [
+            "card",
+            "err_card",
+            "goering_record",
+            "notice",
+            "photo",
+            "wikidata"
+          ],
+          "place": "Louvre, Paris",
+          "place_id": "louvre",
+          "held_now": true,
+          "picture": "40a6bad891b29063b2fdb623.jpg",
+          "first": null,
+          "last": null,
+          "refs": [
+            {
+              "kind": "mnr",
+              "label": "MNR",
+              "value": "MNR 839"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "43162"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "43162/Bamberg 350"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "44635/1 Unterstein"
+            }
+          ],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "card:167421624",
+          "title": "\"Obsternte\" (Fruit-Crop)",
+          "artist": "Van Harlem, C",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "card",
+          "kind_label": "National Archives card",
+          "records": [
+            "card:167421624",
+            "card:167629791",
+            "dhm_goering:RMG00087",
+            "dhm_goering:RMG00796",
+            "err-card:57645",
+            "photo:naid-167688711",
+            "photo:naid-167689329",
+            "photo:naid-167692178",
+            "wikidata:Q112253216",
+            "wikidata:Q17335878"
+          ],
+          "source": [
+            "card",
+            "err_card",
+            "goering_record",
+            "photo",
+            "wikidata"
+          ],
+          "sources": [
+            "card",
+            "err_card",
+            "goering_record",
+            "photo",
+            "wikidata"
+          ],
+          "place": "Berchtesgaden",
+          "place_id": "berchtesgaden",
+          "held_now": false,
+          "picture": "29e1c06a10b27da44bc53f2a.jpg",
+          "first": null,
+          "last": null,
+          "refs": [
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "7152 Berchtesgaden 2102"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "7152/b'gaden 2102"
+            },
+            {
+              "kind": "munich",
+              "label": "Munich",
+              "value": "6134"
+            },
+            {
+              "kind": "inventory",
+              "label": "Inventory",
+              "value": "Bacri No. 835"
+            }
+          ],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "notice:MNR00933",
+          "title": "Paysans jouant au trictrac dans un cabaret",
+          "artist": "BEGA Cornelis Pietersz",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "notice",
+          "kind_label": "French notice",
+          "records": [
+            "notice:MNR00933",
+            "card:167383909",
+            "card:167629608",
+            "card:167629611",
+            "err-card:13169",
+            "err-card:5358",
+            "wikidata:Q60449546",
+            "photo:naid-167660190"
+          ],
+          "source": [
+            "card",
+            "err_card",
+            "notice",
+            "photo",
+            "wikidata"
+          ],
+          "sources": [
+            "card",
+            "err_card",
+            "notice",
+            "photo",
+            "wikidata"
+          ],
+          "place": "Quimper",
+          "place_id": "fr-quimper",
+          "held_now": true,
+          "picture": "7c98ee5dbac6fd6f7dcb74a5.jpg",
+          "first": null,
+          "last": null,
+          "refs": [
+            {
+              "kind": "mnr",
+              "norm": "933",
+              "verbatim": "MNR 933"
+            },
+            {
+              "kind": "munich",
+              "norm": "1385",
+              "verbatim": "1385/2"
+            },
+            {
+              "kind": "other",
+              "norm": "442",
+              "verbatim": "442"
+            },
+            {
+              "kind": "wikidata",
+              "norm": "q60449546",
+              "verbatim": "Q60449546"
+            },
+            {
+              "kind": "naid",
+              "norm": "167383909",
+              "verbatim": "167383909"
+            },
+            {
+              "kind": "depot",
+              "norm": "aussee1184/2",
+              "verbatim": "Aussee 1184/2"
+            },
+            {
+              "kind": "naid",
+              "norm": "167629608",
+              "verbatim": "167629608"
+            },
+            {
+              "kind": "naid",
+              "norm": "167629611",
+              "verbatim": "167629611"
+            },
+            {
+              "kind": "inventory",
+              "norm": "tausch8kistenr.divers20kistenr.collectionsdiverses2",
+              "verbatim": "Tausch 8\nKiste Nr. Divers 20\nKiste Nr. Collections Diverses 2"
+            },
+            {
+              "kind": "inventory",
+              "norm": "ma-b848kistenr.ma-b42",
+              "verbatim": "MA-B 848\nKiste Nr. MA-B 42"
+            },
+            {
+              "kind": "jdp_database",
+              "norm": "13169",
+              "verbatim": "13169"
+            },
+            {
+              "kind": "naid",
+              "norm": "167660190",
+              "verbatim": "167660190"
+            }
+          ],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "card:167422452",
+          "title": "Still-Life",
+          "artist": "Chardin, [Blank]",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "card",
+          "kind_label": "National Archives card",
+          "records": [
+            "card:167422452",
+            "err-card:59591",
+            "dhm_goering:RMG00400",
+            "wikidata:Q112212864",
+            "photo:naid-167692520",
+            "photo:naid-167692523"
+          ],
+          "source": [
+            "card",
+            "err_card",
+            "goering_record",
+            "photo",
+            "wikidata"
+          ],
+          "sources": [
+            "card",
+            "err_card",
+            "goering_record",
+            "photo",
+            "wikidata"
+          ],
+          "place": "Berchtesgaden",
+          "place_id": "berchtesgaden",
+          "held_now": false,
+          "picture": "beb1ed1ce5f538f41165d47d.jpg",
+          "first": null,
+          "last": null,
+          "refs": [
+            {
+              "kind": "naid",
+              "norm": "167422452",
+              "verbatim": "167422452"
+            },
+            {
+              "kind": "munich",
+              "norm": "7393",
+              "verbatim": "7393/Berchtesgaden 2343"
+            },
+            {
+              "kind": "depot",
+              "norm": "berchtesgaden2343",
+              "verbatim": "Berchtesgaden 2343"
+            },
+            {
+              "kind": "goering",
+              "norm": "1031",
+              "verbatim": "1031"
+            },
+            {
+              "kind": "wikidata",
+              "norm": "q112212864",
+              "verbatim": "Q112212864"
+            },
+            {
+              "kind": "jdp_database",
+              "norm": "59591",
+              "verbatim": "59591"
+            },
+            {
+              "kind": "naid",
+              "norm": "167692520",
+              "verbatim": "167692520"
+            },
+            {
+              "kind": "naid",
+              "norm": "167692523",
+              "verbatim": "167692523"
+            },
+            {
+              "kind": "munich",
+              "norm": "7392",
+              "verbatim": "7392"
+            }
+          ],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        }
+      ]
+    },
+    "Q5": {
+      "retrieved_ids": [],
+      "coverage_note": "No pre-1933 colonial ethnographic acquisition archive ingested (Phase 2)."
+    },
+    "Q6": {
+      "retrieved_ids": [],
+      "coverage_note": "No Soviet Trophy Brigade / Pushkin / Hermitage post-1945 accession inventory ingested (Phase 2)."
+    }
+  }
+}

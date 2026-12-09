@@ -276,6 +276,38 @@ def evaluate_edge_collision(
             f"artists ({art_a[:40]} vs. {art_b[:40]}) — kept unmerged for researcher review"
         )
 
+    # Check incompatible unique catalog identities (e.g. MNR 380 vs MNR 897, or two distinct Wikidata QIDs / NK numbers,
+    # or two distinct >=3-digit Munich CCP numbers bridged only by a Linz number)
+    uniq_kinds = ("mnr", "nk", "wikidata", "munich") if edge_type == "same_linz_number" else ("mnr", "nk", "wikidata")
+    for uniq_kind in uniq_kinds:
+        vals_a = {
+            str(n.get("norm") or "").strip().lower()
+            for n in (rec_a.get("numbers") or [])
+            if n.get("kind") == uniq_kind and n.get("norm") and (uniq_kind != "munich" or len(str(n.get("norm"))) >= 3)
+        }
+        vals_b = {
+            str(n.get("norm") or "").strip().lower()
+            for n in (rec_b.get("numbers") or [])
+            if n.get("kind") == uniq_kind and n.get("norm") and (uniq_kind != "munich" or len(str(n.get("norm"))) >= 3)
+        }
+        # Also infer MNR/Wikidata directly from record_id if present
+        id_a, id_b = str(rec_a.get("id") or ""), str(rec_b.get("id") or "")
+        if uniq_kind == "mnr":
+            for rid_s, sset in ((id_a, vals_a), (id_b, vals_b)):
+                m_mnr = re.match(r"^notice:MNR0*(\d+)$", rid_s, re.I)
+                if m_mnr:
+                    sset.add(m_mnr.group(1))
+        elif uniq_kind == "wikidata":
+            for rid_s, sset in ((id_a, vals_a), (id_b, vals_b)):
+                m_wd = re.match(r"^wikidata:(Q\d+)$", rid_s, re.I)
+                if m_wd:
+                    sset.add(m_wd.group(1).lower())
+        if vals_a and vals_b and not (vals_a & vals_b):
+            return (
+                f"Disputed {edge_type.replace('_', ' ')} ({identifier_value}): records carry distinct "
+                f"{uniq_kind.upper()} catalog IDs ({sorted(vals_a)[0]} vs. {sorted(vals_b)[0]}) — kept unmerged for researcher review"
+            )
+
     # Check incompatible object categories (e.g. Painting vs. Bench/Cupboard/Bust/Shard)
     cat_a = str(rec_a.get("obj_cat") or "")
     cat_b = str(rec_b.get("obj_cat") or "")
@@ -384,6 +416,8 @@ def run_entity_resolution_fix(
                             reason_counts["split_digit_munich"] += 1
                         elif "distinct artists" in reason:
                             reason_counts["distinct_artists"] += 1
+                        elif "catalog IDs" in reason:
+                            reason_counts["distinct_catalog_ids"] += 1
                         else:
                             reason_counts["incompatible_object_category"] += 1
                         continue

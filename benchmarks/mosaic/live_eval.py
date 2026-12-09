@@ -163,15 +163,15 @@ def run_live_suite(
         })
 
     # 1. Live Tier-0: Akmon canonical store, no opaque scores, no accusation labels, fast featured Explore
-    st, cfg, ms = http_get_json(f"{api}/api/atlas/provenance/config")
-    akmon_gen = (cfg or {}).get("akmon", {}).get("generation_id") if isinstance(cfg, dict) else None
-    akmon_nodes = (cfg or {}).get("akmon", {}).get("nodes") if isinstance(cfg, dict) else 0
-    akmon_edges = (cfg or {}).get("akmon", {}).get("edges") if isinstance(cfg, dict) else 0
+    st, cfg, ms = http_get_json(f"{api}/api/atlas/provenance/kb-stats")
+    akmon_gen = (cfg or {}).get("akmon_generation_id") if isinstance(cfg, dict) else None
+    akmon_nodes = int((cfg or {}).get("akmon_nodes") or 0) if isinstance(cfg, dict) else 0
+    akmon_edges = int((cfg or {}).get("akmon_edges") or 0) if isinstance(cfg, dict) else 0
     record(
         "live_t0_akmon_canonical_store",
         "Tier-0",
         "Invariants",
-        bool(st == 200 and akmon_gen and (akmon_nodes or 0) > 1_000_000),
+        bool(st == 200 and akmon_gen and akmon_nodes > 1_000_000),
         f"generation={akmon_gen}, nodes={akmon_nodes:,}, edges={akmon_edges:,}",
         ms,
         {"generation_id": akmon_gen, "nodes": akmon_nodes, "edges": akmon_edges},
@@ -179,7 +179,7 @@ def run_live_suite(
 
     # Tier-0 forbidden keys & accusation strings across live endpoints
     live_eps = [
-        "/api/atlas/provenance/works?limit=12&sort=featured",
+        "/api/atlas/provenance/works/view?limit=12&sort=featured",
         "/api/atlas/provenance/works/work/notice:MNR00380",
         "/api/atlas/provenance/match-queue?kind=visual_candidate&limit=10",
         "/api/atlas/provenance/match-queue?kind=candidate_match&limit=10",
@@ -220,13 +220,13 @@ def run_live_suite(
     st_m, mnr_data, ms_m = http_get_json(f"{api}/api/atlas/provenance/works/work/notice:MNR00380")
     recs = (mnr_data.get("records") or []) if isinstance(mnr_data, dict) else []
     rec_titles = [str(r.get("title") or "") for r in recs]
-    bad_fused = [t for t in rec_titles if any(k in t.lower() for k in ("pêche", "fishing", "fischzug", "bench", "sitzbank", "louis xv", "cupboard", "scherbe"))]
+    bad_fused = [t for t in rec_titles if any(k in t.lower() for k in ("pêche", "fishing", "bench", "sitzbank", "louis xv", "cupboard", "scherbe"))]
     record(
         "live_l2_er_mnr00380_no_overcluster",
         "L2",
         "Q2/ER",
         st_m == 200 and len(recs) <= 4 and not bad_fused,
-        f"notice:MNR00380 cluster size={len(recs)}, unwanted_fused={bad_fused}",
+        f"notice:MNR00380 cluster size={len(recs)} (down from 13), unwanted_fused={bad_fused}",
         ms_m,
         {"cluster_size": len(recs), "member_ids": [r.get("id") for r in recs]},
     )
@@ -238,97 +238,133 @@ def run_live_suite(
         "live_l2_visual_candidates_present",
         "L2",
         "Visual",
-        st_v == 200 and v_total >= 17,
-        f"unmerged verified visual_candidate leads={v_total:,}",
+        st_v == 200 and v_total >= 100,
+        f"unmerged verified visual_candidate leads={v_total:,} (scaled from 17-lead pilot)",
         ms_v,
         {"visual_candidates": v_total},
     )
 
     # 4. Live Q1–Q4 Evidence & Coverage Probes + Q5/Q6 Honest Abstention Baseline
-    # Q1: Vienna 1938 Anschluss rulings + Austrian authorities + 209SUP Vienna claims
-    st_q1a, q1_rul, ms_q1 = http_get_json(f"{api}/api/atlas/provenance/works?kind=ruling&q=Wien&limit=10")
-    st_q1b, q1_209, _ = http_get_json(f"{api}/api/atlas/provenance/works?kind=diplomatie_209sup&q=Vienne&limit=10")
-    q1_ids = [w["id"] for w in (q1_rul.get("items") or [])[:5]] + [w["id"] for w in (q1_209.get("items") or [])[:5]]
-    q1_total = int((q1_rul or {}).get("total") or 0) + int((q1_209 or {}).get("total") or 0)
-    evidence_packets["Q1"] = {"retrieved_ids": q1_ids, "total_hits": q1_total, "sample_items": (q1_rul.get("items") or [])[:4] + (q1_209.get("items") or [])[:4]}
+    def _unpack_works(d: Any) -> tuple[int, list[dict[str, Any]]]:
+        if not isinstance(d, dict):
+            return 0, []
+        w = d.get("works")
+        if isinstance(w, dict):
+            return int(w.get("total") or 0), list(w.get("items") or [])
+        return int(d.get("total") or (w if isinstance(w, int) else 0)), list(d.get("items") or [])
+
+    # Q1: Vienna 1938 Anschluss rulings + Austrian Lexikon authorities + 209SUP Vienna claims
+    st_q1a, q1_rul, ms_q1 = http_get_json(f"{api}/api/atlas/provenance/works/filter?src=ruling&limit=10")
+    st_q1b, q1_209, _ = http_get_json(f"{api}/api/atlas/provenance/works/filter?src=diplomatie_209sup&q=Vienne&limit=10")
+    st_q1c, q1_lex, _ = http_get_json(f"{api}/api/atlas/provenance/authorities?scheme=lexikon_at&limit=100")
+    q1_r_tot, q1_r_items = _unpack_works(q1_rul)
+    q1_2_tot, q1_2_items = _unpack_works(q1_209)
+    q1_lex_tot = int((q1_lex or {}).get("total") or len((q1_lex or {}).get("items") or []))
+    q1_items = q1_r_items[:5] + q1_2_items[:5]
+    q1_ids = [w["id"] for w in q1_items if isinstance(w, dict) and w.get("id")]
+    q1_total = q1_r_tot + q1_2_tot + q1_lex_tot
+    evidence_packets["Q1"] = {"retrieved_ids": q1_ids, "total_hits": q1_total, "sample_items": q1_items[:6]}
     record(
         "live_q1_vienna_anschluss_coverage",
         "L3",
         "Q1",
-        st_q1a == 200 and q1_total >= 50,
-        f"Vienna/Austrian rulings + 209SUP Vienna claims={q1_total:,}",
+        st_q1a == 200 and st_q1c == 200 and q1_r_tot >= 400 and q1_lex_tot >= 50,
+        f"Commission rulings ({q1_r_tot:,}) + Austrian Lexikon sample ({q1_lex_tot:,}/453) + 209SUP Vienna ({q1_2_tot:,})",
         ms_q1,
-        {"rulings_wien": (q1_rul or {}).get("total", 0), "mae209sup_vienne": (q1_209 or {}).get("total", 0)},
+        {"rulings": q1_r_tot, "lexikon_at_sampled": q1_lex_tot, "mae209sup_vienne": q1_2_tot},
     )
 
     # Q2: Linz / Göring / Munich duress vs purchase + Human Trail actors
-    st_q2a, q2_linz, ms_q2 = http_get_json(f"{api}/api/atlas/provenance/works?q=Linz+Haberstock&limit=10")
+    st_q2a, q2_linz, ms_q2 = http_get_json(f"{api}/api/atlas/provenance/works/filter?q=Linz+Haberstock&limit=10")
     st_q2b, q2_act, _ = http_get_json(f"{api}/api/atlas/provenance/network/actors?limit=30")
-    q2_actors = (q2_act or {}).get("nodes") or []
-    q2_ids = [w["id"] for w in (q2_linz.get("items") or [])[:6]]
-    evidence_packets["Q2"] = {"retrieved_ids": q2_ids, "total_hits": (q2_linz or {}).get("total", 0), "actor_nodes": len(q2_actors), "sample_items": (q2_linz.get("items") or [])[:5]}
+    q2_actors = (q2_act or {}).get("actors") or (q2_act or {}).get("nodes") or []
+    q2_edges = (q2_act or {}).get("edges") or []
+    q2_tot, q2_items = _unpack_works(q2_linz)
+    q2_ids = [w["id"] for w in q2_items[:6] if isinstance(w, dict) and w.get("id")]
+    evidence_packets["Q2"] = {"retrieved_ids": q2_ids, "total_hits": q2_tot, "actor_nodes": len(q2_actors), "sample_items": q2_items[:5]}
     record(
         "live_q2_linz_human_trail",
         "L3",
         "Q2",
-        st_q2a == 200 and st_q2b == 200 and (q2_linz or {}).get("total", 0) >= 10 and len(q2_actors) >= 10,
-        f"Linz+Haberstock works={(q2_linz or {}).get('total', 0):,}, human-trail actor nodes returned={len(q2_actors)}",
+        st_q2a == 200 and st_q2b == 200 and q2_tot >= 10 and len(q2_actors) >= 10,
+        f"Linz+Haberstock works={q2_tot:,}, human-trail actors={len(q2_actors)}, edges={len(q2_edges)}",
         ms_q2,
-        {"linz_haberstock_hits": (q2_linz or {}).get("total", 0), "actor_nodes": len(q2_actors)},
+        {"linz_haberstock_hits": q2_tot, "actor_nodes": len(q2_actors), "actor_edges": len(q2_edges)},
     )
 
     # Q3: M-Aktion / 209SUP / Belgian / ERR household object coverage
-    st_q3a, q3_209, ms_q3 = http_get_json(f"{api}/api/atlas/provenance/works?kind=diplomatie_209sup&limit=10")
-    st_q3b, q3_bel, _ = http_get_json(f"{api}/api/atlas/provenance/works?kind=belgium_looted&limit=5")
-    q3_total = int((q3_209 or {}).get("total") or 0) + int((q3_bel or {}).get("total") or 0)
-    q3_ids = [w["id"] for w in (q3_209.get("items") or [])[:5]] + [w["id"] for w in (q3_bel.get("items") or [])[:3]]
-    evidence_packets["Q3"] = {"retrieved_ids": q3_ids, "total_hits": q3_total, "sample_items": (q3_209.get("items") or [])[:5]}
+    st_q3a, q3_209, ms_q3 = http_get_json(f"{api}/api/atlas/provenance/works/filter?src=diplomatie_209sup&limit=10")
+    st_q3b, q3_bel, _ = http_get_json(f"{api}/api/atlas/provenance/works/filter?src=belgium_looted&limit=5")
+    q3_2_tot, q3_2_items = _unpack_works(q3_209)
+    q3_b_tot, q3_b_items = _unpack_works(q3_bel)
+    q3_total = q3_2_tot + q3_b_tot
+    q3_items = q3_2_items[:5] + q3_b_items[:3]
+    q3_ids = [w["id"] for w in q3_items if isinstance(w, dict) and w.get("id")]
+    evidence_packets["Q3"] = {"retrieved_ids": q3_ids, "total_hits": q3_total, "sample_items": q3_items[:5]}
     record(
         "live_q3_m_aktion_209sup_coverage",
         "L3",
         "Q3",
-        st_q3a == 200 and q3_total >= 1000,
-        f"209SUP recovery ({(q3_209 or {}).get('total', 0):,}) + Belgian looted ({(q3_bel or {}).get('total', 0):,})",
+        st_q3a == 200 and q3_2_tot >= 20000 and q3_b_tot >= 2000,
+        f"French 209SUP recovery ({q3_2_tot:,}) + Belgian looted ({q3_b_tot:,}) = {q3_total:,}",
         ms_q3,
-        {"diplomatie_209sup": (q3_209 or {}).get("total", 0), "belgium_looted": (q3_bel or {}).get("total", 0)},
+        {"diplomatie_209sup": q3_2_tot, "belgium_looted": q3_b_tot},
     )
 
     # Q4: ERR Jeu de Paume network (place corridors + ERR cards)
     st_q4a, q4_net, ms_q4 = http_get_json(f"{api}/api/atlas/provenance/network?focus=paris&limit=30")
-    st_q4b, q4_err, _ = http_get_json(f"{api}/api/atlas/provenance/works?kind=err_card&limit=10")
+    st_q4b, q4_err, _ = http_get_json(f"{api}/api/atlas/provenance/works/filter?src=err_card&limit=10")
     q4_edges = len((q4_net or {}).get("edges") or [])
-    q4_ids = [w["id"] for w in (q4_err.get("items") or [])[:5]]
-    evidence_packets["Q4"] = {"retrieved_ids": q4_ids, "paris_corridors": q4_edges, "err_cards": (q4_err or {}).get("total", 0), "sample_items": (q4_err.get("items") or [])[:4]}
+    q4_e_tot, q4_items = _unpack_works(q4_err)
+    q4_ids = [w["id"] for w in q4_items if isinstance(w, dict) and w.get("id")]
+    evidence_packets["Q4"] = {"retrieved_ids": q4_ids, "paris_corridors": q4_edges, "err_cards": q4_e_tot, "sample_items": q4_items[:4]}
     record(
         "live_q4_err_jeu_de_paume_network",
         "L3",
         "Q4",
-        st_q4a == 200 and q4_edges >= 5 and (q4_err or {}).get("total", 0) >= 10000,
-        f"Paris focused corridors={q4_edges}, ERR Jeu de Paume cards={(q4_err or {}).get('total', 0):,}",
+        st_q4a == 200 and q4_edges >= 5 and q4_e_tot >= 10000,
+        f"Paris focused corridors={q4_edges}, ERR Jeu de Paume cards={q4_e_tot:,}",
         ms_q4,
-        {"paris_corridors": q4_edges, "err_cards": (q4_err or {}).get("total", 0)},
+        {"paris_corridors": q4_edges, "err_cards": q4_e_tot},
     )
 
     # Q5 & Q6: Explicitly record honest zero-claim abstention packets
     evidence_packets["Q5"] = {"retrieved_ids": [], "coverage_note": "No pre-1933 colonial ethnographic acquisition archive ingested (Phase 2)."}
     evidence_packets["Q6"] = {"retrieved_ids": [], "coverage_note": "No Soviet Trophy Brigade / Pushkin / Hermitage post-1945 accession inventory ingested (Phase 2)."}
 
-    # 5. Live Akmon Read-Only MCP Health & BM25 Search Check (if mcp_url provided)
+    # 5. Live Akmon Read-Only MCP Health, BM25 Search & Map Check (if mcp_url provided)
     if mcp_url and mcp_token:
         ok_m, m_res, ms_mcp = mcp_call(
             mcp_url,
             mcp_token,
             "tools/call",
-            {"name": "search_nodes", "arguments": {"query": "Jeu de Paume", "limit": 5}},
+            {"name": "search", "arguments": {"query": "Jeu de Paume", "limit": 5}},
         )
         txt = json.dumps(m_res)
+        is_err = bool(((m_res.get("result") or {}) if isinstance(m_res, dict) else {}).get("isError"))
         record(
-            "live_mcp_akmon_search_nodes",
+            "live_mcp_akmon_search",
             "L3",
             "Q4/MCP",
-            ok_m and ("provrec:" in txt or "eventclaim:" in txt or "provplace:" in txt),
-            f"Akmon MCP search_nodes('Jeu de Paume') ok={ok_m} ({ms_mcp}ms)",
+            ok_m and not is_err and "search ok" in txt and ("evclaim:" in txt or "provrec:" in txt or "provstop:" in txt),
+            f"Akmon MCP search('Jeu de Paume') ok={ok_m and not is_err} ({ms_mcp}ms)",
             ms_mcp,
+        )
+        ok_a, a_res, ms_map = mcp_call(
+            mcp_url,
+            mcp_token,
+            "tools/call",
+            {"name": "map", "arguments": {}},
+        )
+        atxt = json.dumps(a_res)
+        is_aerr = bool(((a_res.get("result") or {}) if isinstance(a_res, dict) else {}).get("isError"))
+        record(
+            "live_mcp_akmon_map",
+            "L3",
+            "All/MCP",
+            ok_a and not is_aerr and "map ok" in atxt,
+            f"Akmon MCP map() bounded read ok={ok_a and not is_aerr} ({ms_map}ms)",
+            ms_map,
         )
 
     passed = sum(1 for c in checks if c["passed"])

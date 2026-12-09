@@ -97,6 +97,12 @@ def test_er_fix_catches_mnr00380_collisions_and_keeps_valid_variants() -> None:
     reason3 = er.evaluate_edge_collision("same_munich_number", "6264", notice_adoration, goering_bench)
     assert reason3 and "incompatible object categories" in reason3
 
+    # 3b. Distinct French MNR catalog IDs (MNR 380 vs MNR 897 sharing Linz 2898)
+    notice_380 = {"id": "notice:MNR00380", "artist": "Anonyme", "title": "L'Adoration des Mages", "numbers": [], "obj_cat": "painting"}
+    notice_897 = {"id": "notice:MNR00897", "artist": "NATOIRE Charles-Joseph", "title": "La Pêche", "numbers": [], "obj_cat": "painting"}
+    reason3b = er.evaluate_edge_collision("same_linz_number", "2898", notice_380, notice_897)
+    assert reason3b and "MNR catalog IDs" in reason3b
+
     # 4. Legitimate spelling variants MUST NOT conflict
     rec_n1 = {
         "artist": "NATOIRE Charles-Joseph",
