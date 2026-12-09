@@ -49,7 +49,23 @@ from okg.substrate.library.sources.document_versions import (
     DocumentVersion,
 )
 
-from . import dealer_names, document_sources, dutch_portal, loss_match, museum_records, ownership, pop_notices, rbs_entries, sale_records
+from . import (
+    dealer_names,
+    dhm_databases,
+    document_sources,
+    dutch_portal,
+    err_records,
+    heidelberg_sales,
+    loss_match,
+    lostart_de,
+    museum_records,
+    open_museum_promotion,
+    ownership,
+    pop_notices,
+    rbs_entries,
+    ruling_links,
+    sale_records,
+)
 
 #: When the French loss list and the Dutch feed were saved.
 LOSS_FILES_ISSUED = "2026-11-06T00:00:00Z"
@@ -820,13 +836,99 @@ class Reading:
     hashes: dict[str, str]
 
 
-def read_all(data_root: str | Path, creator_labels: str | Path, size_units: str | Path) -> Reading:
+def promoted_open_museum_versions(
+    src: Sources, holdings: Holdings, counts: collections.Counter
+) -> Iterator[DocumentVersion]:
+    """Promote pre-1946 paintings from NGA, Mia, Smithsonian, and Yale LUX open-data folders
+    when present under ``src.root``, using the exact same rules as ``more_museum_versions``."""
+    seen: dict[str, set[str]] = collections.defaultdict(set)
+    for museum, (attrs, events) in open_museum_promotion.iter_promoted_open_museums(src.root, counts):
+        made = _year(attrs.get("end_year"))
+        if made is None or made > LAST_MADE_YEAR:
+            counts[f"{museum}_left_out_no_making_date" if made is None else f"{museum}_left_out_latest_date_after_1945"] += 1
+            continue
+        object_id = str(attrs["object_id"])
+        if object_id in seen[museum]:
+            counts[f"{museum}_left_out_repeated"] += 1
+            continue
+        seen[museum].add(object_id)
+        counts[f"{museum}_painting"] += 1
+        history = attrs.get("provenance_text") or ""
+        counts[f"{museum}_provenance_cut"] += 1 if len(history) > PROVENANCE_LIMIT else 0
+        counts[f"{museum}_with_ownership_text"] += 1 if history else 0
+        painting = _painting(museum, attrs, holdings)
+        painting["image_licence"] = painting["image_licence"] or (attrs.get("rights") if painting["image_path"] else None)
+        painting |= {key: attrs.get(key) for key in ("size_basis", "made_verbatim", "acquisition_verbatim")}
+        values: list[tuple[str, str, Mapping[str, Any]]] = [("painting", "museum_painting", painting)]
+        for event in events:
+            counts[f"{museum}_ownership_event"] += 1
+            values.append((f"ev{event['sequence']}", "ownership_event", _event(event, counts)))
+        yield _version(
+            f"museum:{museum}:{object_id}",
+            f"catalogue:{object_id}",
+            MUSEUM_FILES_ISSUED,
+            str(attrs.get("title") or object_id),
+            "museum_painting",
+            values,
+        )
+
+
+def _iter_jsonl_file(path: Path) -> Iterator[dict[str, Any]]:
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                yield json.loads(line)
+
+
+def optional_archive_versions(root: Path, counts: collections.Counter) -> Iterator[DocumentVersion]:
+    """Ingest optional supplemental archive snapshots (DHM Linz/CCP, Heidelberg German Sales,
+    LostArt.de, ERR cards) when their JSONL exports exist under ``root/records/``."""
+    rec_dir = root / "records"
+    dhm_linz = rec_dir / "dhm_linz.jsonl"
+    if dhm_linz.is_file():
+        yield from dhm_databases.load_dhm_versions("linz", _iter_jsonl_file(dhm_linz), counts)
+    dhm_ccp = rec_dir / "dhm_ccp.jsonl"
+    if dhm_ccp.is_file():
+        yield from dhm_databases.load_dhm_versions("ccp", _iter_jsonl_file(dhm_ccp), counts)
+    heidelberg = rec_dir / "heidelberg_sales.jsonl"
+    if heidelberg.is_file():
+        yield from heidelberg_sales.load_heidelberg_versions(_iter_jsonl_file(heidelberg), counts)
+    lostart = rec_dir / "lostart_de.jsonl"
+    if lostart.is_file():
+        yield from lostart_de.load_lostart_versions(_iter_jsonl_file(lostart), counts)
+    err_jsonl = rec_dir / "err_cards.jsonl"
+    if err_jsonl.is_file():
+        for row in _iter_jsonl_file(err_jsonl):
+            card_id = str(row.get("card_id") or "").strip()
+            if not card_id:
+                continue
+            counts["err_card_from_jsonl"] += 1
+            yield _version(
+                f"err:{card_id}",
+                f"card:{card_id}",
+                RECORDS_ISSUED,
+                str(row.get("title") or card_id),
+                "err_card",
+                [("card", "err_card", row)],
+            )
+
+
+def read_all(
+    data_root: str | Path,
+    creator_labels: str | Path,
+    size_units: str | Path,
+    *,
+    promote_open_museums: bool = False,
+    promote_rulings: bool = False,
+) -> Reading:
     src = Sources(Path(data_root), Path(creator_labels), Path(size_units))
     counts: collections.Counter = collections.Counter()
     holdings = Holdings.read(src, counts)
     versions = list(munich_versions(src, holdings, counts))
     versions.extend(museum_versions(src, holdings, counts))
     versions.extend(more_museum_versions(src, holdings, counts))
+    if promote_open_museums:
+        versions.extend(promoted_open_museum_versions(src, holdings, counts))
     versions.extend(notice_versions(src, counts))
     versions.extend(photo_link_versions(src, counts))
     versions.extend(ownership.ownership_versions(list(versions), src.lines, src.raw("aliu_names"), counts))
@@ -835,7 +937,11 @@ def read_all(data_root: str | Path, creator_labels: str | Path, size_units: str 
     versions.extend(loss_entry_versions(entries, counts))
     versions.extend(portal_versions(src, counts))
     versions.extend(sale_versions(src, counts))
-    versions.extend(document_sources.document_versions(src.root, src.hashes, counts))
+    held_docs = list(document_sources.document_versions(src.root, src.hashes, counts))
+    versions.extend(held_docs)
+    if promote_rulings:
+        versions.extend(ruling_links.promote_ruling_versions(held_docs, counts))
+    versions.extend(optional_archive_versions(src.root, counts))
     counts["images_held"] = len(holdings.held_files)
     counts["images_listed_not_held"] = len(holdings.missing_files)
     summary = {k: counts[k] for k in sorted(counts)}

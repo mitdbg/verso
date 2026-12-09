@@ -22,7 +22,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, Optional
 
-from okg.substrate.library.sources.document_versions import DocumentBlock, DocumentValue, DocumentVersion
+try:
+    from okg.substrate.library.sources.document_versions import DocumentBlock, DocumentValue, DocumentVersion
+except ImportError:  # pragma: no cover - allows standalone HTML parsing in GPU/harvest envs without akmon installed
+    DocumentBlock = DocumentValue = DocumentVersion = Any  # type: ignore[assignment,misc]
 
 USER_AGENT = os.environ.get("VERSO_USER_AGENT", "Verso research (https://github.com/mitdbg/verso)")
 
@@ -72,24 +75,31 @@ LINZ_LABELS: dict[str, str] = {
     "bemerkungen": "remarks_verbatim",
 }
 
-# Label mapping for DHM Munich CCP database
+# Label mapping for DHM Munich CCP database (covers both archive card views and live dhm_ccp.php output)
 CCP_LABELS: dict[str, str] = {
     "mü-nr.": "munich_no",
     "mü-nr": "munich_no",
     "mu-nr.": "munich_no",
     "munich no.": "munich_no",
+    "münchener nr.": "munich_no",
     "linz-nr.": "linz_no",
     "linz-nr": "linz_no",
+    "linz-nr. (laut karte)": "linz_no",
+    "linz-nr. (laut db sonderauftrag linz)": "linz_no",
     "aussee-nr.": "aussee_no",
     "err-nr.": "err_no",
     "künstler": "artist_verbatim",
+    "künstler (transkript)": "artist_verbatim",
     "artist": "artist_verbatim",
     "titel": "title_verbatim",
     "title": "title_verbatim",
+    "objekt": "title_verbatim",
     "gattung": "object_type_verbatim",
     "objektart": "object_type_verbatim",
     "material/technik": "material_verbatim",
     "maße": "dimensions_verbatim",
+    "höhe": "height_cm",
+    "breite": "width_cm",
     "bergungsort": "depot_verbatim",
     "depot": "depot_verbatim",
     "eingang": "arrival_date_verbatim",
@@ -100,6 +110,9 @@ CCP_LABELS: dict[str, str] = {
     "verbleib": "destination_verbatim",
     "vorbesitzer": "former_owner_verbatim",
     "provenienz": "provenance_verbatim",
+    "herkunft/verbleib/sozietät": "provenance_verbatim",
+    "einlieferung": "seller_verbatim",
+    "restitution": "recipient_verbatim",
     "bemerkungen": "remarks_verbatim",
 }
 
@@ -147,9 +160,21 @@ def _parse_dhm_html(page: str, label_map: Mapping[str, str]) -> dict[str, Any]:
         value = _clean_html(raw_val)
         if not label or not value:
             continue
-        mapped = label_map.get(label.lower())
+        low = label.lower()
+        # Skip DHM placeholder text ("Nähere Angaben s. Bild/Scan") so real titles from Restitutionskartei win.
+        if low == "objekt" and "nähere angaben" in value.lower():
+            other.append([label, value])
+            continue
+        if low == "datierung":
+            if "eingang" in value.lower() or "receipt" in value.lower():
+                out.setdefault("arrival_date_verbatim", re.sub(r"\s*\([^)]*\)\s*$", "", value).strip())
+                continue
+            if "ausgang" in value.lower() or "issue" in value.lower():
+                out.setdefault("exit_date_verbatim", re.sub(r"\s*\([^)]*\)\s*$", "", value).strip())
+                continue
+        mapped = label_map.get(low)
         if mapped and mapped not in out:
-            out[mapped] = value
+            out[mapped] = value.replace(",", ".") if mapped in ("height_cm", "width_cm") else value
         else:
             other.append([label, value])
     if other:

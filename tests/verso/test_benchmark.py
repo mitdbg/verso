@@ -9,7 +9,7 @@ def test_offline_benchmark_suite_runs_cleanly():
     assert report["extraction"]["overall_exact_match"] == 1.0
     assert report["checks"]["outcome_accuracy"] == 1.0
     assert report["checks"]["finding_f1"] == 1.0
-    assert report["qa"]["passed"] == report["qa"]["cases"] == 3
+    assert report["qa"]["passed"] == report["qa"]["cases"] == 4
 
 
 def test_qa_scorer_catches_hallucinated_citations_and_failed_abstention():

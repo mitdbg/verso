@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -75,11 +76,23 @@ class ProvenanceRecords:
     change_probe_kind = "content_hash"
 
     def __init__(self, *, deployment: str, data_root: Any, creator_labels: Any, size_units: Any,
-                 snapshot: Any) -> None:
+                 snapshot: Any, promote_open_museums: bool | None = None,
+                 promote_rulings: bool | None = None) -> None:
         self.deployment, self.paths = deployment, (data_root, creator_labels, size_units)
         self.snapshot = snapshot
+        env_promote = os.environ.get("VERSO_PROMOTE_ALL") == "1"
+        self.promote_open_museums = env_promote if promote_open_museums is None else promote_open_museums
+        self.promote_rulings = env_promote if promote_rulings is None else promote_rulings
         self.counts: Any = None
-        self.change_probe = _probe(self, self._files, {"data_root": str(data_root)})
+        self.change_probe = _probe(
+            self,
+            self._files,
+            {
+                "data_root": str(data_root),
+                "promote_open_museums": self.promote_open_museums,
+                "promote_rulings": self.promote_rulings,
+            },
+        )
 
     def _files(self) -> list[tuple[str, Path]]:
         root, labels, units = self.paths
@@ -88,7 +101,11 @@ class ProvenanceRecords:
     def run(self, run_id: Any, *, mode: str = "cursor", cursor: Any = None,
             since_progress: Any = None, **_: Any) -> SourceRun:
         del run_id, cursor, since_progress
-        reading = rec.read_all(*self.paths)
+        reading = rec.read_all(
+            *self.paths,
+            promote_open_museums=self.promote_open_museums,
+            promote_rulings=self.promote_rulings,
+        )
         self.counts = reading.counts
         rec.save_snapshot(reading, self.snapshot)
         helper = DocumentVersionFacts(self.deployment)

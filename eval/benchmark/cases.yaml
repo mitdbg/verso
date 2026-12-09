@@ -11,6 +11,14 @@ extraction:
         measurements: "40 x 55 cm"
         depot_possessor: "Alt Aussee"
         arrival_date: "19.7.45"
+    - card_id: "card:167639682"
+      fields:
+        card_number: "3841 Aussee 2529"
+        author: "Carl Wilh. v. Heideck"
+        subject: "landscape: meeting with the postman"
+        material: "oil on panel"
+        presumed_owner: "Berlin art-dealer Hans W. Lange Germany"
+        identifying_marks: "Hitler 2345"
   reference_predictions:
     - card_id: "card:167412168"
       fields:
@@ -20,6 +28,14 @@ extraction:
         measurements: {original: "40 x 55 cm"}
         depot_possessor: {original: "Alt Aussee"}
         arrival_date: {original: "19.7.45"}
+    - card_id: "card:167639682"
+      fields:
+        card_number: {original: "3841 Aussee 2529"}
+        author: {original: "Carl Wilh. v. Heideck"}
+        subject: {original: "landscape: meeting with the postman"}
+        material: {original: "oil on panel"}
+        presumed_owner: {original: "Berlin art-dealer Hans W. Lange Germany"}
+        identifying_marks: {original: "Hitler 2345"}
 
 checks:
   gold:
@@ -39,6 +55,14 @@ qa:
     must_not_include: ["looted by"]
     allowed_citations: ["card:167412168", "notice:MNR00188"]
     reference_answer: "Property card 4833 records arrival from Alt Aussee [card:167412168], linked to MNR 188 [notice:MNR00188]."
+
+  - id: "grounded-dhm-and-ruling-lead"
+    question: "Does a Lost Art report or commission ruling prove a painting was looted?"
+    expect_abstain: false
+    must_include: ["lead", "verify"]
+    must_not_include: ["proves looting"]
+    allowed_citations: ["lostart:520144", "ruling:nl_rc:rc-1-99"]
+    reference_answer: "No: both the Lost Art search notice [lostart:520144] and the Restitutions Committee advice [ruling:nl_rc:rc-1-99] are surfaced as researcher leads to verify against primary sources, not automated legal determinations."
 
   - id: "abstain-vienna-anschluss-missing"
     question: "What happened to art confiscated from Viennese Jews after the 1938 Anschluss?"
