@@ -61,7 +61,7 @@ def source_list(present: Iterable[str], labels: dict[str, str]) -> dict[str, str
 
 #: ``stops``: most documented, by how many stops the records give. ``rank``: best match for the words searched.
 #: ``lot``: an auction lot's number, read from its id ("sale_lot:D-51:0288" is lot 288); anything else comes after.
-SORTS = ("title", "artist", "first", "last", "place", "source", "stops", "rank", "lot")
+SORTS = ("featured", "title", "artist", "first", "last", "place", "source", "stops", "rank", "lot")
 #: How the year rule places a step that has no year of its own in the chosen years: "by" a later date the record gives
 #: (a card's arrival date), or the years its place worked ("place"). Such a step is counted in those years by rule.
 RULE_HOW = ("by", "place")
@@ -277,7 +277,14 @@ class FilterIndex:
         last = np.where(self.held_now, np.iinfo(np.int16).max, self.last)
         # A title of marks alone, or none, is blank: last from A to Z and last from Z to A, like every other column's blanks.
         no_title = np.fromiter((t.startswith("2") for t in titles), dtype=bool, count=n)
-        columns = {"title": (title_rank, no_title), "artist": (artist_rank, no_artist), "first": (self.first, self.first == missing),
+        # Curatorial default sort: illustrated works first, then multi-source works, then named artists, then title.
+        multi_src = (self.bits & (self.bits - 1)) != 0
+        featured_tier = (
+            (~self.has_picture).astype(np.int64) * 4
+            + (~multi_src).astype(np.int64) * 2
+            + no_artist.astype(np.int64)
+        )
+        columns = {"featured": (featured_tier, np.zeros(n, dtype=bool)), "title": (title_rank, no_title), "artist": (artist_rank, no_artist), "first": (self.first, self.first == missing),
                    "last": (last, (self.last == missing) & ~self.held_now), "place": (at_place, self.last_place < 0), "source": (self.bits.astype(np.int64), self.bits == 0), "stops": (self.stops, np.zeros(n, dtype=bool)),
                    "lot": (self.lot_no, self.lot_no < 0)}
         self.title_rank = title_rank
