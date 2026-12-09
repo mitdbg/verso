@@ -1027,6 +1027,323 @@ def create_app(
             raise HTTPException(500, f"OCR review could not be saved: {error}.")
         return JSONResponse({"ok": True, "review": saved}, headers={"Cache-Control": "no-store"})
 
+    # -- Visual & Candidate Match Review Queue (unmerged leads + Akmon write-back) -----
+
+    _LINK_REVIEW_DECISIONS = frozenset({"unreviewed", "verified", "rejected", "disputed"})
+    _MATCH_QUEUE_TYPES = ("visual_candidate", "candidate_match")
+    _FORBIDDEN_LINK_ATTRS = frozenset({"match_score", "score", "internal_mv_sim", "persecuted"})
+
+    def _ensure_link_reviews_table(conn: Any) -> None:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS verso_app.link_reviews (
+                link_id TEXT PRIMARY KEY,
+                decision TEXT NOT NULL CHECK (decision IN ('unreviewed', 'verified', 'rejected', 'disputed')),
+                note TEXT NOT NULL DEFAULT '',
+                reviewer TEXT NOT NULL DEFAULT '',
+                akmon_synced BOOLEAN NOT NULL DEFAULT FALSE,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+            """
+        )
+
+    def _compact_record_side(row_id: str, kind: str, kind_label: str, title: str, artist: str,
+                             source: Any, picture_file: str, body: Any) -> dict[str, Any]:
+        src = source if isinstance(source, dict) else {}
+        raw_fields = (body.get("fields") if isinstance(body, dict) else None) or []
+        fields: list[dict[str, str]] = []
+        for f in raw_fields:
+            if not isinstance(f, dict):
+                continue
+            lbl = str(f.get("label") or "").strip()
+            val = str(f.get("value") or "").strip()
+            if not lbl or not val or lbl.lower() in _FORBIDDEN_LINK_ATTRS:
+                continue
+            fields.append({"label": lbl, "value": val[:500]})
+            if len(fields) >= 8:
+                break
+        return {
+            "id": row_id,
+            "kind": kind or "",
+            "kind_label": kind_label or kind or "",
+            "title": title or row_id,
+            "artist": artist or "",
+            "source": {
+                "name": str(src.get("name") or ""),
+                "ref": str(src.get("ref") or ""),
+                "url": str(src.get("url") or ""),
+                "licence": str(src.get("licence") or ""),
+            },
+            "picture_file": picture_file or "",
+            "fields": fields,
+        }
+
+    @app.get("/api/atlas/provenance/match-queue")
+    def provenance_match_queue(
+        kind: str = Query("all", max_length=32),
+        decision: str = Query("all", max_length=24),
+        q: str = Query("", max_length=200),
+        offset: int = Query(0, ge=0),
+        limit: int = Query(30, ge=1, le=100),
+    ) -> JSONResponse:
+        if pg_db is None:
+            return JSONResponse(
+                {
+                    "enabled": False,
+                    "total": 0,
+                    "offset": offset,
+                    "limit": limit,
+                    "counts_by_kind": {"visual_candidate": 0, "candidate_match": 0},
+                    "counts_by_decision": {"unreviewed": 0, "verified": 0, "rejected": 0, "disputed": 0},
+                    "items": [],
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+        kind_clean = kind.strip().lower()
+        if kind_clean not in ("all", "visual_candidate", "candidate_match"):
+            kind_clean = "all"
+        dec_clean = decision.strip().lower()
+        if dec_clean not in ("all", "unreviewed", "verified", "rejected", "disputed"):
+            dec_clean = "all"
+        q_clean = q.strip()
+
+        with pg_db.pool.connection() as conn:
+            _ensure_link_reviews_table(conn)
+            conn.commit()
+
+            # Summary counts (respecting kind filter for decision counts, and overall kind counts)
+            kind_rows = conn.execute(
+                """
+                SELECT link_type, count(*) AS n
+                FROM verso_serve.record_links
+                WHERE link_type = ANY(%s)
+                GROUP BY link_type
+                """,
+                (list(_MATCH_QUEUE_TYPES),),
+            ).fetchall()
+            counts_by_kind = {"visual_candidate": 0, "candidate_match": 0}
+            for kr in kind_rows:
+                counts_by_kind[str(kr["link_type"])] = int(kr["n"])
+
+            dec_sql = """
+                SELECT coalesce(lr.decision, CASE WHEN l.disputed THEN 'disputed' ELSE 'unreviewed' END) AS dec,
+                       count(*) AS n
+                FROM verso_serve.record_links l
+                LEFT JOIN verso_app.link_reviews lr ON lr.link_id = l.id
+                WHERE l.link_type = ANY(%s)
+            """
+            dec_params: list[Any] = [list(_MATCH_QUEUE_TYPES) if kind_clean == "all" else [kind_clean]]
+            dec_sql += " GROUP BY dec"
+            counts_by_decision = {"unreviewed": 0, "verified": 0, "rejected": 0, "disputed": 0}
+            for dr in conn.execute(dec_sql, dec_params).fetchall():
+                dkey = str(dr["dec"])
+                if dkey in counts_by_decision:
+                    counts_by_decision[dkey] = int(dr["n"])
+
+            where_clauses = ["l.link_type = ANY(%s)"]
+            params: list[Any] = [list(_MATCH_QUEUE_TYPES) if kind_clean == "all" else [kind_clean]]
+            if dec_clean != "all":
+                where_clauses.append(
+                    "coalesce(lr.decision, CASE WHEN l.disputed THEN 'disputed' ELSE 'unreviewed' END) = %s"
+                )
+                params.append(dec_clean)
+            if q_clean:
+                like = f"%{q_clean}%"
+                where_clauses.append(
+                    "(ra.title ILIKE %s OR ra.artist ILIKE %s OR rb.title ILIKE %s OR rb.artist ILIKE %s "
+                    "OR l.a ILIKE %s OR l.b ILIKE %s OR l.why ILIKE %s)"
+                )
+                params.extend([like] * 7)
+
+            where_sql = " AND ".join(where_clauses)
+            total = int(
+                conn.execute(
+                    f"""
+                    SELECT count(*) AS n
+                    FROM verso_serve.record_links l
+                    LEFT JOIN verso_serve.records ra ON ra.id = l.a
+                    LEFT JOIN verso_serve.records rb ON rb.id = l.b
+                    LEFT JOIN verso_app.link_reviews lr ON lr.link_id = l.id
+                    WHERE {where_sql}
+                    """,
+                    params,
+                ).fetchone()["n"]
+            )
+
+            rows = conn.execute(
+                f"""
+                SELECT
+                    l.id AS link_id, l.a, l.b, l.link_type, l.tier, l.identifier_kind, l.identifier_value,
+                    l.disputed, l.why,
+                    coalesce(lr.decision, CASE WHEN l.disputed THEN 'disputed' ELSE 'unreviewed' END) AS decision,
+                    coalesce(lr.note, '') AS note,
+                    coalesce(lr.reviewer, '') AS reviewer,
+                    coalesce(lr.akmon_synced, FALSE) AS akmon_synced,
+                    lr.updated_at,
+                    ra.kind AS a_kind, ra.kind_label AS a_kind_label, ra.title AS a_title,
+                    ra.artist AS a_artist, ra.source AS a_source, ra.picture_file AS a_pic, ra.body AS a_body,
+                    rb.kind AS b_kind, rb.kind_label AS b_kind_label, rb.title AS b_title,
+                    rb.artist AS b_artist, rb.source AS b_source, rb.picture_file AS b_pic, rb.body AS b_body
+                FROM verso_serve.record_links l
+                LEFT JOIN verso_serve.records ra ON ra.id = l.a
+                LEFT JOIN verso_serve.records rb ON rb.id = l.b
+                LEFT JOIN verso_app.link_reviews lr ON lr.link_id = l.id
+                WHERE {where_sql}
+                ORDER BY
+                    CASE l.link_type WHEN 'visual_candidate' THEN 0 ELSE 1 END,
+                    CASE coalesce(lr.decision, 'unreviewed')
+                        WHEN 'unreviewed' THEN 0 WHEN 'disputed' THEN 1 WHEN 'verified' THEN 2 ELSE 3 END,
+                    l.id
+                OFFSET %s LIMIT %s
+                """,
+                [*params, offset, limit],
+            ).fetchall()
+
+        items = [
+            {
+                "link_id": str(r["link_id"]),
+                "link_type": str(r["link_type"]),
+                "tier": str(r["tier"]),
+                "identifier_kind": str(r["identifier_kind"]),
+                "identifier_value": str(r["identifier_value"]),
+                "disputed": bool(r["disputed"]) or str(r["decision"]) == "disputed",
+                "why": str(r["why"] or ""),
+                "decision": str(r["decision"]),
+                "note": str(r["note"] or ""),
+                "reviewer": str(r["reviewer"] or ""),
+                "akmon_synced": bool(r["akmon_synced"]),
+                "updated_at": r["updated_at"].isoformat() if r["updated_at"] is not None else None,
+                "a": _compact_record_side(
+                    str(r["a"]), str(r["a_kind"] or ""), str(r["a_kind_label"] or ""),
+                    str(r["a_title"] or r["a"]), str(r["a_artist"] or ""),
+                    r["a_source"], str(r["a_pic"] or ""), r["a_body"],
+                ),
+                "b": _compact_record_side(
+                    str(r["b"]), str(r["b_kind"] or ""), str(r["b_kind_label"] or ""),
+                    str(r["b_title"] or r["b"]), str(r["b_artist"] or ""),
+                    r["b_source"], str(r["b_pic"] or ""), r["b_body"],
+                ),
+            }
+            for r in rows
+        ]
+        return JSONResponse(
+            {
+                "enabled": True,
+                "total": total,
+                "offset": offset,
+                "limit": limit,
+                "counts_by_kind": counts_by_kind,
+                "counts_by_decision": counts_by_decision,
+                "items": items,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.post("/api/atlas/provenance/match-queue/{link_id:path}/decision")
+    def provenance_match_queue_decision(
+        link_id: str,
+        request: Request,
+        data: dict[str, Any] = Body(...),
+    ) -> JSONResponse:
+        if pg_db is None:
+            raise HTTPException(503, "Match review queue requires PostgreSQL.")
+        origin = request.headers.get("origin")
+        if (
+            not origin
+            or urlsplit(origin).netloc != request.headers.get("host", "")
+            or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"
+        ):
+            raise HTTPException(403, "Match review decisions take changes only from Verso's own pages.")
+        if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
+            raise HTTPException(415, "Send the match review decision as JSON.")
+
+        decision = str(data.get("decision") or "").strip().lower()
+        if decision not in _LINK_REVIEW_DECISIONS:
+            raise HTTPException(422, f"Invalid decision {decision!r}; expected one of {sorted(_LINK_REVIEW_DECISIONS)}.")
+        note = str(data.get("note") or "").strip()[:1000]
+        reviewer = str(data.get("reviewer") or "").strip()[:120]
+
+        akmon_synced = False
+        with pg_db.pool.connection() as conn:
+            _ensure_link_reviews_table(conn)
+            link_row = conn.execute(
+                "SELECT id, a, b, link_type FROM verso_serve.record_links WHERE id = %s",
+                (link_id,),
+            ).fetchone()
+            if not link_row:
+                raise HTTPException(404, f"Candidate link {link_id!r} was not found.")
+
+            # Write back to canonical Akmon Chronos edge table when present in the same database
+            try:
+                edge_tbl_row = conn.execute(
+                    """
+                    SELECT tablename FROM pg_tables
+                    WHERE schemaname = 'public' AND tablename ~ '^okg_chronos_[0-9a-f]+_edges$'
+                    ORDER BY tablename DESC LIMIT 1
+                    """
+                ).fetchone()
+                if edge_tbl_row and edge_tbl_row["tablename"]:
+                    etbl = str(edge_tbl_row["tablename"])
+                    src_a, dst_b = f"provrec:{link_row['a']}", f"provrec:{link_row['b']}"
+                    patch = json.dumps(
+                        {
+                            "review_state": decision,
+                            "disputed": "true" if decision == "disputed" else "false",
+                            "review_note": note,
+                            "reviewed_by": reviewer,
+                        },
+                        ensure_ascii=False,
+                    )
+                    cur = conn.execute(
+                        f"""
+                        UPDATE public.{etbl}
+                        SET attrs = coalesce(attrs, '{{}}'::jsonb) || %s::jsonb
+                        WHERE deleted = FALSE
+                          AND edge_type = %s
+                          AND ((src = %s AND dst = %s) OR (src = %s AND dst = %s))
+                        """,
+                        (patch, str(link_row["link_type"]), src_a, dst_b, dst_b, src_a),
+                    )
+                    akmon_synced = (cur.rowcount or 0) > 0
+            except Exception:
+                # Non-fatal if running against a test DB without Akmon physical tables
+                akmon_synced = False
+
+            conn.execute(
+                "UPDATE verso_serve.record_links SET disputed = %s WHERE id = %s",
+                (decision == "disputed", link_id),
+            )
+            saved = conn.execute(
+                """
+                INSERT INTO verso_app.link_reviews (link_id, decision, note, reviewer, akmon_synced, updated_at)
+                VALUES (%s, %s, %s, %s, %s, now())
+                ON CONFLICT (link_id) DO UPDATE SET
+                    decision = EXCLUDED.decision,
+                    note = EXCLUDED.note,
+                    reviewer = EXCLUDED.reviewer,
+                    akmon_synced = EXCLUDED.akmon_synced,
+                    updated_at = now()
+                RETURNING link_id, decision, note, reviewer, akmon_synced, updated_at
+                """,
+                (link_id, decision, note, reviewer, akmon_synced),
+            ).fetchone()
+            conn.commit()
+
+        return JSONResponse(
+            {
+                "ok": True,
+                "review": {
+                    "link_id": str(saved["link_id"]),
+                    "decision": str(saved["decision"]),
+                    "note": str(saved["note"] or ""),
+                    "reviewer": str(saved["reviewer"] or ""),
+                    "akmon_synced": bool(saved["akmon_synced"]),
+                    "updated_at": saved["updated_at"].isoformat() if saved["updated_at"] is not None else None,
+                },
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
     # -- Provenance Ask (MCP research chat) -------------------------------------------
 
     def cited_records(ids: list[str]) -> dict[str, dict[str, Any]] | None:

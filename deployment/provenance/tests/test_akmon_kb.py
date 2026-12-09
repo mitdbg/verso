@@ -149,3 +149,45 @@ def test_open_museum_parsers_enforce_rights_and_ulan() -> None:
 
     cma = parse_cleveland_item({"id": "99", "title": "Portrait", "provenance": [{"description": "Galerie Matthiesen", "dates": "1938"}]})
     assert cma is not None and cma["id"] == "cma_open:99"
+
+
+def test_vlm_ocr_merge_preserves_existing_fields_and_adds_attributed_ocr():
+    from akmon_vlm_ocr_ingest import load_vlm_jsonl_records, merge_ocr_into_card_attrs
+
+    existing = {
+        "record_id": "card:167356501",
+        "kind": "card",
+        "kind_label": "National Archives card",
+        "title": "5 marble bases",
+        "artist": "",
+        "picture_file": "abc.jpg",
+        "has_image": "true",
+        "body_json": json.dumps({
+            "id": "card:167356501",
+            "fields": [{"label": "Depot", "value": "Hohenfurth"}],
+            "source": {"name": "NARA RG 260", "ref": "167356501"},
+        }),
+    }
+    vlm = {
+        "naid": "167356501",
+        "family": "munich_ccp",
+        "model": "Qwen/Qwen2.5-VL-7B-Instruct",
+        "adapter": "qwen25_vl_7b_lora",
+        "lora_fields": {
+            "author": "Jan Weenix",
+            "presumed_owner": "Austria A.Rothschild Coll.Vienna",
+            "history_ownership": "Confiscated 1938",
+            "card_number": "269/Hohenfurth/1",
+        },
+    }
+    merged = merge_ocr_into_card_attrs("167356501", existing, vlm)
+    assert merged["artist"] == "Jan Weenix"
+    assert merged["ocr_adapter"] == "qwen25_vl_7b_lora"
+    assert "A.Rothschild" in merged["text"]
+    assert merged["picture_file"] == "abc.jpg"
+    body = json.loads(merged["body_json"])
+    labels = [f["label"] for f in body["fields"]]
+    assert "Depot" in labels
+    assert "OCR adapter" in labels
+    assert "Presumed owner (OCR)" in labels
+    assert "History / ownership (OCR)" in labels

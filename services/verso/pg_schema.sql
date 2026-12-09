@@ -350,6 +350,15 @@ CREATE TABLE IF NOT EXISTS verso_app.ocr_reviews (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS verso_app.link_reviews (
+    link_id TEXT PRIMARY KEY,
+    decision TEXT NOT NULL CHECK (decision IN ('unreviewed', 'verified', 'rejected', 'disputed')),
+    note TEXT NOT NULL DEFAULT '',
+    reviewer TEXT NOT NULL DEFAULT '',
+    akmon_synced BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- ---- Indexes (created idempotently; loader builds after bulk COPY for speed) ----
 
 CREATE INDEX IF NOT EXISTS idx_vs_records_kind ON verso_serve.records (kind);

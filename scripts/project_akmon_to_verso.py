@@ -534,16 +534,19 @@ def project_from_akmon_generation(
                     pg.commit()
 
                 if not full_rebuild:
-                    # 5c. Incremental upsert of open-museum provenance_record nodes into records/numbers/works
+                    # 5c. Incremental upsert of open-museum & VLM-OCR-enriched provenance_record nodes into records/numbers/works
                     new_open_rows = session.query(
                         """
                         SELECT node_id, attrs FROM okg.graph_nodes
                         WHERE subtype = 'provenance_record'
-                          AND attrs->>'kind' IN ('met_open', 'cleveland_open', 'aic_open', 'smk_open')
+                          AND (
+                              attrs->>'kind' IN ('met_open', 'cleveland_open', 'aic_open', 'smk_open')
+                              OR coalesce(attrs->>'ocr_adapter', '') <> ''
+                          )
                         """
                     )
                     if new_open_rows:
-                        print(f"[project-akmon] Upserting {len(new_open_rows):,} open-museum records into verso_serve...", flush=True)
+                        print(f"[project-akmon] Upserting {len(new_open_rows):,} open-museum & VLM-OCR records into verso_serve...", flush=True)
                         has_search_text = bool(
                             pg.execute(
                                 """
@@ -555,7 +558,8 @@ def project_from_akmon_generation(
                         rec_batch: list[tuple[Any, ...]] = []
                         num_batch: list[tuple[str, str, str, str, str]] = []
                         work_batch: list[tuple[Any, ...]] = []
-                        open_ids: list[str] = []
+                        open_num_ids: list[str] = []
+                        open_kinds = frozenset({"met_open", "cleveland_open", "aic_open", "smk_open"})
                         for row in new_open_rows:
                             a = _parse_json(row["attrs"], {})
                             body = _parse_json(a.get("body_json"), {})
@@ -566,7 +570,8 @@ def project_from_akmon_generation(
                             artist = str(a.get("artist") or "")
                             src = body.get("source") if isinstance(body.get("source"), dict) else {"name": str(a.get("source_name") or "")}
                             thumb = body.get("thumb") if isinstance(body.get("thumb"), dict) else None
-                            open_ids.append(rid)
+                            ocr_owner = str(a.get("presumed_owner_ocr") or "")
+                            ocr_hist = str(a.get("history_ownership_ocr") or "")
                             rec_batch.append((
                                 rid, kind, klabel, title, artist,
                                 json.dumps(src, ensure_ascii=False),
@@ -575,20 +580,23 @@ def project_from_akmon_generation(
                                 str(a.get("picture_file") or ""),
                                 json.dumps(body, ensure_ascii=False),
                             ))
-                            nums = _parse_json(a.get("numbers_json"), [])
                             refs: list[dict[str, Any]] = []
-                            for n in nums:
-                                if isinstance(n, dict) and n.get("kind") and n.get("norm"):
-                                    num_batch.append((rid, str(n["kind"]), str(n["norm"]), str(n.get("verbatim") or n["norm"]), str(n.get("how") or "stated")))
-                                    refs.append({"kind": str(n["kind"]), "norm": str(n["norm"]), "verbatim": str(n.get("verbatim") or n["norm"])})
+                            if kind in open_kinds:
+                                open_num_ids.append(rid)
+                                nums = _parse_json(a.get("numbers_json"), [])
+                                for n in nums:
+                                    if isinstance(n, dict) and n.get("kind") and n.get("norm"):
+                                        num_batch.append((rid, str(n["kind"]), str(n["norm"]), str(n.get("verbatim") or n["norm"]), str(n.get("how") or "stated")))
+                                        refs.append({"kind": str(n["kind"]), "norm": str(n["norm"]), "verbatim": str(n.get("verbatim") or n["norm"])})
                             held_name = str(src.get("name") or klabel)
+                            search_txt = " ".join(x for x in (title, artist, held_name, ocr_owner, ocr_hist, rid) if x).strip()[:4000]
                             work_batch.append((
                                 rid, True, title, artist, "", kind, klabel,
                                 [rid], [kind], [], [], "", "",
                                 False, "", held_name, None, None,
-                                False, "", False, [],
+                                str(a.get("has_image") or "").lower() == "true", str(a.get("picture_file") or ""), False, [],
                                 json.dumps(refs, ensure_ascii=False),
-                                f"{title} {artist} {held_name} {rid}".strip(),
+                                search_txt,
                             ))
                         with pg.cursor() as cur:
                             cur.executemany(
@@ -598,13 +606,14 @@ def project_from_akmon_generation(
                                         to_tsvector('simple', coalesce(%s,'') || ' ' || coalesce(%s,'') || ' ' || %s))
                                 ON CONFLICT (id) DO UPDATE SET
                                     kind=EXCLUDED.kind, kind_label=EXCLUDED.kind_label, title=EXCLUDED.title,
-                                    artist=EXCLUDED.artist, source=EXCLUDED.source, body=EXCLUDED.body,
+                                    artist=CASE WHEN EXCLUDED.artist <> '' THEN EXCLUDED.artist ELSE verso_serve.records.artist END,
+                                    source=EXCLUDED.source, body=EXCLUDED.body,
                                     search_vec=EXCLUDED.search_vec
                                 """,
                                 [(*r, r[3], r[4], r[0]) for r in rec_batch],
                             )
-                            if num_batch:
-                                cur.execute("DELETE FROM verso_serve.numbers WHERE record_id = ANY(%s)", (open_ids,))
+                            if num_batch and open_num_ids:
+                                cur.execute("DELETE FROM verso_serve.numbers WHERE record_id = ANY(%s)", (open_num_ids,))
                                 with cur.copy("COPY verso_serve.numbers (record_id, kind, norm, verbatim, how) FROM STDIN") as cp:
                                     for nr in num_batch:
                                         cp.write_row(nr)
@@ -625,10 +634,14 @@ def project_from_akmon_generation(
                                         to_tsvector('simple', coalesce(%s,'') || ' ' || coalesce(%s,'') || ' ' || coalesce(%s,'') || ' ' || %s)
                                     )
                                     ON CONFLICT (id) DO UPDATE SET
-                                        title=EXCLUDED.title, artist=EXCLUDED.artist, held_name=EXCLUDED.held_name,
-                                        refs=EXCLUDED.refs, search_text=EXCLUDED.search_text, search_vec=EXCLUDED.search_vec
+                                        title=CASE WHEN verso_serve.works.primary_kind = 'card' THEN verso_serve.works.title ELSE EXCLUDED.title END,
+                                        artist=CASE WHEN EXCLUDED.artist <> '' THEN EXCLUDED.artist ELSE verso_serve.works.artist END,
+                                        held_name=CASE WHEN verso_serve.works.primary_kind = 'card' THEN verso_serve.works.held_name ELSE EXCLUDED.held_name END,
+                                        refs=CASE WHEN verso_serve.works.primary_kind = 'card' THEN verso_serve.works.refs ELSE EXCLUDED.refs END,
+                                        search_text=EXCLUDED.search_text,
+                                        search_vec=EXCLUDED.search_vec
                                     """,
-                                    [(*w, w[2], w[3], w[15], w[0]) for w in work_batch],
+                                    [(*w, w[2], w[3], w[23], w[0]) for w in work_batch],
                                 )
                             else:
                                 cur.executemany(
