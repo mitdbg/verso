@@ -29,9 +29,9 @@ RestartSteps=6
 RestartMaxDelaySec=120
 TimeoutStopSec=20
 
-# Memory headroom for full SQLite provenance index alongside prod
-MemoryHigh=8G
-MemoryMax=10G
+# Memory headroom for full SQLite provenance index (page cache shared read-only with prod)
+MemoryHigh=12G
+MemoryMax=14G
 TasksMax=256
 
 # Hardening: isolated from production services and system files

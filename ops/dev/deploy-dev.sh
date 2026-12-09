@@ -1,9 +1,9 @@
 #!/bin/sh
 # Deploy a git ref of Verso to the side-by-side dev instance on a remote host.
 #
-#   VERSO_DEV_SSH="ssh <your-host>" ops/dev/deploy-dev.sh [--ref dev] [--local-build]
+#   VERSO_DEV_SSH="ssh <your-host>" ops/dev/deploy-dev.sh [--ref dev] [--local-build] [--skip-build]
 #
-# Ships a git bundle of the requested ref, builds Python venv + frontend in a new
+# Ships a git archive of the requested ref, builds Python venv + frontend in a new
 # timestamped release under /srv/verso-dev/releases/, flips /srv/verso-dev/current,
 # restarts verso-dev.service, and health-checks http://127.0.0.1:4175/api/atlas/config.
 # Rolls back automatically if the health check fails.
@@ -11,12 +11,14 @@ set -eu
 
 REF="HEAD"
 LOCAL_BUILD=0
+SKIP_BUILD=0
 KEEP_RELEASES=4
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --ref) REF="${2:?--ref needs a git ref}"; shift 2 ;;
     --local-build) LOCAL_BUILD=1; shift ;;
+    --skip-build) LOCAL_BUILD=1; SKIP_BUILD=1; shift ;;
     -h|--help)
       sed -n '2,10p' "$0"
       exit 0
@@ -41,21 +43,23 @@ git archive --format=tar.gz --output="$STAGE/source.tar.gz" "$COMMIT"
 printf '%s\n' "$COMMIT" > "$STAGE/COMMIT"
 
 if [ "$LOCAL_BUILD" = 1 ]; then
-  echo "deploy-dev: building frontend locally..."
-  if command -v pnpm >/dev/null 2>&1; then
-    (cd frontend && pnpm install --frozen-lockfile && pnpm run build)
-  else
-    (cd frontend && npm ci && npm run build)
+  if [ "$SKIP_BUILD" = 0 ]; then
+    echo "deploy-dev: building frontend locally..."
+    if command -v pnpm >/dev/null 2>&1; then
+      (cd frontend && pnpm install --frozen-lockfile && pnpm run build)
+    else
+      (cd frontend && npm ci && npm run build)
+    fi
   fi
   [ -s frontend/dist/index.html ] || { echo "deploy-dev: frontend/dist/index.html missing" >&2; exit 1; }
   COPYFILE_DISABLE=1 tar --no-xattrs -cz -C frontend/dist -f "$STAGE/dist.tar.gz" .
 fi
 
-echo "deploy-dev: shipping ${RELEASE_ID} ($(du -sh "$STAGE" | cut -f1))..."
-COPYFILE_DISABLE=1 tar --no-xattrs -c -C "$STAGE" . | $VERSO_DEV_SSH "sudo sh -eu -s '${RELEASE_ID}' '${KEEP_RELEASES}'" <<'REMOTE'
+REMOTE_CMD='
+set -eu
 RELEASE_ID="$1"
 KEEP_RELEASES="$2"
-ROOT="/srv/verso-dev"
+ROOT=$(readlink -f /srv/verso-dev 2>/dev/null || echo "/srv/verso-dev")
 REL="${ROOT}/releases/${RELEASE_ID}"
 PREV=""
 if [ -L "${ROOT}/current" ]; then
@@ -80,8 +84,23 @@ else
   fi
 fi
 
-echo "remote: syncing Python runtime..."
-(cd "$REL" && uv sync --frozen --no-dev)
+UV_BIN=$(command -v uv 2>/dev/null || echo "/home/ubuntu/.local/bin/uv")
+[ -x "$UV_BIN" ] || { echo "remote: uv not found" >&2; exit 1; }
+
+SHARED_PY=""
+for cand in /srv/*/pgdata/*/python/*/bin/python3.12 /usr/bin/python3.12 /usr/bin/python3; do
+  if [ -x "$cand" ]; then
+    SHARED_PY="$cand"
+    break
+  fi
+done
+
+echo "remote: syncing Python runtime (python=${SHARED_PY:-auto})..."
+if [ -n "$SHARED_PY" ]; then
+  (cd "$REL" && UV_PYTHON="$SHARED_PY" UV_PYTHON_PREFERENCE=only-system "$UV_BIN" sync --frozen --no-dev)
+else
+  (cd "$REL" && "$UV_BIN" sync --frozen --no-dev)
+fi
 chown -R verso-dev:verso-dev "$REL"
 
 ln -sfn "$REL" "${ROOT}/current"
@@ -89,7 +108,7 @@ systemctl restart verso-dev.service
 
 echo "remote: health-checking http://127.0.0.1:4175/api/atlas/config ..."
 OK=0
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   if curl -fsS http://127.0.0.1:4175/api/atlas/config >/dev/null 2>&1; then
     OK=1
     break
@@ -107,7 +126,9 @@ if [ "$OK" != 1 ]; then
   exit 1
 fi
 
-# Prune older releases beyond KEEP_RELEASES
 ls -1dt "${ROOT}/releases/"* 2>/dev/null | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf --
 echo "remote: verso-dev ${RELEASE_ID} is live and healthy on 127.0.0.1:4175"
-REMOTE
+'
+
+echo "deploy-dev: shipping ${RELEASE_ID} ($(du -sh "$STAGE" | cut -f1))..."
+COPYFILE_DISABLE=1 tar --no-xattrs -c -C "$STAGE" . | $VERSO_DEV_SSH "sudo sh -c $(printf "'%s'" "$(printf '%s' "$REMOTE_CMD" | sed "s/'/'\\\\''/g")") -- '${RELEASE_ID}' '${KEEP_RELEASES}'"
