@@ -19,8 +19,15 @@ import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 import "./find.css";
 
 const DENSITY_KEY = "atlas-find-density";
-type Density = "comfortable" | "compact";
-const readDensity = (): Density => { try { return localStorage.getItem(DENSITY_KEY) === "compact" ? "compact" : "comfortable"; } catch { return "comfortable"; } };
+type Density = "gallery" | "comfortable" | "compact";
+const readDensity = (): Density => {
+  try {
+    const v = localStorage.getItem(DENSITY_KEY);
+    return v === "compact" || v === "gallery" || v === "comfortable" ? v : "comfortable";
+  } catch {
+    return "comfortable";
+  }
+};
 const imageUrl = (file: string) => `/api/atlas/provenance/images/${encodeURIComponent(file)}`;
 // The map and its library load only when the map view is opened.
 const FindMap = lazy(() => import("./FindMap"));
@@ -285,13 +292,12 @@ export function FindPage() {
           onList={() => go({ view: "", page: state.page })}
           onMap={() => go({ view: "map", page: 1 })}
         />
-        {state.view === "" && <div className="pv-seg pv-density-seg" role="group" aria-label="Density">
-          <button type="button" aria-pressed={density === "comfortable"} aria-label="Comfortable" title="Comfortable" onClick={() => pickDensity("comfortable")}>
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 4h12M2 8h12M2 12h12" /></svg></button>
-          <button type="button" aria-pressed={density === "compact"} aria-label="Compact" title="Compact" onClick={() => pickDensity("compact")}>
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M2 3h12M2 5.5h12M2 8h12M2 10.5h12M2 13h12" /></svg></button>
+        {state.view === "" && <div className="pv-seg pv-seg-words pv-density-seg" role="group" aria-label="Layout">
+          <button type="button" aria-pressed={density === "gallery"} onClick={() => pickDensity("gallery")}>Gallery</button>
+          <button type="button" aria-pressed={density === "comfortable"} onClick={() => pickDensity("comfortable")}>Catalogue</button>
+          <button type="button" aria-pressed={density === "compact"} onClick={() => pickDensity("compact")}>Dense</button>
         </div>}
-        <a className="pv-btn" href={csvHref(query, "works", sort === "rank" && !state.q ? "title" : sort, state.desc)} download>Export CSV</a>
+        <a className="pv-btn" href={csvHref(query, "works", sort === "rank" && !state.q ? "featured" : sort, state.desc)} download>Export CSV</a>
       </ListHead>
 
       {/* The row of tabs is there from the start, so the list under it does not move when the kinds arrive. */}
@@ -320,6 +326,11 @@ export function FindPage() {
           </>}
         </FilterButton>
         <FilterToggle name="Has image" on={!!state.pic} count={answer?.facets.picture?.yes} onToggle={() => go({ pic: state.pic ? "" : "1" })} />
+        {state.sort && state.sort !== "featured" && state.sort !== "rank" && (
+          <button type="button" className="pv-link" style={{ marginLeft: "auto" }} onClick={() => go({ sort: "", desc: false })}>
+            Reset to curated order
+          </button>
+        )}
       </Filters>
 
       {state.view === "map" ? <MapBody marks={marks} chosen={state.at} chosenName={atName === state.at ? "" : atName} fitKey={fitKey} settled={fresh && (!needWide || !!wide.data)} loading={list.loading} error={!!list.error} onRetry={list.retry} noPlace={answer?.no_place ?? 0} items={answer?.works.items ?? []} total={total} page={state.page}
@@ -327,7 +338,43 @@ export function FindPage() {
         <div className={`pv-table${list.loading && answer ? " is-updating" : ""}`}>
           {list.error && <Problem what="the records" retry={list.retry} />}
           {answer && total === 0 && !list.loading ? <Empty title="No records" text={active.length > 1 ? "No record matches all of these together. Remove one:" : "No record matches."}
-            actions={active.map(a => ({ label: `Remove ${a.label}`, onClick: () => go(a.clear) }))} /> : <table className="pv-find-table">
+            actions={active.map(a => ({ label: `Remove ${a.label}`, onClick: () => go(a.clear) }))} /> : density === "gallery" ? (
+            <div className="pv-find-gallery">
+              {!answer ? (
+                <div className="pv-skel-block pv-list-skel" aria-busy="true"><i style={{ width: "40%" }} /><i style={{ width: "80%" }} /></div>
+              ) : (
+                <div className="pv-wall pv-wall-explore">
+                  {items.map(w => {
+                    const name = nameOf(w);
+                    const isCur = w.id === cur;
+                    const nSources = w.source?.length ?? 1;
+                    return (
+                      <article
+                        key={w.id}
+                        className={`pv-wall-item${isCur ? " is-cur" : ""}`}
+                        onClick={() => setCur(isCur ? "" : w.id)}
+                      >
+                        <figure className="pv-wall-mat">
+                          {w.picture ? (
+                            <img src={imageUrl(w.picture)} alt={w.title || "Untitled"} loading="lazy" />
+                          ) : (
+                            <span className="pv-wall-empty">{w.refs?.[0]?.value || w.kind_label || "Archival record"}</span>
+                          )}
+                        </figure>
+                        <div className="pv-wall-caption">
+                          <span className="pv-wall-kicker">
+                            {nSources > 1 ? `${nSources} archives · ${fmt(w.records.length)} records` : recordsOf(w)}
+                          </span>
+                          <a href={fileUrl(w.id)} onClick={e => e.stopPropagation()}>{w.title || "Untitled"}</a>
+                          <span>{[name.name || "Unattributed", w.place].filter(Boolean).join(" · ")}</span>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : <table className="pv-find-table">
             <thead><tr>
               <th className="pv-col-tick"><span className="pv-sr">Select</span></th>
               <th className="pv-col-pic" />

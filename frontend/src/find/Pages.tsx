@@ -4,6 +4,7 @@
  * (where its works came from and went, and the works there), and Sources (what is held).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { provenance, type MatchQueuePage } from "../api";
 import { useLoad } from "../useLoad";
 import { countryName, fmt, works, type AuthoritiesAnswer, type FilterAnswer, type KbStatsAnswer, type ProvConfig, type WorksPlaceAnswer } from "../provenanceWorks";
 import { dateWords, EMPTY_FIND, findQuery, findUrl, nameOf, recordsOf } from "./findModel";
@@ -11,7 +12,7 @@ import { countOf, pageOf, sortClick } from "./listModel";
 import { DataSwitch, Empty, ExploreSwitch, FilterButton, Filters, Foot, ListHead, ListSkeleton, NamedChoices, Problem, SearchBox, SortHead, Tabs } from "./parts";
 import { countryCounts, FRAMEWORKS_PATH, licenceLine, linkedWorks, listPlaces, MAP_VIEW, NETWORK_PATH, parsePlaces, PLACES_PAGE, PLACES_PATH, placesUrl, placeUrl, providerLine, SOURCES_PATH, totals, typeTabs, typeOne, type PlaceSort, type PlacesState } from "./placesModel";
 import { fileUrl } from "./recordModel";
-import { REVIEW_PATH } from "./reviewModel";
+import { EMPTY_REVIEW, REVIEW_PATH, reviewUrl } from "./reviewModel";
 import { GlobalTypeahead, PvHeader, RECORDS_HINT, type Section } from "./PvHeader";
 import { NAV_EVENT, navigateTo } from "./router";
 import "./find.css";
@@ -21,9 +22,9 @@ const useConfig = () => useLoad<ProvConfig>("prov-config", s => works.config(s))
 const useTitle = (title: string) => useEffect(() => { document.title = `${title} · Verso`; }, [title]);
 
 /** A page that is read from top to bottom and scrolls as a whole: the start page and one place. */
-function Shell({ section, title, noSearch, children }: { section: Section; title: string; noSearch?: boolean; children: ReactNode }) {
+function Shell({ section, title, noSearch, tone = "light", flush = false, children }: { section: Section; title: string; noSearch?: boolean; tone?: "light" | "dark"; flush?: boolean; children: ReactNode }) {
   useTitle(title);
-  return <div className="pv"><PvHeader current={section} noSearch={noSearch} /><main className="pv-main pv-page" id="pv-main">{children}</main></div>;
+  return <div className="pv"><PvHeader current={section} noSearch={noSearch} tone={tone} /><main className={`pv-main pv-page${flush ? " pv-page-flush" : ""}`} id="pv-main">{children}</main></div>;
 }
 const Loading = () => <div className="pv-skel-block pv-read-page" aria-busy="true" aria-label="Loading"><i style={{ width: "30%" }} /><i style={{ width: "88%" }} /><i style={{ width: "80%" }} /><i style={{ width: "84%" }} /><i style={{ width: "60%" }} /></div>;
 const Failed = ({ what, retry }: { what: string; retry: () => void }) => <p className="pv-problem pv-problem-flush" role="alert">Couldn’t load {what}. <button type="button" className="pv-link" onClick={retry}>Retry</button></p>;
@@ -38,7 +39,10 @@ const SAMPLE_QUERIES = [
 
 export function StartPage() {
   const config = useConfig();
-  const differ = useLoad<FilterAnswer>("start-differ", s => works.filter({ ...NONE, differ: "1" }, { sort: "title", desc: false, offset: 0, limit: 1 }, s));
+  const differ = useLoad<FilterAnswer>("start-differ", s => works.filter({ ...NONE, differ: "1" }, { sort: "featured", desc: false, offset: 0, limit: 1 }, s));
+  const showcase = useLoad<MatchQueuePage>("start-showcase", s => provenance.matchQueue({ kind: "visual_candidate", decision: "all", q: "", offset: 0, limit: 6 }, s));
+  const gallery = useLoad<FilterAnswer>("start-gallery", s => works.filter({ ...NONE, pic: "1" }, { sort: "featured", desc: false, offset: 0, limit: 4 }, s));
+  const [plateIdx, setPlateIdx] = useState(0);
   const [typed, setTyped] = useState("");
   const [focused, setFocused] = useState(false);
   const t = config.data ? totals(config.data) : null;
@@ -47,119 +51,224 @@ export function StartPage() {
     return [...config.data.sources].filter(s => s.records > 0).sort((a, b) => b.records - a.records).slice(0, 6);
   }, [config.data]);
   const maxSrc = topSources[0]?.records || 1;
+  const pairs = useMemo(() => (showcase.data?.items || []).filter(it => it.a.picture_file && it.b.picture_file), [showcase.data]);
+  const featuredPair = pairs.length > 0 ? pairs[plateIdx % pairs.length] : null;
+  const galleryWorks = useMemo(() => (gallery.data?.works.items || []).filter(w => !!w.picture).slice(0, 4), [gallery.data]);
 
-  return <Shell section="none" title="Art Provenance Workbench" noSearch>
-    <div className="pv-home">
-      <section className="pv-masthead">
-        <p className="pv-kicker">Verso · Art Provenance Archive</p>
-        <h1>Trace artworks across wartime archives, museum collections, and restitution records.</h1>
-        <p className="pv-hero-sub">Search inventory numbers, collecting point cards, museum ownership histories, commission rulings, and auction catalogs — with primary wording preserved side by side.</p>
+  return <Shell section="none" title="Art Provenance Archive" noSearch tone="dark" flush>
+    {/* 1. Museum Exhibition Stage — Deep Obsidian with Live Archival Diptych */}
+    <section className="pv-stage">
+      <div className="pv-stage-inner">
+        <div className="pv-stage-copy">
+          <p className="pv-stage-kicker">Verso · Art Provenance Archive</p>
+          <h1>Trace artworks across wartime archives, museum collections, and restitution records.</h1>
+          <p className="pv-stage-sub">Search inventory numbers, collecting point cards, museum ownership histories, commission rulings, and auction catalogs — with primary wording and archival photographs preserved side by side.</p>
 
-        <div
-          className="pv-hero-search"
-          onFocus={() => setFocused(true)}
-          onBlur={() => window.setTimeout(() => setFocused(false), 120)}
-        >
-          <SearchBox look="page" label="Search records" placeholder={`Search records: ${RECORDS_HINT}`} value={typed} onChange={setTyped} autoFocus
-            onEnter={() => { setFocused(false); navigateTo(findUrl({ ...EMPTY_FIND, q: typed.trim() })); }}>
-            <button type="submit" className="pv-btn is-primary">Search</button>
-          </SearchBox>
-          {focused && <GlobalTypeahead value={typed} onSelect={() => setFocused(false)} anchor="page" />}
+          <div
+            className="pv-hero-search"
+            onFocus={() => setFocused(true)}
+            onBlur={() => window.setTimeout(() => setFocused(false), 120)}
+          >
+            <SearchBox look="page" label="Search records" placeholder={`Search records: ${RECORDS_HINT}`} value={typed} onChange={setTyped} autoFocus
+              onEnter={() => { setFocused(false); navigateTo(findUrl({ ...EMPTY_FIND, q: typed.trim() })); }}>
+              <button type="submit" className="pv-btn is-primary">Search</button>
+            </SearchBox>
+            {focused && <GlobalTypeahead value={typed} onSelect={() => setFocused(false)} anchor="page" />}
+          </div>
+
+          <div className="pv-stage-examples">
+            <span>Try</span>
+            {SAMPLE_QUERIES.map(s => (
+              <a key={s.q} href={findUrl({ ...EMPTY_FIND, q: s.q })}>{s.label}</a>
+            ))}
+          </div>
         </div>
 
-        <div className="pv-sample-row">
-          <span>Examples</span>
-          {SAMPLE_QUERIES.map(s => (
-            <a key={s.q} className="pv-sample-link" href={findUrl({ ...EMPTY_FIND, q: s.q })}>{s.label}</a>
-          ))}
+        <div className="pv-stage-exhibit" aria-label="Featured archival correspondence">
+          {featuredPair ? (
+            <>
+              <a
+                className="pv-diptych"
+                href={reviewUrl({ ...EMPTY_REVIEW, mode: "visual", id: featuredPair.link_id })}
+              >
+                <figure className="pv-diptych-frame is-a">
+                  <img
+                    src={provenance.imageUrl(featuredPair.a.picture_file!)}
+                    alt={featuredPair.a.title}
+                  />
+                  <figcaption>Munich CCP · {featuredPair.a.source?.ref || "Archival photo"}</figcaption>
+                </figure>
+                <figure className="pv-diptych-frame is-b">
+                  <img
+                    src={provenance.imageUrl(featuredPair.b.picture_file!)}
+                    alt={featuredPair.b.title}
+                  />
+                  <figcaption>{featuredPair.b.source?.name || "Catalogued work"}</figcaption>
+                </figure>
+              </a>
+              <div className="pv-diptych-label">
+                <div>
+                  <a className="pv-diptych-title" href={reviewUrl({ ...EMPTY_REVIEW, mode: "visual", id: featuredPair.link_id })}>
+                    {featuredPair.b.title || featuredPair.a.title}
+                  </a>
+                  <p className="pv-diptych-meta">
+                    {[featuredPair.b.artist || "Unattributed", `${featuredPair.a.title}`].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                {pairs.length > 1 && (
+                  <div className="pv-diptych-nav">
+                    <span>{(plateIdx % pairs.length) + 1} / {pairs.length}</span>
+                    <button
+                      type="button"
+                      aria-label="Previous featured correspondence"
+                      onClick={() => setPlateIdx(i => (i - 1 + pairs.length) % pairs.length)}
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next featured correspondence"
+                      onClick={() => setPlateIdx(i => (i + 1) % pairs.length)}
+                    >
+                      ›
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="pv-diptych-skel" aria-hidden="true" />
+          )}
+        </div>
+      </div>
+    </section>
+
+    {/* 2. Warm Limestone Architectural Corpus Ledger */}
+    {config.error ? (
+      <div className="pv-home-wrap"><Failed what="the corpus totals" retry={config.retry} /></div>
+    ) : t && (
+      <section className="pv-ledger-band" aria-label="Corpus summary">
+        <div className="pv-home-wrap">
+          <div className="pv-ledger pv-ledger-open">
+            <a className="pv-ledger-cell" href={findUrl(EMPTY_FIND)}>
+              <span className="pv-ledger-label">Linked works</span>
+              <strong>{fmt(t.works)}</strong>
+            </a>
+            <a className="pv-ledger-cell" href={SOURCES_PATH}>
+              <span className="pv-ledger-label">Indexed records</span>
+              <strong>{fmt(t.records)}</strong>
+            </a>
+            <a className="pv-ledger-cell" href={SOURCES_PATH}>
+              <span className="pv-ledger-label">Archival sources</span>
+              <strong>{fmt(t.sources)}</strong>
+            </a>
+            <a className="pv-ledger-cell is-accent" href={REVIEW_PATH}>
+              <span className="pv-ledger-label">Flagged discrepancies</span>
+              <strong>{differ.data ? fmt(differ.data.works_only) : "…"}</strong>
+            </a>
+          </div>
         </div>
       </section>
+    )}
 
-      {config.error ? <Failed what="the corpus totals" retry={config.retry} /> : t && (
-        <section className="pv-ledger" aria-label="Corpus summary">
-          <a className="pv-ledger-cell" href={findUrl(EMPTY_FIND)}>
-            <span className="pv-ledger-label">Linked works</span>
-            <strong>{fmt(t.works)}</strong>
-          </a>
-          <a className="pv-ledger-cell" href={SOURCES_PATH}>
-            <span className="pv-ledger-label">Indexed records</span>
-            <strong>{fmt(t.records)}</strong>
-          </a>
-          <a className="pv-ledger-cell" href={SOURCES_PATH}>
-            <span className="pv-ledger-label">Archival sources</span>
-            <strong>{fmt(t.sources)}</strong>
-          </a>
-          <a className="pv-ledger-cell is-accent" href={REVIEW_PATH}>
-            <span className="pv-ledger-label">Flagged discrepancies</span>
-            <strong>{differ.data ? fmt(differ.data.works_only) : "…"}</strong>
-          </a>
-        </section>
-      )}
-
-      <section className="pv-home-section">
-        <div className="pv-section-head">
-          <h2>Workspaces</h2>
-        </div>
-        <nav className="pv-dir-grid" aria-label="Browse">
-          <a className="pv-dir-item" href={findUrl(EMPTY_FIND)}>
-            <div className="pv-dir-top">
-              <span className="pv-dir-kicker">01 · Explore</span>
-              <span className="pv-dir-arrow" aria-hidden="true">→</span>
-            </div>
-            <b>Catalogue, Map &amp; Trails</b>
-            <p>{t ? `Browse ${fmt(t.works)} catalogued works across archival lists, geographic maps, place gazetteers, and wartime corridors.` : "Browse works across archival lists, geographic maps, places, and movement corridors."}</p>
-          </a>
-          <a className="pv-dir-item" href={REVIEW_PATH}>
-            <div className="pv-dir-top">
-              <span className="pv-dir-kicker is-warn">02 · Triage</span>
-              <span className="pv-dir-arrow" aria-hidden="true">→</span>
-            </div>
-            <b>Curatorial Review Desk</b>
-            <p>Inspect provenance discrepancies, side-by-side photographic correspondences, candidate records, and archival card transcriptions.</p>
-          </a>
-          <a className="pv-dir-item" href="/provenance/ask">
-            <div className="pv-dir-top">
-              <span className="pv-dir-kicker">03 · Ask</span>
-              <span className="pv-dir-arrow" aria-hidden="true">→</span>
-            </div>
-            <b>Provenance Inquiry</b>
-            <p>Pose research questions in plain language, answered directly from catalogued records with verifiable dossier citations.</p>
-          </a>
-          <a className="pv-dir-item" href={SOURCES_PATH}>
-            <div className="pv-dir-top">
-              <span className="pv-dir-kicker">04 · Data</span>
-              <span className="pv-dir-arrow" aria-hidden="true">→</span>
-            </div>
-            <b>Sources, Authorities &amp; Law</b>
-            <p>Examine contributing archives, institutional licences, Getty and GND authority records, and restitution frameworks.</p>
-          </a>
-        </nav>
-      </section>
-
-      <div className="pv-home-lower">
-        {topSources.length > 0 && (
-          <section className="pv-home-coverage">
-            <div className="pv-section-head">
-              <h2>Archival &amp; museum coverage</h2>
-              <a className="pv-section-link" href={SOURCES_PATH}>All {fmt(t?.sources ?? topSources.length)} sources →</a>
-            </div>
-            <div className="pv-source-bars">
-              {topSources.map(s => (
-                <a key={s.kind} className="pv-source-bar-row" href={findUrl({ ...EMPTY_FIND, src: s.kind })}>
-                  <span className="pv-source-bar-name">{s.label}</span>
-                  <Bar share={s.records / maxSrc} />
-                  <span className="pv-source-bar-num">{fmt(s.records)}</span>
+    {/* 3. From the Archive — Illuminated Museum Gallery Wall */}
+    {galleryWorks.length > 0 && (
+      <section className="pv-gallery-band" aria-labelledby="home-gallery-heading">
+        <div className="pv-home-wrap">
+          <div className="pv-section-head">
+            <h2 id="home-gallery-heading">From the Archive · Multi-Source Dossiers</h2>
+            <a className="pv-section-link" href={findUrl(EMPTY_FIND)}>Explore all works →</a>
+          </div>
+          <div className="pv-wall">
+            {galleryWorks.map(w => {
+              const artist = nameOf(w);
+              const nSources = w.source?.length ?? 1;
+              return (
+                <a key={w.id} className="pv-wall-item" href={fileUrl(w.id)}>
+                  <figure className="pv-wall-mat">
+                    <img src={provenance.imageUrl(w.picture!)} alt={w.title} loading="lazy" />
+                  </figure>
+                  <div className="pv-wall-caption">
+                    <span className="pv-wall-kicker">{nSources} archives · {fmt(w.records.length)} records</span>
+                    <strong>{w.title || "Untitled"}</strong>
+                    <span>{[artist.name || "Unattributed", w.place].filter(Boolean).join(" · ")}</span>
+                  </div>
                 </a>
-              ))}
-            </div>
-          </section>
-        )}
+              );
+            })}
+          </div>
+        </div>
+      </section>
+    )}
 
-        <footer className="pv-colophon-block">
-          <h2>Epistemic standard</h2>
-          <p>Verso never fills undocumented gaps, re-dates records, or declares a work looted. Automated discrepancies, structured transcriptions, and cross-source correspondences remain unmerged leads for verification against primary scans or catalogue entries.</p>
-          {t?.date && <p className="pv-colophon-meta">Data release · {t.date}</p>}
-        </footer>
+    {/* 4. Workspaces Directory & Coverage Footer */}
+    <div className="pv-home-rest">
+      <div className="pv-home-wrap">
+        <section className="pv-home-section">
+          <div className="pv-section-head">
+            <h2>Workspaces</h2>
+          </div>
+          <nav className="pv-dir-grid" aria-label="Browse">
+            <a className="pv-dir-item" href={findUrl(EMPTY_FIND)}>
+              <div className="pv-dir-top">
+                <span className="pv-dir-kicker">01 · Explore</span>
+                <span className="pv-dir-arrow" aria-hidden="true">→</span>
+              </div>
+              <b>Catalogue, Map &amp; Trails</b>
+              <p>{t ? `Browse ${fmt(t.works)} catalogued works across archival lists, geographic maps, place gazetteers, and wartime corridors.` : "Browse works across archival lists, geographic maps, places, and movement corridors."}</p>
+            </a>
+            <a className="pv-dir-item" href={REVIEW_PATH}>
+              <div className="pv-dir-top">
+                <span className="pv-dir-kicker is-warn">02 · Triage</span>
+                <span className="pv-dir-arrow" aria-hidden="true">→</span>
+              </div>
+              <b>Curatorial Review Desk</b>
+              <p>Inspect provenance discrepancies, side-by-side photographic correspondences, candidate records, and archival card transcriptions.</p>
+            </a>
+            <a className="pv-dir-item" href="/provenance/ask">
+              <div className="pv-dir-top">
+                <span className="pv-dir-kicker">03 · Ask</span>
+                <span className="pv-dir-arrow" aria-hidden="true">→</span>
+              </div>
+              <b>Provenance Inquiry</b>
+              <p>Pose research questions in plain language, answered directly from catalogued records with verifiable dossier citations.</p>
+            </a>
+            <a className="pv-dir-item" href={SOURCES_PATH}>
+              <div className="pv-dir-top">
+                <span className="pv-dir-kicker">04 · Data</span>
+                <span className="pv-dir-arrow" aria-hidden="true">→</span>
+              </div>
+              <b>Sources, Authorities &amp; Law</b>
+              <p>Examine contributing archives, institutional licences, Getty and GND authority records, and restitution frameworks.</p>
+            </a>
+          </nav>
+        </section>
+
+        <div className="pv-home-lower">
+          {topSources.length > 0 && (
+            <section className="pv-home-coverage">
+              <div className="pv-section-head">
+                <h2>Archival &amp; museum coverage</h2>
+                <a className="pv-section-link" href={SOURCES_PATH}>All {fmt(t?.sources ?? topSources.length)} sources →</a>
+              </div>
+              <div className="pv-source-bars">
+                {topSources.map(s => (
+                  <a key={s.kind} className="pv-source-bar-row" href={findUrl({ ...EMPTY_FIND, src: s.kind })}>
+                    <span className="pv-source-bar-name">{s.label}</span>
+                    <Bar share={s.records / maxSrc} />
+                    <span className="pv-source-bar-num">{fmt(s.records)}</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <footer className="pv-colophon-block">
+            <h2>Epistemic standard</h2>
+            <p>Verso never fills undocumented gaps, re-dates records, or declares a work looted. Automated discrepancies, structured transcriptions, and cross-source correspondences remain unmerged leads for verification against primary scans or catalogue entries.</p>
+            {t?.date && <p className="pv-colophon-meta">Data release · {t.date}</p>}
+          </footer>
+        </div>
       </div>
     </div>
   </Shell>;

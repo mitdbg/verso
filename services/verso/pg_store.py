@@ -725,7 +725,7 @@ class PgWorkFinder:
     def answer(
         self,
         f: WF.Filter,
-        sort: str = "title",
+        sort: str = "featured",
         desc: bool = False,
         offset: int = 0,
         limit: int = 50,
@@ -733,17 +733,25 @@ class PgWorkFinder:
     ) -> dict[str, Any]:
         where, params, tsq = self._where(f, box)
         dir_sql = "DESC" if desc else "ASC"
+        featured_sql = (
+            "w.has_image DESC, "
+            "(coalesce(array_length(w.source_kinds, 1), 0)) DESC, "
+            "(coalesce(array_length(w.record_ids, 1), 0)) DESC, "
+            "w.has_differs DESC, "
+            "w.id"
+        )
         order_map = {
+            "featured": featured_sql,
             "title": f"lower(left(w.title, 200)) {dir_sql}, w.id",
             "artist": f"lower(left(w.artist, 200)) {dir_sql}, lower(left(w.title, 200)), w.id",
             "place": f"lower(left(w.primary_place_name, 200)) {dir_sql}, lower(left(w.title, 200)), w.id",
             "rank": (
                 "ts_rank(w.search_vec, to_tsquery('simple', %s)) DESC, lower(left(w.title, 200)), w.id"
                 if tsq
-                else f"lower(left(w.title, 200)) {dir_sql}, w.id"
+                else featured_sql
             ),
         }
-        order_sql = order_map.get(sort, f"lower(left(w.title, 200)) {dir_sql}, w.id")
+        order_sql = order_map.get(sort, featured_sql)
         use_rank_param = sort == "rank" and bool(tsq)
 
         # Fast path: default unfiltered view uses precomputed facets/places/holders from config_cache
