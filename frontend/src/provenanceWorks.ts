@@ -125,6 +125,95 @@ export interface NetworkNode { id: string; name: string; kind: string; country: 
 export interface NetworkEdge { source: string; target: string; weight: number; sample_records: string[] }
 export interface NetworkAnswer { nodes: NetworkNode[]; edges: NetworkEdge[]; summary: { nodes: number; edges: number; records: number } }
 
+export interface ActorNetworkNode {
+  id: string;
+  label: string;
+  entity_kind: string;
+  kinds: string[];
+  record_count: number;
+  event_count: number;
+  roles: string[];
+  sources: string[];
+}
+export interface ActorNetworkEdge {
+  source: string;
+  target: string;
+  relation: string;
+  label: string;
+  record_count: number;
+  sample_records: string[];
+}
+export interface ActorEventClaim {
+  event_id: string;
+  record_id: string;
+  record_title: string;
+  source_family: string;
+  kind: string;
+  stance: string;
+  duress: string;
+  attributed_to: string;
+  date_words: string | null;
+  role: string;
+  written: string;
+  subject: string;
+  unit: string;
+  excerpt: string;
+}
+export interface ActorNetworkAnswer {
+  actors: ActorNetworkNode[];
+  edges: ActorNetworkEdge[];
+  focus_actor: ActorNetworkNode | null;
+  focus_events: ActorEventClaim[];
+  summary: { actors: number; edges: number; records: number; events: number; disclaimer: string };
+}
+
+export interface LegalPassage {
+  anchor: string;
+  section_label: string;
+  heading: string;
+  text: string;
+}
+export interface LegalDocument {
+  id: string;
+  instrument_key: string;
+  edition: string;
+  language: string;
+  title: string;
+  issuer: string;
+  jurisdiction: string;
+  document_kind: string;
+  legal_effect: string;
+  legal_effect_label: string;
+  published_on: string;
+  effective_from: string | null;
+  effective_to: string | null;
+  source_uri: string;
+  rights: string;
+  supersedes_id: string | null;
+  passages: LegalPassage[];
+}
+export interface FrameworksAnswer {
+  total: number;
+  documents: LegalDocument[];
+  disclaimer: string;
+}
+export interface AuthorityItem {
+  scheme: string;
+  external_id: string;
+  entity_class: string;
+  preferred_label: string;
+  canonical_uri: string;
+  rights?: string;
+  basis?: string;
+  explanation?: string;
+  link_count?: number;
+}
+export interface AuthoritiesAnswer {
+  items: AuthorityItem[];
+  total?: number;
+  status?: string;
+}
+
 /** What a filter asks of the service, as it travels. */
 export interface WorksQuery { /** "1": only entries with an image. */ pic?: string; q: string; from: string; to: string; how: string; src: string; kind: string; place: string; differ?: string; /** One kind of difference (a check's key). */ differs?: string; /** A holder (a place id): only works a record says it holds now. */ held?: string; /** An auction sale (its record id, "sale:D-51"): only its lots. */ sale?: string; /** "1": only the records of a kind that describes an object that no work joins. */ loose?: string }
 const qs = (o: Record<string, string | number | boolean | undefined>) => {
@@ -164,8 +253,14 @@ export const works = {
   people: (q: string, offset: number, signal?: AbortSignal) => fetchJson<{ total: number; items: PersonRow[] }>(`/api/atlas/provenance/works/people?${qs({ q, offset, limit: 25 })}`, signal),
   lookup: (q: string, signal?: AbortSignal) => fetchJson<LookupAnswer>(`/api/atlas/provenance/works/lookup?q=${encodeURIComponent(q)}`, signal),
   list: (q: string, person: string, offset: number, limit: number, signal?: AbortSignal) => fetchJson<{ total: number; items: unknown[] }>(`/api/atlas/provenance/works/list?${qs({ q, person, offset, limit })}`, signal),
-  network: (opts: { y0?: number; y1?: number; layer?: string; kind?: string; limit?: number }, signal?: AbortSignal) =>
+  network: (opts: { y0?: number; y1?: number; layer?: string; kind?: string; focus?: string; limit?: number }, signal?: AbortSignal) =>
     fetchJson<NetworkAnswer>(`/api/atlas/provenance/network?${qs(opts)}`, signal),
+  actorNetwork: (opts: { source?: string; role?: string; event_kind?: string; q?: string; focus?: string; limit?: number }, signal?: AbortSignal) =>
+    fetchJson<ActorNetworkAnswer>(`/api/atlas/provenance/network/actors?${qs(opts)}`, signal),
+  frameworks: (opts: { q?: string; jurisdiction?: string } = {}, signal?: AbortSignal) =>
+    fetchJson<FrameworksAnswer>(`/api/atlas/provenance/frameworks?${qs(opts)}`, signal),
+  authorities: (opts: { q?: string; scheme?: string; entity_class?: string; place_id?: string; actor_id?: string; limit?: number } = {}, signal?: AbortSignal) =>
+    fetchJson<AuthoritiesAnswer>(`/api/atlas/provenance/authorities?${qs(opts)}`, signal),
   leads: (id: string, limit = 12, signal?: AbortSignal) =>
     fetchJson<LeadsAnswer>(`/api/atlas/provenance/works/work/${id.split("/").map(encodeURIComponent).join("/")}/leads?limit=${limit}`, signal),
   ocrReview: (recordId: string, signal?: AbortSignal) =>

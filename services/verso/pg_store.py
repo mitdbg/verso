@@ -462,46 +462,60 @@ class PgPlaceStore:
         y1: Optional[int] = None,
         layer: Optional[str] = None,
         kind: Optional[str] = None,
+        focus: Optional[str] = None,
         limit: int = 100,
     ) -> dict[str, Any]:
         """Compute directed movement corridors directly in SQL via window LEAD()."""
-        cache_key = (y0, y1, layer or "", kind or "", limit)
+        cache_key = (y0, y1, layer or "", kind or "", focus or "", limit)
         with _NET_CACHE_LOCK:
             if cache_key in self._net_cache:
                 return self._net_cache[cache_key]
 
-        clauses = ["s.status = 'placed'", "s.place_id IS NOT NULL"]
-        params: list[Any] = []
+        # Compute LEAD() over ALL stops in step order BEFORE filtering so an unresolved or
+        # out-of-window middle stop breaks adjacency rather than fabricating an A -> B edge.
+        cond_cur = ["s.status = 'placed'", "s.place_id IS NOT NULL"]
+        cond_params: list[Any] = []
         join_rec = ""
+        kind_where = ""
+        kind_params: list[Any] = []
         if kind:
             join_rec = "JOIN verso_serve.records r ON r.id = s.record_id"
-            clauses.append("r.kind = %s")
-            params.append(kind)
+            kind_where = "WHERE r.kind = %s"
+            kind_params.append(kind)
         if layer:
-            clauses.append("s.layer = %s")
-            params.append(layer)
+            cond_cur.append("s.layer = %s")
+            cond_params.append(layer)
         if y0 is not None:
-            clauses.append("(s.y1 IS NULL OR s.y1 >= %s)")
-            params.append(y0)
+            cond_cur.append("(s.y1 IS NULL OR s.y1 >= %s)")
+            cond_params.append(y0)
         if y1 is not None:
-            clauses.append("(s.y0 IS NULL OR s.y0 <= %s)")
-            params.append(y1)
+            cond_cur.append("(s.y0 IS NULL OR s.y0 <= %s)")
+            cond_params.append(y1)
 
-        where = " AND ".join(clauses)
+        elig_expr = " AND ".join(cond_cur)
+        node_where = " AND ".join((["r.kind = %s"] if kind else []) + cond_cur)
+        node_params = kind_params + cond_params
+
+        focus_clause = "AND (cur_pid = %s OR next_pid = %s)" if focus else ""
+        focus_params = [focus, focus] if focus else []
+
         with self.pg.pool.connection() as conn:
             edge_rows = conn.execute(
                 f"""
                 WITH ordered AS (
-                    SELECT s.record_id, s.place_id,
-                           lead(s.place_id) OVER (PARTITION BY s.record_id ORDER BY s.step) AS next_pid
+                    SELECT s.record_id,
+                           CASE WHEN {elig_expr} THEN s.place_id ELSE NULL END AS cur_pid,
+                           lead(CASE WHEN {elig_expr} THEN s.place_id ELSE NULL END)
+                               OVER (PARTITION BY s.record_id ORDER BY s.step) AS next_pid
                     FROM verso_serve.stops s
                     {join_rec}
-                    WHERE {where}
+                    {kind_where}
                 ),
                 pairs AS (
-                    SELECT DISTINCT record_id, place_id AS src, next_pid AS dst
+                    SELECT DISTINCT record_id, cur_pid AS src, next_pid AS dst
                     FROM ordered
-                    WHERE next_pid IS NOT NULL AND next_pid <> place_id
+                    WHERE cur_pid IS NOT NULL AND next_pid IS NOT NULL AND next_pid <> cur_pid
+                    {focus_clause}
                 )
                 SELECT src, dst, count(*) AS weight,
                        (array_agg(record_id ORDER BY record_id))[1:5] AS sample_records
@@ -510,27 +524,42 @@ class PgPlaceStore:
                 ORDER BY weight DESC, src, dst
                 LIMIT %s
                 """,
-                params + [limit * 4],
+                cond_params + cond_params + kind_params + focus_params + [limit * 4],
             ).fetchall()
 
-            node_rows = conn.execute(
-                f"""
-                SELECT p.id, p.name, p.kind, p.country, p.lat, p.lon,
-                       count(DISTINCT s.record_id) AS records
-                FROM verso_serve.stops s
-                {join_rec}
-                JOIN verso_serve.places p ON p.id = s.place_id
-                WHERE {where}
-                GROUP BY p.id
-                ORDER BY records DESC, p.id
-                LIMIT %s
-                """,
-                params + [limit],
-            ).fetchall()
+            if focus:
+                touch_ids = list({focus} | {e["src"] for e in edge_rows} | {e["dst"] for e in edge_rows})
+                node_rows = conn.execute(
+                    f"""
+                    SELECT p.id, p.name, p.kind, p.country, p.lat, p.lon,
+                           count(DISTINCT s.record_id) AS records
+                    FROM verso_serve.places p
+                    LEFT JOIN verso_serve.stops s ON s.place_id = p.id AND s.status = 'placed'
+                    WHERE p.id = ANY(%s)
+                    GROUP BY p.id
+                    ORDER BY records DESC, p.id
+                    """,
+                    (touch_ids,),
+                ).fetchall()
+            else:
+                node_rows = conn.execute(
+                    f"""
+                    SELECT p.id, p.name, p.kind, p.country, p.lat, p.lon,
+                           count(DISTINCT s.record_id) AS records
+                    FROM verso_serve.stops s
+                    {join_rec}
+                    JOIN verso_serve.places p ON p.id = s.place_id
+                    WHERE {node_where}
+                    GROUP BY p.id
+                    ORDER BY records DESC, p.id
+                    LIMIT %s
+                    """,
+                    node_params + [limit],
+                ).fetchall()
 
             total_rec_row = conn.execute(
-                f"SELECT count(DISTINCT s.record_id) AS n FROM verso_serve.stops s {join_rec} WHERE {where}",
-                params,
+                f"SELECT count(DISTINCT s.record_id) AS n FROM verso_serve.stops s {join_rec} WHERE {node_where}",
+                node_params,
             ).fetchone()
 
         nodes_by_id = {
@@ -572,7 +601,7 @@ class PgPlaceStore:
                 "nodes": len(nodes),
                 "edges": len(kept_edges),
                 "records": int(total_rec_row["n"]) if total_rec_row else 0,
-                "filters": {"y0": y0, "y1": y1, "layer": layer, "kind": kind},
+                "filters": {"y0": y0, "y1": y1, "layer": layer, "kind": kind, "focus": focus},
             },
         }
         with _NET_CACHE_LOCK:

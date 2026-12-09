@@ -1181,6 +1181,259 @@ def _apply_museum_promote_batch(pg: psycopg.Connection, batch: list[tuple[Any, .
         )
 
 
+def upsert_dhm_linz_jsonl(dsn: str, jsonl_path: Path) -> None:
+    """Upsert parsed DHM Sonderauftrag Linz JSONL rows into verso_serve (records, numbers, works)."""
+    from deployment.provenance.provenance_sources import dhm_databases as dhm
+
+    t0 = time.monotonic()
+    upserted = 0
+    with psycopg.connect(dsn, autocommit=False) as pg:
+        for line in jsonl_path.open("r", encoding="utf-8"):
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            raw_id = str(row.get("record_id") or row.get("id") or "").strip()
+            if not raw_id:
+                continue
+            rid = raw_id if raw_id.startswith("dhm-linz:") else f"dhm-linz:{raw_id}"
+            title = str(row.get("title_verbatim") or row.get("title") or f"Sonderauftrag Linz {raw_id}").strip()
+            artist = str(row.get("artist_verbatim") or row.get("artist") or "").strip()
+            fields: list[dict[str, str]] = []
+            for key, lbl in (
+                ("linz_no", "Linz no."),
+                ("munich_no", "Munich no."),
+                ("object_type_verbatim", "Object type"),
+                ("material_verbatim", "Material"),
+                ("dimensions_verbatim", "Dimensions"),
+                ("date_created_verbatim", "Date"),
+                ("seller_verbatim", "Seller"),
+                ("consignor_verbatim", "Consignor"),
+                ("intermediary_verbatim", "Intermediary"),
+                ("former_owner_verbatim", "Former owner"),
+                ("acquisition_date_verbatim", "Acquisition date"),
+                ("acquisition_mode_verbatim", "Acquisition mode"),
+                ("purchase_price_verbatim", "Purchase price"),
+                ("current_location_verbatim", "Current location"),
+                ("provenance_verbatim", "Provenance"),
+                ("remarks_verbatim", "Remarks"),
+            ):
+                val = str(row.get(key) or "").strip()
+                if val:
+                    fields.append({"label": lbl, "value": val})
+
+            numbers: list[dict[str, str]] = []
+            linz_norm = row.get("linz_no_norm") or dhm.normalize_number(row.get("linz_no"))
+            munich_norm = row.get("munich_no_norm") or dhm.normalize_number(row.get("munich_no"))
+            if linz_norm:
+                numbers.append({"kind": "linz", "norm": str(linz_norm), "verbatim": str(row.get("linz_no") or linz_norm), "how": "stated"})
+            if munich_norm:
+                numbers.append({"kind": "munich", "norm": str(munich_norm), "verbatim": str(row.get("munich_no") or munich_norm), "how": "stated"})
+
+            source = {
+                "name": 'Deutsches Historisches Museum, database "Sonderauftrag Linz"',
+                "ref": str(row.get("linz_no") or raw_id),
+                "url": str(row.get("source_url") or f"{dhm.LINZ_BASE}?{raw_id}"),
+                "licence": dhm.DHM_TERMS,
+            }
+            body = {
+                "id": rid,
+                "kind": "dhm_linz",
+                "kind_label": "DHM Sonderauftrag Linz",
+                "title": title,
+                "artist": artist,
+                "source": source,
+                "fields": fields,
+                "numbers": numbers,
+                "compare": {
+                    "title": [title],
+                    **({"artist": [artist]} if artist else {}),
+                    **({"linz": [str(linz_norm)]} if linz_norm else {}),
+                    **({"munich": [str(munich_norm)]} if munich_norm else {}),
+                },
+                "images": [],
+                "reading": [],
+            }
+            search_text = " ".join([title, artist, rid, source["ref"], " ".join(f["value"] for f in fields)])
+            pg.execute(
+                """
+                INSERT INTO verso_serve.records (id, kind, kind_label, title, artist, source, thumb, has_image, picture_file, body, search_vec)
+                VALUES (%s, 'dhm_linz', 'DHM Sonderauftrag Linz', %s, %s, %s::jsonb, NULL, FALSE, '', %s::jsonb, to_tsvector('simple', %s))
+                ON CONFLICT (id) DO UPDATE SET
+                    title = EXCLUDED.title, artist = EXCLUDED.artist, source = EXCLUDED.source,
+                    body = EXCLUDED.body, search_vec = EXCLUDED.search_vec
+                """,
+                (rid, title, artist, json.dumps(source, ensure_ascii=False), json.dumps(body, ensure_ascii=False), search_text),
+            )
+            for num in numbers:
+                pg.execute(
+                    """
+                    INSERT INTO verso_serve.numbers (record_id, kind, norm, verbatim, how)
+                    VALUES (%s, %s, %s, %s, %s)
+                    ON CONFLICT (record_id, kind, norm) DO NOTHING
+                    """,
+                    (rid, num["kind"], num["norm"], num["verbatim"], num["how"]),
+                )
+            refs = [{"kind": n["kind"], "value": n["norm"], "label": n["kind"].capitalize()} for n in numbers[:3]]
+            pg.execute(
+                """
+                INSERT INTO verso_serve.works (
+                    id, is_work, title, artist, primary_kind, kind_label, record_ids, source_kinds, refs, search_vec
+                )
+                VALUES (%s, TRUE, %s, %s, 'dhm_linz', 'DHM Sonderauftrag Linz', ARRAY[%s], ARRAY['dhm_linz'], %s::jsonb, to_tsvector('simple', %s))
+                ON CONFLICT (id) DO UPDATE SET
+                    title = EXCLUDED.title, artist = EXCLUDED.artist, refs = EXCLUDED.refs, search_vec = EXCLUDED.search_vec
+                """,
+                (rid, title, artist, rid, json.dumps(refs, ensure_ascii=False), search_text),
+            )
+            upserted += 1
+        _refresh_config_cache(pg)
+        pg.commit()
+    print(f"[upsert-dhm-linz] Upserted {upserted:,} DHM Linz records in {time.monotonic()-t0:.1f}s")
+
+
+def build_actor_network_and_seed(dsn: str) -> dict[str, int]:
+    """Ensure claim/authority/legal tables exist, materialize source-attributed actor & ERR claims,
+    and seed curated Legal Corpus + Getty/GND authority identifiers."""
+    root = Path(__file__).resolve().parents[1]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from services.verso import actor_network as ANET
+    from services.verso import authorities as AUTH
+
+    t0 = time.monotonic()
+    schema_sql = SCHEMA_SQL.read_text(encoding="utf-8")
+    with psycopg.connect(dsn, autocommit=False) as pg:
+        # Apply full idempotent DDL so existing verso_dev DBs get new tables & indexes cleanly
+        pg.execute(schema_sql)
+        pg.execute(
+            "TRUNCATE verso_serve.event_parties, verso_serve.event_subjects, verso_serve.event_claims, "
+            "verso_serve.actor_kinds, verso_serve.authority_links, verso_serve.actors, verso_serve.claim_evidence CASCADE"
+        )
+        pg.commit()
+
+        ev_rows: dict[str, tuple[Any, ...]] = {}
+        actor_rows: dict[str, tuple[Any, ...]] = {}
+        ak_rows: dict[tuple[str, str, str], tuple[Any, ...]] = {}
+        clm_rows: dict[str, tuple[Any, ...]] = {}
+        sub_rows: dict[tuple[str, str], tuple[Any, ...]] = {}
+        pty_rows: dict[str, tuple[Any, ...]] = {}
+
+        scanned = 0
+        with pg.cursor(name="actor_extract_cur") as cur:
+            cur.itersize = 5000
+            cur.execute(
+                """
+                SELECT body
+                FROM verso_serve.records
+                WHERE kind IN ('err_card', 'card', 'dhm_linz', 'goering_record', 'notice', 'ruling', 'report', 'commission_ruling')
+                """
+            )
+            for (body_raw,) in cur:
+                scanned += 1
+                body = body_raw if isinstance(body_raw, dict) else json.loads(body_raw)
+                bundle = ANET.extract_record_claims(body)
+                for e in bundle["evidence"]:
+                    ev_rows[e["id"]] = (
+                        e["id"], e["record_id"], e["source_family"], e["source_revision"],
+                        e["locator"], e["reader"], e["reading"], e["reading_sha256"],
+                        e["graph_public"], e["public_excerpt"],
+                    )
+                for a in bundle["actors"]:
+                    actor_rows.setdefault(a["id"], (a["id"], a["label"], a["entity_kind"]))
+                for ak in bundle["actor_kinds"]:
+                    ak_rows[(ak["actor_id"], ak["kind"], ak["evidence_id"])] = (
+                        ak["actor_id"], ak["kind"], ak["evidence_id"]
+                    )
+                for c in bundle["events"]:
+                    clm_rows[c["id"]] = (
+                        c["id"], c["evidence_id"], c["kind"], c["stance"], c["duress"],
+                        c["attributed_to"], c["date_words"], c["y0"], c["y1"], c["source_order"],
+                    )
+                for s in bundle["subjects"]:
+                    sub_rows[(s["event_id"], s["subject_key"])] = (
+                        s["event_id"], s["subject_key"], s["evidence_id"], s["description"],
+                        s["unit"], s["quantity_min"], s["quantity_max"],
+                    )
+                for p in bundle["parties"]:
+                    pty_rows[p["id"]] = (
+                        p["id"], p["event_id"], p["subject_key"], p["actor_id"], p["place_id"],
+                        p["role"], p["written"], p["stance"], p["evidence_id"],
+                    )
+
+        print(
+            f"[actor-net] Extracted from {scanned:,} records: "
+            f"{len(actor_rows):,} actors, {len(clm_rows):,} events, {len(pty_rows):,} parties ({time.monotonic()-t0:.1f}s)"
+        )
+
+        # Deduplicate evidence on unique constraint (record_id, source_revision, locator, reader, reading_sha256)
+        dedup_ev_keys: set[tuple[str, str, str, str, str]] = set()
+        valid_ev_ids: set[str] = set()
+        with pg.cursor().copy(
+            "COPY verso_serve.claim_evidence (id, record_id, source_family, source_revision, locator, reader, reading, reading_sha256, graph_public, public_excerpt) FROM STDIN"
+        ) as cp:
+            for row in ev_rows.values():
+                uk = (row[1], row[3], row[4], row[5], row[7])
+                if uk in dedup_ev_keys:
+                    continue
+                dedup_ev_keys.add(uk)
+                valid_ev_ids.add(row[0])
+                cp.write_row(row)
+
+        with pg.cursor().copy("COPY verso_serve.actors (id, label, entity_kind) FROM STDIN") as cp:
+            for row in actor_rows.values():
+                cp.write_row(row)
+
+        with pg.cursor().copy("COPY verso_serve.actor_kinds (actor_id, kind, evidence_id) FROM STDIN") as cp:
+            for row in ak_rows.values():
+                if row[2] in valid_ev_ids:
+                    cp.write_row(row)
+
+        valid_clm_ids: set[str] = set()
+        with pg.cursor().copy(
+            "COPY verso_serve.event_claims (id, evidence_id, kind, stance, duress, attributed_to, date_words, y0, y1, source_order) FROM STDIN"
+        ) as cp:
+            for row in clm_rows.values():
+                if row[1] in valid_ev_ids:
+                    valid_clm_ids.add(row[0])
+                    cp.write_row(row)
+
+        with pg.cursor().copy(
+            "COPY verso_serve.event_subjects (event_id, subject_key, evidence_id, description, unit, quantity_min, quantity_max) FROM STDIN"
+        ) as cp:
+            for row in sub_rows.values():
+                if row[0] in valid_clm_ids and row[2] in valid_ev_ids:
+                    cp.write_row(row)
+
+        with pg.cursor().copy(
+            "COPY verso_serve.event_parties (id, event_id, subject_key, actor_id, place_id, role, written, stance, evidence_id) FROM STDIN"
+        ) as cp:
+            for row in pty_rows.values():
+                if row[1] in valid_clm_ids and row[8] in valid_ev_ids:
+                    cp.write_row(row)
+
+        pg.commit()
+        seed_counts = AUTH.seed_legal_and_authorities_pg(pg)
+        pg.commit()
+        pg.autocommit = True
+        pg.execute(
+            "ANALYZE verso_serve.claim_evidence, verso_serve.actors, verso_serve.actor_kinds, "
+            "verso_serve.event_claims, verso_serve.event_subjects, verso_serve.event_parties, "
+            "verso_serve.authorities, verso_serve.authority_labels, verso_serve.authority_links, "
+            "verso_serve.legal_documents, verso_serve.legal_passages"
+        )
+
+    out = {
+        "scanned_records": scanned,
+        "actors": len(actor_rows),
+        "events": len(valid_clm_ids),
+        "parties": len(pty_rows),
+        **seed_counts,
+    }
+    print(f"[actor-net] DONE: {out} in {time.monotonic()-t0:.1f}s")
+    return out
+
+
 def refresh_cache_only(dsn: str) -> None:
     """Recompute config_cache (works_config, default_filter_summary, default_timeline) without reloading data."""
     t0 = time.monotonic()
@@ -1204,7 +1457,9 @@ def main() -> None:
     parser.add_argument("--upsert-ocr-jsonl", type=Path, nargs="+", help="One or more bulk_extract_vlm.py JSONLs to merge onto cards")
     parser.add_argument("--upsert-lostart-jsonl", type=Path, help="Harvested LostArt.de JSONL to upsert into verso_serve")
     parser.add_argument("--upsert-heidelberg-jsonl", type=Path, help="OCR-extracted Heidelberg German Sales JSONL to upsert into verso_serve")
+    parser.add_argument("--upsert-dhm-linz-jsonl", type=Path, help="Parsed DHM Sonderauftrag Linz JSONL to upsert into verso_serve")
     parser.add_argument("--promote-sources", action="store_true", help="Promote rulings/reports and pre-1946 open-museum paintings into verso_serve.works")
+    parser.add_argument("--build-actor-network", action="store_true", help="Materialize source-attributed actor/ERR network & seed legal corpus + Getty/GND authorities")
     parser.add_argument("--refresh-cache", action="store_true", help="Recompute config_cache (works_config, default_filter_summary, default_timeline)")
     args = parser.parse_args()
 
@@ -1216,11 +1471,19 @@ def main() -> None:
         upsert_lostart_jsonl(args.dsn, args.upsert_lostart_jsonl)
     if args.upsert_heidelberg_jsonl:
         upsert_heidelberg_jsonl(args.dsn, args.upsert_heidelberg_jsonl)
+    if args.upsert_dhm_linz_jsonl:
+        upsert_dhm_linz_jsonl(args.dsn, args.upsert_dhm_linz_jsonl)
     if args.promote_sources:
         promote_sources(args.dsn)
+    if args.build_actor_network:
+        build_actor_network_and_seed(args.dsn)
     if args.refresh_cache and not args.promote_sources:
         refresh_cache_only(args.dsn)
-    if not any((args.data_dir, args.upsert_ocr_jsonl, args.upsert_lostart_jsonl, args.upsert_heidelberg_jsonl, args.promote_sources, args.refresh_cache)):
+    if not any((
+        args.data_dir, args.upsert_ocr_jsonl, args.upsert_lostart_jsonl,
+        args.upsert_heidelberg_jsonl, args.upsert_dhm_linz_jsonl,
+        args.promote_sources, args.build_actor_network, args.refresh_cache,
+    )):
         parser.error("Provide at least one action flag.")
 
 

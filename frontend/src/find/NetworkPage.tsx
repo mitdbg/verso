@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLoad } from "../useLoad";
-import { countryName, fmt, works, type NetworkAnswer } from "../provenanceWorks";
+import { countryName, fmt, works, type ActorNetworkAnswer, type NetworkAnswer } from "../provenanceWorks";
 import { EMPTY_FIND, findUrl } from "./findModel";
 import {
   EMPTY_NETWORK,
@@ -36,10 +36,44 @@ const KIND_CHOICES: { key: string; label: string }[] = [
   { key: "err_card", label: "ERR cards" },
 ];
 
+const ACTOR_SOURCES: { key: string; label: string }[] = [
+  { key: "", label: "All sources" },
+  { key: "err_card", label: "ERR Jeu de Paume" },
+  { key: "card", label: "Munich / CCP cards" },
+  { key: "dhm_linz", label: "DHM Linz" },
+  { key: "goering_record", label: "DHM Göring" },
+  { key: "notice", label: "French MNR" },
+  { key: "ruling", label: "Commission rulings" },
+];
+
+const ACTOR_ROLES: { key: string; label: string }[] = [
+  { key: "", label: "All roles" },
+  { key: "reported_owner", label: "Reported owner" },
+  { key: "collection", label: "Collection" },
+  { key: "presumed_owner", label: "Presumed owner" },
+  { key: "site", label: "Intake site" },
+  { key: "destination", label: "Transfer destination" },
+  { key: "custodian", label: "Custodian / depot" },
+  { key: "recipient", label: "Repatriation recipient" },
+  { key: "seller", label: "Seller" },
+  { key: "intermediary", label: "Intermediary" },
+  { key: "issuing_body", label: "Issuing body" },
+  { key: "mentioned", label: "ALIU index mention" },
+];
+
+const ROLE_LABELS: Record<string, string> = Object.fromEntries(ACTOR_ROLES.filter(r => r.key).map(r => [r.key, r.label]));
+
 export function NetworkPage() {
   const [state, setState] = useState<NetworkState>(() => parseNetwork(location.search));
+  const [mode, setMode] = useState<"places" | "actors">(() =>
+    new URLSearchParams(location.search).get("mode") === "actors" ? "actors" : "places",
+  );
+  const [actorSource, setActorSource] = useState("err_card");
+  const [actorRole, setActorRole] = useState("");
+  const [actorQuery, setActorQuery] = useState("");
+  const [actorFocus, setActorFocus] = useState("");
   const stateRef = useRef(state);
-  useEffect(() => { document.title = "Movement network · Verso"; }, []);
+  useEffect(() => { document.title = mode === "actors" ? "Human trail & ERR network · Verso" : "Movement network · Verso"; }, [mode]);
 
   const go = useCallback((next: Partial<NetworkState>, push = true) => {
     const target: NetworkState = { ...stateRef.current, ...next };
@@ -53,6 +87,7 @@ export function NetworkPage() {
     const sync = () => {
       stateRef.current = parseNetwork(location.search);
       setState(stateRef.current);
+      setMode(new URLSearchParams(location.search).get("mode") === "actors" ? "actors" : "places");
     };
     addEventListener("popstate", sync);
     addEventListener(NAV_EVENT, sync);
@@ -64,8 +99,22 @@ export function NetworkPage() {
 
   const bounds = periodBounds(state.period);
   const net = useLoad<NetworkAnswer>(
-    `prov-net-${state.period}-${state.kind}`,
-    s => works.network({ y0: bounds.y0, y1: bounds.y1, kind: state.kind || undefined, limit: 80 }, s),
+    mode === "places" ? `prov-net-${state.period}-${state.kind}-${state.hub}` : null,
+    s => works.network({ y0: bounds.y0, y1: bounds.y1, kind: state.kind || undefined, focus: state.hub || undefined, limit: 80 }, s),
+  );
+  const actorNet = useLoad<ActorNetworkAnswer>(
+    mode === "actors" ? `prov-actors-${actorSource}-${actorRole}-${actorQuery}-${actorFocus}` : null,
+    s =>
+      works.actorNetwork(
+        {
+          source: actorSource || undefined,
+          role: actorRole || undefined,
+          q: actorQuery || undefined,
+          focus: actorFocus || undefined,
+          limit: 60,
+        },
+        s,
+      ),
   );
 
   const nodes = useMemo(() => net.data?.nodes ?? [], [net.data]);
@@ -87,21 +136,226 @@ export function NetworkPage() {
 
   return (
     <div className="pv">
-      <PvHeader current="network" />
+      <PvHeader
+        current="network"
+        search={
+          mode === "actors"
+            ? { q: actorQuery, what: "actors & collections", hint: "Rothschild, Kann, Jeu de Paume, Haberstock...", onLive: words => setActorQuery(words) }
+            : undefined
+        }
+      />
       <main className="pv-main pv-page" id="pv-main">
         <ListHead
-          title="Wartime movement network"
+          title={mode === "actors" ? "Human trail & ERR network" : "Wartime movement network"}
           line={
-            net.error
-              ? "Couldn’t load the movement network."
-              : !net.data
-                ? "Loading…"
-                : `${fmt(net.data.summary.nodes)} places · ${fmt(visibleEdges.length)} documented corridors · ${fmt(net.data.summary.records)} records`
+            mode === "actors"
+              ? actorNet.error
+                ? "Couldn’t load the actor network."
+                : !actorNet.data
+                  ? "Loading…"
+                  : `${fmt(actorNet.data.summary.actors)} actors & collections · ${fmt(actorNet.data.summary.events)} source-attributed claims · ${fmt(actorNet.data.summary.records)} records`
+              : net.error
+                ? "Couldn’t load the movement network."
+                : !net.data
+                  ? "Loading…"
+                  : `${fmt(net.data.summary.nodes)} places · ${fmt(visibleEdges.length)} documented corridors · ${fmt(net.data.summary.records)} records`
           }
         >
+          <div className="pv-seg pv-seg-words" role="tablist" aria-label="Network view">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "places"}
+              aria-pressed={mode === "places"}
+              onClick={() => setMode("places")}
+            >
+              Places &amp; depots
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "actors"}
+              aria-pressed={mode === "actors"}
+              onClick={() => setMode("actors")}
+            >
+              Human trail (Actors &amp; ERR)
+            </button>
+          </div>
           <a className="pv-btn" href="/provenance/find?view=map">Geographic map</a>
         </ListHead>
 
+        {mode === "actors" ? (
+          <div className="pv-read-page">
+            <div className="pv-lead" role="note" style={{ marginBottom: 14 }}>
+              <b>Source-attributed claims</b>
+              <span>{actorNet.data?.summary.disclaimer || "Roles reflect original archival wording and never imply wrongdoing or legal ownership."}</span>
+            </div>
+
+            <div className="pv-ocrq-tabs" role="group" aria-label="Archival source">
+              {ACTOR_SOURCES.map(src => (
+                <button
+                  key={src.key || "all"}
+                  type="button"
+                  className={`pv-ocrq-tab${actorSource === src.key ? " is-on" : ""}`}
+                  onClick={() => { setActorSource(src.key); setActorFocus(""); }}
+                >
+                  {src.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="pv-actor-controls">
+              <label className="pv-net-min">
+                <span>Role</span>
+                <select value={actorRole} onChange={e => setActorRole(e.target.value)}>
+                  {ACTOR_ROLES.map(r => (
+                    <option key={r.key || "all"} value={r.key}>{r.label}</option>
+                  ))}
+                </select>
+              </label>
+              {actorFocus && (
+                <button type="button" className="pv-chip is-on" onClick={() => setActorFocus("")}>
+                  Focus: {actorNet.data?.focus_actor?.label || actorFocus} ×
+                </button>
+              )}
+            </div>
+
+            {actorNet.error ? (
+              <Problem what="the actor network" retry={actorNet.retry} />
+            ) : !actorNet.data ? (
+              <ListSkeleton />
+            ) : actorNet.data.actors.length === 0 ? (
+              <Empty
+                title="No actors match"
+                text="Try switching archival source, clearing the role filter, or broadening the search."
+                actions={[{ label: "Show all sources", onClick: () => { setActorSource(""); setActorRole(""); setActorQuery(""); setActorFocus(""); } }]}
+              />
+            ) : (
+              <div className="pv-two">
+                <section aria-labelledby="actor-hubs">
+                  <h2 id="actor-hubs">Documented actors, collections &amp; agencies ({fmt(actorNet.data.actors.length)})</h2>
+                  <div className="pv-scroll">
+                    <table className="pv-plain pv-wide">
+                      <thead>
+                        <tr>
+                          <th>Name</th>
+                          <th>Roles as stated</th>
+                          <th className="pv-num">Records</th>
+                          <th className="pv-num">Claims</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {actorNet.data.actors.map(a => (
+                          <tr key={a.id} className={actorFocus === a.id ? "is-cur" : undefined}>
+                            <td className="pv-title">
+                              <button
+                                type="button"
+                                className="pv-link pv-link-flush pv-net-place-btn"
+                                onClick={() => setActorFocus(actorFocus === a.id ? "" : a.id)}
+                              >
+                                {a.label}
+                              </button>
+                              <small>
+                                {[
+                                  a.entity_kind !== "unknown" ? a.entity_kind : "",
+                                  ...a.kinds.map(k => (k === "aliu_listed" ? "named in ALIU 1945–46 index" : k)),
+                                ].filter(Boolean).join(" · ")}
+                              </small>
+                            </td>
+                            <td className="pv-quiet">{a.roles.map(r => ROLE_LABELS[r] || r.replace(/_/g, " ")).join(", ")}</td>
+                            <td className="pv-num">{fmt(a.record_count)}</td>
+                            <td className="pv-num">{fmt(a.event_count)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <section aria-labelledby="actor-detail">
+                  {actorNet.data.focus_actor ? (
+                    <>
+                      <h2 id="actor-detail">
+                        Event claims for {actorNet.data.focus_actor.label}
+                        <span className="pv-h2n">{fmt(actorNet.data.focus_events.length)} shown</span>
+                      </h2>
+                      <div className="pv-scroll">
+                        <table className="pv-plain pv-wide">
+                          <thead>
+                            <tr>
+                              <th>Event &amp; role</th>
+                              <th>Record / subject</th>
+                              <th>Date</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {actorNet.data.focus_events.map(ev => (
+                              <tr key={`${ev.event_id}:${ev.role}`}>
+                                <td>
+                                  <span className="pv-tag">{ev.kind.replace(/_/g, " ")}</span>{" "}
+                                  <span className="pv-quiet">{ROLE_LABELS[ev.role] || ev.role.replace(/_/g, " ")}</span>
+                                  {ev.duress !== "unstated" && (
+                                    <> <span className="pv-badge is-differ">Duress: {ev.duress}</span></>
+                                  )}
+                                  <small>{ev.written}</small>
+                                </td>
+                                <td>
+                                  <a className="pv-strong" href={fileUrl(ev.record_id)}>{ev.record_title}</a>
+                                  <small>{[ev.source_family, ev.unit !== "object" ? `unit: ${ev.unit}` : ""].filter(Boolean).join(" · ")}</small>
+                                </td>
+                                <td className="pv-quiet">{ev.date_words || <span className="pv-none">—</span>}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <h2 id="actor-detail">Co-documented on the same archival records ({fmt(actorNet.data.edges.length)})</h2>
+                      <p className="pv-meta" style={{ marginBottom: 10 }}>
+                        Select any actor on the left to inspect its source-attributed event claims. Links below reflect co-occurrence on the same archival records only.
+                      </p>
+                      <div className="pv-scroll">
+                        <table className="pv-plain pv-wide">
+                          <thead>
+                            <tr>
+                              <th>Actor / collection</th>
+                              <th>Co-documented with</th>
+                              <th className="pv-num">Records</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {actorNet.data.edges.slice(0, 35).map(e => {
+                              const aName = actorNet.data!.actors.find(x => x.id === e.source)?.label || e.source;
+                              const bName = actorNet.data!.actors.find(x => x.id === e.target)?.label || e.target;
+                              return (
+                                <tr key={`${e.source}-${e.target}`}>
+                                  <td>
+                                    <button type="button" className="pv-link pv-link-flush pv-net-place-btn" onClick={() => setActorFocus(e.source)}>
+                                      {aName}
+                                    </button>
+                                  </td>
+                                  <td>
+                                    <button type="button" className="pv-link pv-link-flush pv-net-place-btn" onClick={() => setActorFocus(e.target)}>
+                                      {bName}
+                                    </button>
+                                  </td>
+                                  <td className="pv-num">{fmt(e.record_count)}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
+                </section>
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
         <Tabs
           label="Period"
           tabs={PERIOD_TABS.map(t => ({ key: t.key, label: t.label }))}
@@ -124,7 +378,7 @@ export function NetworkPage() {
             ))}
           </div>
           <label className="pv-net-min">
-            <span>Min works</span>
+            <span>Min records</span>
             <input
               type="number"
               min={1}
@@ -275,7 +529,7 @@ export function NetworkPage() {
                         <th>Type</th>
                         <th className="pv-num">In</th>
                         <th className="pv-num">Out</th>
-                        <th className="pv-num">Works</th>
+                        <th className="pv-num">Records</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -299,6 +553,8 @@ export function NetworkPage() {
               </section>
             </div>
           </div>
+        )}
+          </>
         )}
       </main>
     </div>

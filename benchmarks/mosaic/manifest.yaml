@@ -1,0 +1,32 @@
+# Continuous MOSAIC Benchmark Manifest (v1)
+# Maps directly to the 6 canonical research questions from "MOSAIC: Datasets and Challenges"
+# plus Tier-0 epistemic and licensing invariants.
+version: "v1"
+seed: 1945
+
+questions:
+  Q1: "What happened to the art(ifacts) confiscated from Viennese Jews after the Anschluss in 1938?"
+  Q2: "Which works bought for Hitler's Linz museum were sold under duress, or had been looted before the sale? And where did they come from?"
+  Q3: "What kinds of objects did the M-Aktion take from Jewish households, and where did they go?"
+  Q4: "A network analysis of the ERR's art looting and storage operation at the Jeu de Paume in Paris."
+  Q5: "How many objects that passed through occupied Paris carry both colonial-era and Nazi-era provenance problems?"
+  Q6: "What became of objects displaced twice: first by Nazi looting in conquered territories and the liquidation of Jewish property, then by Soviet confiscation into Russian state museums and archives?"
+
+profiles:
+  pr:
+    description: "Deterministic, offline PR gate covering Tier-0 invariants and L1–L4 must-pass slices."
+    cases:
+      - t0_no_opaque_scores
+      - t0_no_flat_accuse_labels
+      - t0_no_gap_bridging
+      - t0_no_err_cartesian
+      - l1_dhm_linz_parsing_and_suffixes
+      - l1_err_paired_ids
+      - l2_q3_object_type_taxonomy
+      - l2_q2_transfer_vs_duress
+      - l2_authority_reconciliation_discipline
+      - l3_mnr234_end_to_end_slice
+      - l3_network_focus_hub
+      - l4_citation_grounding_gate
+      - l4_q5_colonial_nazi_abstention
+      - l4_q6_nazi_soviet_abstention

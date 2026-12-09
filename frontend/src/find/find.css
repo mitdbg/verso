@@ -982,3 +982,57 @@
     margin-left: 0;
   }
 }
+
+/* ---- Actor / Human Trail Network & Legal Frameworks ---- */
+.pv-actor-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.pv-actor-controls select {
+  padding: 5px 10px;
+  border: 1px solid var(--pv-line);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--pv-ink);
+  font-size: 13px;
+}
+.pv-fw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.pv-fw-card {
+  background: #ffffff;
+  border: 1px solid var(--pv-line);
+  border-radius: 10px;
+  padding: 16px 20px;
+}
+.pv-fw-card h2 {
+  margin: 8px 0 4px;
+  font-family: var(--pv-serif);
+  font-size: 19px;
+}
+.pv-fw-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.pv-fw-passages {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--pv-line);
+}
+.pv-auth-tag {
+  text-decoration: none;
+  color: var(--pv-accent);
+}
+.pv-auth-tag:hover {
+  text-decoration: underline;
+}
+.pv-plain tr.is-cur td:first-child {
+  padding-left: 10px;
+}

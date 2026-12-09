@@ -884,12 +884,34 @@ def optional_archive_versions(root: Path, counts: collections.Counter) -> Iterat
     """Ingest optional supplemental archive snapshots (DHM Linz/CCP, Heidelberg German Sales,
     LostArt.de, ERR cards) when their JSONL exports exist under ``root/records/``."""
     rec_dir = root / "records"
-    dhm_linz = rec_dir / "dhm_linz.jsonl"
-    if dhm_linz.is_file():
-        yield from dhm_databases.load_dhm_versions("linz", _iter_jsonl_file(dhm_linz), counts)
-    dhm_ccp = rec_dir / "dhm_ccp.jsonl"
-    if dhm_ccp.is_file():
-        yield from dhm_databases.load_dhm_versions("ccp", _iter_jsonl_file(dhm_ccp), counts)
+    dhm_linz_dir = rec_dir / "dhm_linz"
+    if (dhm_linz_dir / "index.jsonl").is_file():
+        yield from dhm_databases.load_dhm_versions(
+            database="dhm_linz",
+            index_path=dhm_linz_dir / "index.jsonl",
+            pages_dir=dhm_linz_dir / "raw",
+            counts=counts,
+        )
+    elif (rec_dir / "dhm_linz.jsonl").is_file():
+        yield from dhm_databases.load_dhm_jsonl_versions(
+            database="dhm_linz",
+            rows=_iter_jsonl_file(rec_dir / "dhm_linz.jsonl"),
+            counts=counts,
+        )
+    dhm_ccp_dir = rec_dir / "dhm_ccp"
+    if (dhm_ccp_dir / "index.jsonl").is_file():
+        yield from dhm_databases.load_dhm_versions(
+            database="dhm_ccp",
+            index_path=dhm_ccp_dir / "index.jsonl",
+            pages_dir=dhm_ccp_dir / "raw",
+            counts=counts,
+        )
+    elif (rec_dir / "dhm_ccp.jsonl").is_file():
+        yield from dhm_databases.load_dhm_jsonl_versions(
+            database="dhm_ccp",
+            rows=_iter_jsonl_file(rec_dir / "dhm_ccp.jsonl"),
+            counts=counts,
+        )
     heidelberg = rec_dir / "heidelberg_sales.jsonl"
     if heidelberg.is_file():
         yield from heidelberg_sales.load_heidelberg_versions(_iter_jsonl_file(heidelberg), counts)

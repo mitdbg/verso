@@ -29,6 +29,8 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import actor_network as ANET
+from . import authorities as AUTH
 from . import dossier as DOS
 from . import findings as PF
 from . import leads as LD
@@ -374,11 +376,71 @@ def create_app(
         y1: Optional[int] = Query(None, ge=1000, le=3000),
         layer: Optional[str] = Query(None, max_length=40),
         kind: Optional[str] = Query(None, max_length=40),
+        focus: Optional[str] = Query(None, max_length=120),
         limit: int = Query(100, ge=1, le=500),
     ) -> dict[str, Any]:
         if place_store is None or record_store is None or not place_store.available() or not record_store.available():
             raise HTTPException(404, "The provenance map is not loaded on this server.")
-        return NET.build_place_network(place_store, record_store, y0=y0, y1=y1, layer=layer, kind=kind, limit=limit)
+        return NET.build_place_network(
+            place_store, record_store, y0=y0, y1=y1, layer=layer, kind=kind, focus=focus, limit=limit
+        )
+
+    @app.get("/api/atlas/provenance/network/actors")
+    def provenance_actor_network(
+        source: str = Query("", max_length=40),
+        role: str = Query("", max_length=40),
+        event_kind: str = Query("", max_length=40),
+        q: str = Query("", max_length=120),
+        focus: str = Query("", max_length=160),
+        limit: int = Query(60, ge=1, le=200),
+    ) -> dict[str, Any]:
+        if pg_db is not None:
+            return ANET.query_actor_network_pg(
+                pg_db.pool,
+                source=source.strip(),
+                role=role.strip(),
+                event_kind=event_kind.strip(),
+                q=q.strip(),
+                focus=focus.strip(),
+                limit=limit,
+            )
+        if record_store is None or not record_store.available():
+            raise HTTPException(404, "The provenance records are not loaded on this server.")
+        return ANET.query_actor_network_sqlite(
+            record_store,
+            source=source.strip(),
+            role=role.strip(),
+            event_kind=event_kind.strip(),
+            q=q.strip(),
+            focus=focus.strip(),
+            limit=limit,
+        )
+
+    @app.get("/api/atlas/provenance/frameworks")
+    def provenance_frameworks(
+        q: str = Query("", max_length=200),
+        jurisdiction: str = Query("", max_length=60),
+    ) -> dict[str, Any]:
+        return AUTH.list_frameworks(pg_db.pool if pg_db is not None else None, q=q, jurisdiction=jurisdiction)
+
+    @app.get("/api/atlas/provenance/authorities")
+    def provenance_authorities(
+        q: str = Query("", max_length=200),
+        scheme: str = Query("", max_length=20),
+        entity_class: str = Query("", max_length=40),
+        place_id: str = Query("", max_length=120),
+        actor_id: str = Query("", max_length=160),
+        limit: int = Query(50, ge=1, le=200),
+    ) -> dict[str, Any]:
+        return AUTH.lookup_authorities(
+            pg_db.pool if pg_db is not None else None,
+            q=q,
+            scheme=scheme,
+            entity_class=entity_class,
+            place_id=place_id,
+            actor_id=actor_id,
+            limit=limit,
+        )
 
     # -- works on the map (works.py & workfilter.py) ----------------------------------
 

@@ -5,11 +5,11 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLoad } from "../useLoad";
-import { countryName, fmt, works, type FilterAnswer, type ProvConfig, type WorksPlaceAnswer } from "../provenanceWorks";
+import { countryName, fmt, works, type AuthoritiesAnswer, type FilterAnswer, type ProvConfig, type WorksPlaceAnswer } from "../provenanceWorks";
 import { dateWords, EMPTY_FIND, findQuery, findUrl, nameOf, recordsOf } from "./findModel";
 import { countOf, pageOf, sortClick } from "./listModel";
 import { Empty, FilterButton, Filters, Foot, ListHead, ListSkeleton, NamedChoices, Problem, SearchBox, SortHead, Tabs } from "./parts";
-import { countryCounts, licenceLine, linkedWorks, listPlaces, MAP_VIEW, NETWORK_PATH, OCR_QUEUE_PATH, parsePlaces, PLACES_PAGE, PLACES_PATH, placesUrl, placeUrl, providerLine, SOURCES_PATH, totals, typeTabs, typeOne, type PlaceSort, type PlacesState } from "./placesModel";
+import { countryCounts, FRAMEWORKS_PATH, licenceLine, linkedWorks, listPlaces, MAP_VIEW, NETWORK_PATH, OCR_QUEUE_PATH, parsePlaces, PLACES_PAGE, PLACES_PATH, placesUrl, placeUrl, providerLine, SOURCES_PATH, totals, typeTabs, typeOne, type PlaceSort, type PlacesState } from "./placesModel";
 import { fileUrl } from "./recordModel";
 import { REVIEW_PATH } from "./reviewModel";
 import { GlobalTypeahead, PvHeader, RECORDS_HINT, type Section } from "./PvHeader";
@@ -134,6 +134,11 @@ export function StartPage() {
             <b>Ask Provenance</b>
             <span>Ask natural-language research questions answered with verified citations back to source records</span>
           </a>
+          <a href={FRAMEWORKS_PATH}>
+            <span className="pv-way-tag">Legal &amp; IDs</span>
+            <b>Frameworks &amp; Authorities</b>
+            <span>Washington Principles, Terezín Declaration, Dutch/German procedures, and Getty ULAN / TGN / AAT &amp; DNB GND identifiers</span>
+          </a>
         </nav>
       </section>
 
@@ -246,6 +251,7 @@ export function PlacePage({ id }: { id: string }) {
   const now = config.data?.now;
   const flows = useLoad<WorksPlaceAnswer>(now ? `place-flows|${id}` : null, s => works.place(id, now!, s));
   const list = useLoad<FilterAnswer>(`place-works|${id}`, s => works.filter({ ...NONE, place: id }, { sort: "title", desc: false, offset: 0, limit: 25 }, s));
+  const auths = useLoad<AuthoritiesAnswer>(`place-auth|${id}`, s => works.authorities({ place_id: id }, s));
   const place = flows.data?.place;
   const name = place?.name || list.data?.selected?.name || "Place";
   const total = list.data?.works.total;
@@ -256,6 +262,14 @@ export function PlacePage({ id }: { id: string }) {
         <div className="pv-bar pv-bar-flush">
           <div className="pv-bar-title">
             {place && <span className="pv-tag">{typeOne(place.kind)}</span>}{place?.country && <> <span className="pv-tag">{countryName(place.country)}</span></>}
+            {auths.data?.items?.map(a => (
+              <span key={`${a.scheme}:${a.external_id}`}>
+                {" "}
+                <a className="pv-tag pv-auth-tag" href={a.canonical_uri} target="_blank" rel="noreferrer" title={a.explanation || a.preferred_label}>
+                  {a.scheme.toUpperCase()} {a.external_id} ↗
+                </a>
+              </span>
+            ))}
             <h1 className="pv-file-title">{name}</h1>
             <p className="pv-sub">{[total !== undefined ? `${fmt(total)} ${total === 1 ? "work" : "works"}` : "", flows.data?.note || place?.note || ""].filter(Boolean).join(" · ")}</p>
           </div>
@@ -295,7 +309,9 @@ export function SourcesPage() {
   return <div className="pv">
     <PvHeader current="sources" />
     <main className="pv-main" id="pv-main">
-      <ListHead title="Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} sources · ${fmt(t.records)} records · ${fmt(t.works)} works${t.date ? ` · data release ${t.date}` : ""}`} />
+      <ListHead title="Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} sources · ${fmt(t.records)} records · ${fmt(t.works)} works${t.date ? ` · data release ${t.date}` : ""}`}>
+        <a className="pv-btn" href={FRAMEWORKS_PATH}>Legal frameworks &amp; Getty/GND IDs</a>
+      </ListHead>
       <div className="pv-body">
         <div className="pv-table">
           {config.error ? <Problem what="the sources" retry={config.retry} /> : !cfg ? <ListSkeleton /> : <>

@@ -12,6 +12,7 @@ import { ReviewPage } from "./find/ReviewPage";
 import { AskPage } from "./find/AskPage";
 import { NetworkPage } from "./find/NetworkPage";
 import { OcrQueuePage } from "./find/OcrQueuePage";
+import { FrameworksPage } from "./find/FrameworksPage";
 import { CaseDrawer } from "./find/CaseDrawer";
 import { fileId } from "./find/recordModel";
 import { PlacePage as PvPlacePage, PlacesPage as PvPlacesPage, SourcesPage as PvSourcesPage, StartPage as PvStartPage } from "./find/Pages";
@@ -79,6 +80,9 @@ export function ProvenanceAtlas() {
       break;
     case "ocr-queue":
       view = <OcrQueuePage key="ocr-queue" />;
+      break;
+    case "frameworks":
+      view = <FrameworksPage key="frameworks" />;
       break;
     case "start":
     default:

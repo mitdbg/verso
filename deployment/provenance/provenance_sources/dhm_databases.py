@@ -119,7 +119,7 @@ CCP_LABELS: dict[str, str] = {
 _TR_PAIR = re.compile(r"(?is)<tr[^>]*>\s*<t[hd][^>]*>(.*?)</t[hd]>\s*<td[^>]*>(.*?)</td>\s*</tr>")
 _DT_DD = re.compile(r"(?is)<dt[^>]*>(.*?)</dt>\s*<dd[^>]*>(.*?)</dd>")
 _DIM_CM = re.compile(r"(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(cm|mm|m)\b", re.I)
-_NORM_NUM = re.compile(r"^0*(\d+(?:/\d+)?)")
+_NORM_NUM = re.compile(r"^0*(\d+(?:[a-zA-Z]|/\d+[a-zA-Z]?)?)")
 
 
 def _clean_html(raw: str) -> str:
@@ -214,6 +214,52 @@ def parse_ccp_page(page: str, *, record_id: str, url: str = "") -> dict[str, Any
     }
 
 
+def _decode_dhm_html(raw_bytes: bytes) -> str:
+    """Decode DHM HTML without silently corrupting umlauts: try UTF-8, then Windows-1252 / Latin-1."""
+    try:
+        return raw_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw_bytes.decode("cp1252", errors="strict")
+
+
+def load_dhm_jsonl_versions(
+    *,
+    database: str,
+    rows: Iterable[Mapping[str, Any]],
+    counts: Optional[collections.Counter] = None,
+) -> Iterator[DocumentVersion]:
+    """Read pre-parsed DHM Linz/CCP JSONL rows into AKMON DocumentVersions."""
+    if database not in ("dhm_linz", "dhm_ccp"):
+        raise ValueError(f"unsupported DHM database {database!r}")
+    counter = counts if counts is not None else collections.Counter()
+    prefix = "dhm-linz" if database == "dhm_linz" else "dhm-ccp"
+    value_name = f"{database}_record"
+    for row in rows:
+        rid = str(row.get("record_id") or row.get("id") or "").strip()
+        if not rid:
+            continue
+        parsed = dict(row)
+        parsed.setdefault("database", database)
+        parsed.setdefault("terms", DHM_TERMS)
+        if parsed.get("linz_no") and not parsed.get("linz_no_norm"):
+            parsed["linz_no_norm"] = normalize_number(parsed["linz_no"])
+        if parsed.get("munich_no") and not parsed.get("munich_no_norm"):
+            parsed["munich_no_norm"] = normalize_number(parsed["munich_no"])
+        issued = str(parsed.get("fetched_at") or "2026-01-01T00:00:00Z")
+        title = str(parsed.get("title_verbatim") or parsed.get("title") or f"{database} {rid}")
+        counter[f"{database}_records"] += 1
+        yield DocumentVersion(
+            entity=f"{prefix}:{rid}",
+            family=database,
+            version=hashlib.sha256(json.dumps(parsed, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16],
+            issued_at=issued,
+            doc_kind=value_name,
+            title=title,
+            blocks=[],
+            values=[DocumentValue(key=f"{prefix}:{rid}", name=value_name, payload=parsed)],
+        )
+
+
 def load_dhm_versions(
     *,
     database: str,
@@ -251,8 +297,10 @@ def load_dhm_versions(
         if row.get("sha256") and digest != row["sha256"]:
             counter[f"{database}_sha_mismatch"] += 1
             continue
-        parsed = parser(raw_bytes.decode("utf-8", errors="replace"), record_id=rid, url=str(row.get("url") or ""))
-        issued = str(row.get("fetched_at") or "2026-01-01T00:00:00Z")
+        parsed = parser(_decode_dhm_html(raw_bytes), record_id=rid, url=str(row.get("url") or ""))
+        issued = str(row.get("fetched_at") or "").strip()
+        if not issued:
+            raise ValueError(f"{database} record {rid!r} is missing fetched_at in {index_path}")
         title = parsed.get("title_verbatim") or f"{database} {rid}"
         counter[f"{database}_records"] += 1
         yield DocumentVersion(

@@ -73,8 +73,11 @@ def clean(text: str) -> str:
 def parse_card(page: str) -> dict[str, Any]:
     """The labelled fields of one card page. A label seen twice, or one not in ``SIMPLE``, goes to
     ``other_fields`` as [label, words], so no field is dropped."""
-    out: dict[str, Any] = {"owners": [], "owner_ids": [], "collections": [], "collection_ids": [],
-                           "transfers": [], "repatriations": []}
+    out: dict[str, Any] = {
+        "owners": [], "owner_ids": [], "owner_entries": [],
+        "collections": [], "collection_ids": [], "collection_entries": [],
+        "transfers": [], "repatriations": [],
+    }
     other: list[list[str]] = []
     for label, cell in _ROW.findall(page):
         key = label.strip().rstrip(":?").strip()
@@ -82,11 +85,15 @@ def parse_card(page: str) -> dict[str, Any]:
             continue
         words = clean(cell)
         if key == "Owner":
+            ids = re.findall(r"ownerid=(\d+)", cell)
             out["owners"].append(words)
-            out["owner_ids"] += re.findall(r"ownerid=(\d+)", cell)
+            out["owner_ids"] += ids
+            out["owner_entries"].append({"label": words, "id": ids[0] if len(ids) == 1 else None, "ids": ids})
         elif key == "Collection":
+            ids = re.findall(r"collectionid=(\d+)", cell)
             out["collections"].append(words)
-            out["collection_ids"] += re.findall(r"collectionid=(\d+)", cell)
+            out["collection_ids"] += ids
+            out["collection_entries"].append({"label": words, "id": ids[0] if len(ids) == 1 else None, "ids": ids})
         elif key == "Transfer place":
             out["transfers"].append({"place": words, "date": None})
         elif key == "Transfer date":

@@ -36,6 +36,7 @@ def build_place_network(
     y1: Optional[int] = None,
     layer: Optional[str] = None,
     kind: Optional[str] = None,
+    focus: Optional[str] = None,
     limit: int = 100,
 ) -> dict[str, Any]:
     """Compute a directed movement network (place -> next place) across provenance stops.
@@ -48,9 +49,9 @@ def build_place_network(
         return {"nodes": [], "edges": [], "summary": {"nodes": 0, "edges": 0, "records": 0}}
 
     if getattr(place_store, "is_pg", False):
-        return place_store.network(y0=y0, y1=y1, layer=layer, kind=kind, limit=limit)  # type: ignore[attr-defined]
+        return place_store.network(y0=y0, y1=y1, layer=layer, kind=kind, focus=focus, limit=limit)  # type: ignore[attr-defined]
 
-    cache_key = (y0, y1, layer or "", kind or "", limit)
+    cache_key = (y0, y1, layer or "", kind or "", focus or "", limit)
     net_cache: dict[tuple[Any, ...], dict[str, Any]] | None = getattr(place_store, "_network_cache", None)
     if net_cache is None:
         net_cache = {}
@@ -78,42 +79,40 @@ def build_place_network(
 
     allowed_ids: set[str] | None = _matching_record_ids(record_store, kind) if kind else None
 
-    clauses = ["status = 'placed'", "place_id is not null"]
-    params: list[Any] = []
-    if layer:
-        clauses.append("layer = ?")
-        params.append(layer)
-    if y0 is not None:
-        clauses.append("(y1 is null or y1 >= ?)")
-        params.append(y0)
-    if y1 is not None:
-        clauses.append("(y0 is null or y0 <= ?)")
-        params.append(y1)
-
-    sql = (
-        "select record_id, place_id "
-        f"from stops where {' and '.join(clauses)} "
-        "order by record_id, step"
-    )
-    rows = pdb.execute(sql, params).fetchall()
+    # Read ALL stops per record in step order so unresolved or filtered-out middle stops
+    # break adjacency instead of fabricating an A -> B edge across an undocumented gap.
+    rows = pdb.execute(
+        "select record_id, status, place_id, layer, y0, y1 from stops order by record_id, step"
+    ).fetchall()
 
     place_records: dict[str, set[str]] = collections.defaultdict(set)
     edge_records: dict[tuple[str, str], list[str]] = collections.defaultdict(list)
-    matched_records = 0
+    matched_records: set[str] = set()
 
     cur_rid: Optional[str] = None
     prev_pid: Optional[str] = None
     for row in rows:
-        rid = row[0]
-        pid = row[1]
+        rid, st, pid, row_layer, ry0, ry1 = row[0], row[1], row[2], row[3], row[4], row[5]
         if allowed_ids is not None and rid not in allowed_ids:
-            continue
-        if pid not in places:
             continue
         if rid != cur_rid:
             cur_rid = rid
             prev_pid = None
-            matched_records += 1
+
+        in_window = (
+            st == "placed"
+            and pid is not None
+            and pid in places
+            and (not layer or row_layer == layer)
+            and (y0 is None or ry1 is None or ry1 >= y0)
+            and (y1 is None or ry0 is None or ry0 <= y1)
+        )
+        if not in_window:
+            # An unresolved or out-of-window stop breaks consecutive adjacency.
+            prev_pid = None
+            continue
+
+        matched_records.add(rid)
         place_records[pid].add(rid)
         if prev_pid is not None and prev_pid != pid:
             edge_records[(prev_pid, pid)].append(rid)
@@ -139,9 +138,16 @@ def build_place_network(
             active_nodes.append(meta)
 
     active_nodes.sort(key=lambda n: (-n["records"], -(n["in_weight"] + n["out_weight"]), n["id"]))
-    kept_nodes = active_nodes[:limit]
-    kept_ids = {n["id"] for n in kept_nodes}
-    kept_edges = [e for e in edges if e["source"] in kept_ids and e["target"] in kept_ids][: limit * 2]
+    if focus:
+        focus_edges = [e for e in edges if e["source"] == focus or e["target"] == focus][: limit * 2]
+        touch_ids = {focus} | {e["source"] for e in focus_edges} | {e["target"] for e in focus_edges}
+        kept_nodes = [n for n in active_nodes if n["id"] in touch_ids]
+        kept_ids = {n["id"] for n in kept_nodes}
+        kept_edges = [e for e in focus_edges if e["source"] in kept_ids and e["target"] in kept_ids]
+    else:
+        kept_nodes = active_nodes[:limit]
+        kept_ids = {n["id"] for n in kept_nodes}
+        kept_edges = [e for e in edges if e["source"] in kept_ids and e["target"] in kept_ids][: limit * 2]
 
     result = {
         "nodes": kept_nodes,
@@ -149,8 +155,8 @@ def build_place_network(
         "summary": {
             "nodes": len(kept_nodes),
             "edges": len(kept_edges),
-            "records": matched_records,
-            "filters": {"y0": y0, "y1": y1, "layer": layer, "kind": kind},
+            "records": len(matched_records),
+            "filters": {"y0": y0, "y1": y1, "layer": layer, "kind": kind, "focus": focus},
         },
     }
     with _CACHE_LOCK:

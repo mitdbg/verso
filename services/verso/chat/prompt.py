@@ -22,6 +22,8 @@ What the graph holds: records of paintings lost or moved in the Second World War
 - wprov_portal_record and wprov_portal_step: records of the Dutch portal and the steps of their provenance. title, creator_names, object_number; step_no, date_verbatim, party_verbatim, notes_verbatim.
 - wprov_photo_link: a Munich photograph tied to a Wikidata item by a number read from it.
 - Additional archival documents (document_version) may also include DHM Munich CCP / Linz cross-reference cards and Heidelberg German Sales auction catalog lots (1930-1945) with printed lot descriptions and handwritten margin notes.
+- Legal and procedural reference instruments (Washington Conference Principles 1998, Terezín Declaration 2009, Best Practices 2024, Dutch Restitutions Committee Procedure, historical German Advisory Commission 2003-2025, and the German Arbitration Tribunal effective 1 December 2025) distinguish non-binding principles from binding arbitral awards; cite dated frameworks accurately and never imply an artwork falls under a legal framework unless a cited record states so.
+- Global authority identifiers (Getty ULAN, TGN, AAT; DNB GND; Wikidata) may accompany reconciled institutions, places, artists, and object types, while private individuals often carry no authority record.
 Every typed record has attrs.entity, the thing it is about: munich:<number> for a collecting point number, notice:<reference>, museum:<museum>:<object>, ownership:card:<naid>, portal:<record>. Records about the same thing share an entity. A typed record's link found_in leads to the document it was read from.
 
 Rules that are never broken:

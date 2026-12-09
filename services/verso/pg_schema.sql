@@ -153,6 +153,162 @@ CREATE TABLE IF NOT EXISTS verso_serve.config_cache (
     value JSONB NOT NULL
 );
 
+-- ---- Source-attributed Actor / Human Trail & Event Claims (MOSAIC Workstream 1) ----
+
+CREATE TABLE IF NOT EXISTS verso_serve.claim_evidence (
+    id TEXT PRIMARY KEY,
+    record_id TEXT NOT NULL,
+    source_family TEXT NOT NULL,
+    source_revision TEXT NOT NULL DEFAULT 'v1',
+    locator TEXT NOT NULL,
+    reader TEXT NOT NULL DEFAULT 'verso-extractor:v1',
+    reading TEXT NOT NULL,
+    reading_sha256 TEXT NOT NULL,
+    graph_public BOOLEAN NOT NULL DEFAULT TRUE,
+    public_excerpt TEXT,
+    UNIQUE (record_id, source_revision, locator, reader, reading_sha256),
+    CHECK (graph_public OR public_excerpt IS NULL)
+);
+
+CREATE TABLE IF NOT EXISTS verso_serve.actors (
+    id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    entity_kind TEXT NOT NULL DEFAULT 'unknown' CHECK (entity_kind IN ('person', 'organization', 'group', 'unknown'))
+);
+
+CREATE TABLE IF NOT EXISTS verso_serve.actor_kinds (
+    actor_id TEXT NOT NULL REFERENCES verso_serve.actors(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('dealer', 'agency', 'collection', 'institution', 'gallery', 'auction_house', 'museum', 'aliu_listed')),
+    evidence_id TEXT NOT NULL REFERENCES verso_serve.claim_evidence(id) ON DELETE CASCADE,
+    PRIMARY KEY (actor_id, kind, evidence_id)
+);
+
+CREATE TABLE IF NOT EXISTS verso_serve.event_claims (
+    id TEXT PRIMARY KEY,
+    evidence_id TEXT NOT NULL REFERENCES verso_serve.claim_evidence(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN (
+        'archival_mention', 'intake', 'transfer', 'purchase', 'seizure', 'consignment',
+        'release', 'repatriation', 'restitution', 'reported_loss', 'decision', 'unknown'
+    )),
+    stance TEXT NOT NULL DEFAULT 'stated' CHECK (stance IN ('stated', 'qualified', 'denied', 'disputed')),
+    duress TEXT NOT NULL DEFAULT 'unstated' CHECK (duress IN ('unstated', 'reported', 'qualified', 'denied', 'disputed')),
+    attributed_to TEXT NOT NULL DEFAULT '',
+    date_words TEXT,
+    y0 INTEGER,
+    y1 INTEGER,
+    source_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS verso_serve.event_subjects (
+    event_id TEXT NOT NULL REFERENCES verso_serve.event_claims(id) ON DELETE CASCADE,
+    subject_key TEXT NOT NULL,
+    evidence_id TEXT NOT NULL REFERENCES verso_serve.claim_evidence(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    unit TEXT NOT NULL DEFAULT 'object' CHECK (unit IN ('object', 'lot', 'group', 'unknown')),
+    quantity_min INTEGER CHECK (quantity_min IS NULL OR quantity_min >= 0),
+    quantity_max INTEGER CHECK (quantity_max IS NULL OR quantity_max >= 0),
+    PRIMARY KEY (event_id, subject_key),
+    CHECK (quantity_min IS NULL OR quantity_max IS NULL OR quantity_min <= quantity_max)
+);
+
+CREATE TABLE IF NOT EXISTS verso_serve.event_parties (
+    id TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL REFERENCES verso_serve.event_claims(id) ON DELETE CASCADE,
+    subject_key TEXT,
+    actor_id TEXT REFERENCES verso_serve.actors(id) ON DELETE CASCADE,
+    place_id TEXT,
+    role TEXT NOT NULL CHECK (role IN (
+        'reported_owner', 'presumed_owner', 'reported_injured_party', 'claimant',
+        'seller', 'buyer', 'consignor', 'intermediary', 'custodian', 'sender', 'recipient',
+        'origin', 'destination', 'site', 'issuing_body', 'collection', 'mentioned', 'unknown'
+    )),
+    written TEXT NOT NULL,
+    stance TEXT NOT NULL DEFAULT 'stated' CHECK (stance IN ('stated', 'qualified', 'denied', 'disputed')),
+    evidence_id TEXT NOT NULL REFERENCES verso_serve.claim_evidence(id) ON DELETE CASCADE,
+    CHECK (actor_id IS NULL OR place_id IS NULL)
+);
+
+-- ---- Global Authority IDs (Getty ULAN/TGN/AAT & DNB GND) & Legal Corpus (MOSAIC Workstream 3) ----
+
+CREATE TABLE IF NOT EXISTS verso_serve.authorities (
+    scheme TEXT NOT NULL CHECK (scheme IN ('ulan', 'tgn', 'aat', 'gnd', 'wikidata')),
+    external_id TEXT NOT NULL,
+    entity_class TEXT NOT NULL CHECK (entity_class IN ('person', 'organization', 'place', 'object_type', 'material', 'concept')),
+    preferred_label TEXT NOT NULL,
+    canonical_uri TEXT NOT NULL,
+    release_id TEXT NOT NULL DEFAULT '',
+    source_uri TEXT NOT NULL DEFAULT '',
+    rights TEXT NOT NULL DEFAULT '',
+    redirect_to TEXT,
+    PRIMARY KEY (scheme, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS verso_serve.authority_labels (
+    scheme TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    language TEXT NOT NULL DEFAULT 'en',
+    label TEXT NOT NULL,
+    normalized_label TEXT NOT NULL,
+    label_kind TEXT NOT NULL DEFAULT 'preferred' CHECK (label_kind IN ('preferred', 'alt', 'historical')),
+    PRIMARY KEY (scheme, external_id, language, normalized_label),
+    FOREIGN KEY (scheme, external_id) REFERENCES verso_serve.authorities(scheme, external_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS verso_serve.authority_links (
+    id TEXT PRIMARY KEY,
+    scheme TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    actor_id TEXT REFERENCES verso_serve.actors(id) ON DELETE CASCADE,
+    place_id TEXT,
+    record_id TEXT,
+    basis TEXT NOT NULL CHECK (basis IN ('source_stated', 'wikidata_crosswalk', 'curated_reference', 'reviewed_suggestion')),
+    evidence_uri TEXT NOT NULL DEFAULT '',
+    review_state TEXT NOT NULL DEFAULT 'verified' CHECK (review_state IN ('verified', 'suggested', 'rejected')),
+    explanation TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (scheme, external_id) REFERENCES verso_serve.authorities(scheme, external_id) ON DELETE CASCADE,
+    CHECK (num_nonnulls(actor_id, place_id, record_id) = 1)
+);
+
+CREATE TABLE IF NOT EXISTS verso_serve.legal_documents (
+    id TEXT PRIMARY KEY,
+    instrument_key TEXT NOT NULL,
+    edition TEXT NOT NULL,
+    language TEXT NOT NULL DEFAULT 'en',
+    title TEXT NOT NULL,
+    issuer TEXT NOT NULL,
+    jurisdiction TEXT NOT NULL,
+    document_kind TEXT NOT NULL CHECK (document_kind IN ('international_principles', 'declaration', 'best_practices', 'commission_procedure', 'arbitration_framework')),
+    legal_effect TEXT NOT NULL CHECK (legal_effect IN ('non_binding_principles', 'advisory_recommendation', 'binding_opinion_by_agreement', 'binding_arbitral_award')),
+    published_on TEXT NOT NULL,
+    effective_from TEXT,
+    effective_to TEXT,
+    source_uri TEXT NOT NULL,
+    content_sha256 TEXT NOT NULL,
+    rights TEXT NOT NULL DEFAULT '',
+    supersedes_id TEXT REFERENCES verso_serve.legal_documents(id),
+    UNIQUE (instrument_key, edition, language)
+);
+
+CREATE TABLE IF NOT EXISTS verso_serve.legal_passages (
+    document_id TEXT NOT NULL REFERENCES verso_serve.legal_documents(id) ON DELETE CASCADE,
+    anchor TEXT NOT NULL,
+    section_label TEXT NOT NULL,
+    heading TEXT NOT NULL,
+    text TEXT NOT NULL,
+    search_vec TSVECTOR,
+    PRIMARY KEY (document_id, anchor)
+);
+
+CREATE TABLE IF NOT EXISTS verso_serve.record_legal_links (
+    record_id TEXT NOT NULL,
+    document_id TEXT NOT NULL,
+    anchor TEXT NOT NULL,
+    relation TEXT NOT NULL CHECK (relation IN ('explicitly_cites', 'case_reference')),
+    evidence_id TEXT NOT NULL,
+    PRIMARY KEY (record_id, document_id, anchor, relation),
+    FOREIGN KEY (document_id, anchor) REFERENCES verso_serve.legal_passages(document_id, anchor) ON DELETE CASCADE
+);
+
 -- ---- verso_app: persistent writable researcher state (no flat JSONL files) ----
 
 CREATE TABLE IF NOT EXISTS verso_app.shortlist (
@@ -219,3 +375,18 @@ CREATE INDEX IF NOT EXISTS idx_vs_works_title_trgm ON verso_serve.works USING GI
 
 CREATE INDEX IF NOT EXISTS idx_vs_findings_check ON verso_serve.findings (check_key);
 CREATE INDEX IF NOT EXISTS idx_vs_findings_search ON verso_serve.findings USING GIN (search_vec);
+
+CREATE INDEX IF NOT EXISTS idx_vs_evidence_record ON verso_serve.claim_evidence (record_id, source_family);
+CREATE INDEX IF NOT EXISTS idx_vs_actors_label_trgm ON verso_serve.actors USING GIN (label gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_vs_events_evidence ON verso_serve.event_claims (evidence_id);
+CREATE INDEX IF NOT EXISTS idx_vs_events_kind ON verso_serve.event_claims (kind);
+CREATE INDEX IF NOT EXISTS idx_vs_parties_actor ON verso_serve.event_parties (actor_id, event_id);
+CREATE INDEX IF NOT EXISTS idx_vs_parties_place ON verso_serve.event_parties (place_id, event_id);
+CREATE INDEX IF NOT EXISTS idx_vs_parties_event ON verso_serve.event_parties (event_id, role);
+
+CREATE INDEX IF NOT EXISTS idx_vs_auth_labels_norm ON verso_serve.authority_labels (scheme, normalized_label);
+CREATE INDEX IF NOT EXISTS idx_vs_auth_links_actor ON verso_serve.authority_links (actor_id) WHERE actor_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_vs_auth_links_place ON verso_serve.authority_links (place_id) WHERE place_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_vs_auth_links_record ON verso_serve.authority_links (record_id) WHERE record_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_vs_legal_passages_search ON verso_serve.legal_passages USING GIN (search_vec);
+CREATE INDEX IF NOT EXISTS idx_vs_record_legal_record ON verso_serve.record_legal_links (record_id);
