@@ -11,7 +11,7 @@ import { changed, countDetail, EMPTY_FIND, filtersSet, findQuery, findUrl, group
 import { COMPARE_MAX, compareProblem, compareUrl, readSelection, toggled, writeSelection } from "./compareModel";
 import { marksOf, share, type MapMark } from "./mapModel";
 import { typeOne } from "./placesModel";
-import { Choice, Empty, FilterButton, Filters, FilterToggle, Foot, ListHead, NamedChoices, Problem, SortHead, Tabs } from "./parts";
+import { Choice, Empty, ExploreSwitch, FilterButton, Filters, FilterToggle, Foot, ListHead, NamedChoices, Problem, SortHead, Tabs } from "./parts";
 import { PvHeader, RECORDS_HINT } from "./PvHeader";
 import { fileUrl, identLabel } from "./recordModel";
 import { NAV_EVENT, navigateTo } from "./router";
@@ -278,12 +278,13 @@ export function FindPage() {
       search={{ q: state.q, what: "records", hint: RECORDS_HINT, onLive: (q, push) => go({ q }, push) }} />
 
     <main className="pv-main" id="pv-main">
-      <ListHead title="Records" detail={answer ? countDetail(answer, cfg?.sources) : undefined}
+      <ListHead title={state.view === "map" ? "Explore · Map" : "Explore"} detail={answer ? countDetail(answer, cfg?.sources) : undefined}
         line={list.error && !answer ? "Couldn’t load results." : !answer ? "Loading…" : headline(answer, answeredQ.current)}>
-        <div className="pv-seg pv-seg-words" role="group" aria-label="View">
-          <button type="button" aria-pressed={state.view === ""} onClick={() => go({ view: "", page: state.page })}>Table</button>
-          <button type="button" aria-pressed={state.view === "map"} onClick={() => go({ view: "map", page: 1 })}>Map</button>
-        </div>
+        <ExploreSwitch
+          current={state.view === "map" ? "map" : "list"}
+          onList={() => go({ view: "", page: state.page })}
+          onMap={() => go({ view: "map", page: 1 })}
+        />
         {state.view === "" && <div className="pv-seg" role="group" aria-label="Density">
           <button type="button" aria-pressed={density === "comfortable"} aria-label="Comfortable" title="Comfortable" onClick={() => pickDensity("comfortable")}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 4h12M2 8h12M2 12h12" /></svg></button>

@@ -118,11 +118,11 @@ export function GlobalTypeahead({
   );
 }
 
-export function PvHeader({ search, noSearch, onFind, onMap, current = "find" }: {
+export function PvHeader({ search, noSearch, onFind, current = "find" }: {
   /** The page's own list to search. Without it the box searches the records with live typeahead. */ search?: PageSearch;
   /** The page has its own box in the page (the start page). */ noSearch?: boolean;
-  /** Records was chosen while already on it. */ onFind?: () => void;
-  /** On Records: show the result in hand as a map without leaving the page. */ onMap?: () => void;
+  /** Explore was chosen while already on it. */ onFind?: () => void;
+  /** Deprecated: kept optional for callers. */ onMap?: () => void;
   /** The section this page belongs to. */ current?: Section;
 }) {
   const live = useLive(search?.q ?? "", search ? search.onLive : NOWHERE);
@@ -185,14 +185,33 @@ export function PvHeader({ search, noSearch, onFind, onMap, current = "find" }: 
         </div>
       )}
       <nav className="pv-nav" aria-label="Verso">
-        <a href={findUrl(EMPTY_FIND)} aria-current={current === "find" ? "page" : undefined} onClick={e => { if (!onFind || !plainClick(e)) return; e.preventDefault(); onFind(); }}>Records</a>
-        <a href="/provenance/review" aria-current={current === "review" ? "page" : undefined}>Review</a>
-        <a href="/provenance/ocr-queue" aria-current={current === "ocr" ? "page" : undefined}>OCR Queue</a>
-        <a href="/provenance/places" aria-current={current === "places" ? "page" : undefined}>Places</a>
-        <a href="/provenance/network" aria-current={current === "network" ? "page" : undefined}>Network</a>
-        <a href="/provenance/sources" aria-current={current === "sources" ? "page" : undefined}>Sources</a>
-        <a href="/provenance/find?view=map" aria-current={current === "map" ? "page" : undefined} onClick={e => { if (!onMap || !plainClick(e)) return; e.preventDefault(); onMap(); }}>Map</a>
-        <a href="/provenance/ask" aria-current={current === "ask" ? "page" : undefined}>Ask</a>
+        <a
+          href={findUrl(EMPTY_FIND)}
+          aria-current={current === "find" || current === "map" || current === "places" || current === "network" ? "page" : undefined}
+          onClick={e => { if (!onFind || !plainClick(e)) return; e.preventDefault(); onFind(); }}
+        >
+          Explore
+        </a>
+        <a
+          href="/provenance/review"
+          aria-current={current === "review" || current === "ocr" ? "page" : undefined}
+        >
+          Triage
+        </a>
+        <a
+          href="/provenance/ask"
+          aria-current={current === "ask" ? "page" : undefined}
+        >
+          Ask
+        </a>
+        <span className="pv-nav-sep" aria-hidden="true" />
+        <a
+          href="/provenance/sources"
+          className="pv-nav-util"
+          aria-current={current === "sources" ? "page" : undefined}
+        >
+          Data
+        </a>
       </nav>
       <button
         type="button"

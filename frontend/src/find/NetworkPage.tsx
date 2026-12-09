@@ -16,7 +16,7 @@ import {
   type NetworkState,
   type PeriodPreset,
 } from "./networkModel";
-import { Empty, Filters, ListHead, ListSkeleton, Problem, Tabs } from "./parts";
+import { Empty, ExploreSwitch, Filters, ListHead, ListSkeleton, Problem, Tabs } from "./parts";
 import { placeUrl, typeOne } from "./placesModel";
 import { PvHeader } from "./PvHeader";
 import { fileUrl } from "./recordModel";
@@ -181,7 +181,7 @@ export function NetworkPage() {
               Human trail (Actors &amp; ERR)
             </button>
           </div>
-          <a className="pv-btn" href="/provenance/find?view=map">Geographic map</a>
+          <ExploreSwitch current="network" />
         </ListHead>
 
         {mode === "actors" ? (
