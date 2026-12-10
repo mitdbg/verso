@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlsplit
 
-from fastapi import Body, FastAPI, HTTPException, Query, Request
+from fastapi import Body, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -38,6 +38,7 @@ from . import network as NET
 from . import ocr_review as OCR
 from . import placemap as PM
 from . import reader as RD
+from . import visual_search as VS
 from . import workbench as W
 from . import workfilter as WF
 from . import works as WK
@@ -1345,13 +1346,96 @@ def create_app(
             headers={"Cache-Control": "no-store"},
         )
 
+    # -- Reverse Image Search ("Search by Photo") --------------------------------------
+
+    vis_images_dir = (finding_settings.root / "images") if finding_settings is not None else None
+    visual_engine = VS.VisualSearchEngine(images_dir=vis_images_dir)
+
+    @app.get("/api/atlas/provenance/visual-search/status")
+    def provenance_visual_search_status() -> JSONResponse:
+        return JSONResponse(visual_engine.status(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/atlas/provenance/visual-search")
+    async def provenance_visual_search(
+        file: UploadFile = File(...),
+        limit: int = Query(18, ge=1, le=40),
+        verify: bool = Query(True),
+    ) -> JSONResponse:
+        st = visual_engine.status()
+        if not st["available"]:
+            raise HTTPException(status_code=503, detail=st.get("reason") or "Visual search is not enabled on this server.")
+        raw = await file.read(VS.MAX_UPLOAD_BYTES + 1)
+        if not raw:
+            raise HTTPException(status_code=400, detail="Uploaded image is empty.")
+        if len(raw) > VS.MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="Uploaded image exceeds the 12 MB size limit.")
+        try:
+            res = visual_engine.search_image(raw, limit=limit, verify_geometry=verify)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            logging.getLogger("uvicorn.error").exception("visual-search failed")
+            raise HTTPException(status_code=500, detail=f"Visual search failed ({type(exc).__name__}).") from exc
+
+        # Enrich with live record metadata (kind_label, canonical title/artist) when available
+        if record_store is not None and record_store.available() and res.get("items"):
+            rids = [it["record_id"] for it in res["items"]]
+            held = record_store.titles(rids)
+            for it in res["items"]:
+                row = held.get(it["record_id"])
+                if row:
+                    it["kind"] = row.get("kind") or it["kind"]
+                    it["kind_label"] = row.get("kind_label") or it["kind"]
+                    it["title"] = row.get("title") or it["title"]
+                    it["artist"] = row.get("artist") or it["artist"]
+        return JSONResponse(res, headers={"Cache-Control": "no-store"})
+
     # -- Provenance Ask (MCP research chat) -------------------------------------------
 
     def cited_records(ids: list[str]) -> dict[str, dict[str, Any]] | None:
         if record_store is None or not record_store.available():
             return None
         from .chat.provenance_ids import WHOLE, file_candidates, term_of
-        candidates = {cited: file_candidates(cited) for cited in ids}
+        candidates: dict[str, list[str]] = {}
+        extra_parts: dict[str, str] = {}
+        stop_ids: list[int] = []
+        claim_ids: list[str] = []
+        for cited in ids:
+            cands = list(file_candidates(cited))
+            if cited.startswith("provrec:"):
+                cands.insert(0, cited.removeprefix("provrec:"))
+            elif cited.startswith("provwork:"):
+                cands.insert(0, cited.removeprefix("provwork:"))
+            elif cited.startswith("provstop:"):
+                raw_s = cited.removeprefix("provstop:")
+                if raw_s.isdigit():
+                    stop_ids.append(int(raw_s))
+                    extra_parts[cited] = "provenance stop"
+            elif cited.startswith("evclaim:"):
+                claim_ids.append(cited.removeprefix("evclaim:"))
+                extra_parts[cited] = "event claim"
+            candidates[cited] = cands
+
+        # Resolve provstop:<id> and evclaim:<id> citations to their parent record dossier page!
+        if pg_db is not None and (stop_ids or claim_ids):
+            with pg_db.pool.connection() as conn:
+                if stop_ids:
+                    for sr in conn.execute(
+                        "SELECT id, record_id FROM verso_serve.stops WHERE id = ANY(%s)",
+                        (stop_ids,),
+                    ).fetchall():
+                        key = f"provstop:{sr['id']}"
+                        if sr["record_id"] and key in candidates:
+                            candidates[key].insert(0, str(sr["record_id"]))
+                if claim_ids:
+                    for cr in conn.execute(
+                        "SELECT event_id, record_id FROM verso_serve.event_claims WHERE event_id = ANY(%s)",
+                        (claim_ids,),
+                    ).fetchall():
+                        key = f"evclaim:{cr['event_id']}"
+                        if cr["record_id"] and key in candidates:
+                            candidates[key].insert(0, str(cr["record_id"]))
+
         held = record_store.titles({c for group in candidates.values() for c in group})
         out: dict[str, dict[str, Any]] = {}
         for cited, group in candidates.items():
@@ -1360,7 +1444,9 @@ def create_app(
                 row = held[file]
                 out[cited] = {"file": file, "title": row["title"], "artist": row["artist"], "kind": row["kind"]}
                 term = term_of(cited)
-                if term is not None and term not in WHOLE:
+                if cited in extra_parts:
+                    out[cited]["part"] = extra_parts[cited]
+                elif term is not None and term not in WHOLE:
                     out[cited]["part"] = term
         return out
 

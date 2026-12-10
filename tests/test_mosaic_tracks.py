@@ -253,3 +253,30 @@ def test_chat_config_provenance_openrouter_provider(monkeypatch) -> None:
     assert cfg.key_vars == ("OPENROUTER_KEY_FILE", "OPENROUTER_API_KEY")
     assert cfg.operators_only is False
     assert cfg.forbidden_tools == ("query",)
+
+
+def test_search_folding_highlighting_and_visual_search_status() -> None:
+    from services.verso.pg_store import _build_work_match, _fold_text, _highlight_snippet, _parse_tsquery
+    from services.verso.visual_search import VisualSearchEngine
+
+    assert _fold_text("Albrecht Dürer — München / Göring / Straßburg") == "albrecht durer — munchen / goring / strassburg"
+    assert _parse_tsquery("Dürer") == _parse_tsquery("Durer") == "durer:*"
+    snip = _highlight_snippet("Acquired via Galerie Karl Haberstock, Berlin, 1941.", ["karl", "haberstock"])
+    assert "\u0002Karl\u0003" in snip and "\u0002Haberstock\u0003" in snip
+
+    m = _build_work_match(
+        {
+            "id": "work:1",
+            "title": "Portrait",
+            "artist": "Unknown",
+            "kind_label": "French notice",
+            "search_actors": "Karl Haberstock ; Jacques Goudstikker",
+            "search_numbers": "mnr 234 MNR00234",
+            "search_provenance": "",
+        },
+        ["haberstock"],
+    )
+    assert m is not None and m["where"] == "Dealer / Actor" and "\u0002Haberstock\u0003" in m["snippet"]
+
+    st = VisualSearchEngine(index_dir=Path("/nonexistent/visual-index")).status()
+    assert st["available"] is False and st["reason"]

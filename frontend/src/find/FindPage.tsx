@@ -300,6 +300,10 @@ export function FindPage() {
         <a className="pv-btn" href={csvHref(query, "works", sort === "rank" && !state.q ? "featured" : sort, state.desc)} download>Export CSV</a>
       </ListHead>
 
+      {answer?.fuzzy && answeredQ.current && (
+        <p className="pv-fuzzy-note">No exact matches for “{answeredQ.current}” — showing closest spelling matches.</p>
+      )}
+
       {/* The row of tabs is there from the start, so the list under it does not move when the kinds arrive. */}
       <Tabs label="Source" tabs={tabs.map(t => ({ key: t.kind, label: t.label, count: t.count }))} current={state.src} all={!answer ? undefined : state.src ? anySource.data?.works.total : total}
         hrefOf={k => findUrl(changed(state, { src: k }))} onPick={k => go({ src: k })} />
