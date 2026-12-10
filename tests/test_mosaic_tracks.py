@@ -234,3 +234,17 @@ def test_extended_open_sources_rijksmuseum_and_smithsonian() -> None:
     assert si_ok is not None and si_ok["record_id"] == "smithsonian:aaa:aaa_knoedler_01"
     assert eos.parse_smithsonian_edan_line({"id": "x", "title": "Resume", "content": {"metadata_usage": {"access": "CC0"}}}, unit="aaa") is None
     assert eos.parse_smithsonian_edan_line({"id": "y", "title": "Knoedler", "content": {"metadata_usage": {"access": "Restricted"}}}, unit="aaa") is None
+
+
+def test_chat_config_provenance_openrouter_provider(monkeypatch) -> None:
+    from services.verso.chat.config import ChatConfig
+
+    monkeypatch.setenv("ATLAS_PROVENANCE_CHAT_PROVIDER", "openrouter")
+    monkeypatch.setenv("ATLAS_PROVENANCE_CHAT_MODEL", "anthropic/claude-sonnet-4.5")
+    monkeypatch.setenv("ATLAS_PROVENANCE_CHAT_OPERATORS_ONLY", "0")
+    cfg = ChatConfig.provenance_from_env()
+    assert cfg.provider == "openrouter"
+    assert cfg.model == "anthropic/claude-sonnet-4.5"
+    assert cfg.key_vars == ("OPENROUTER_KEY_FILE", "OPENROUTER_API_KEY")
+    assert cfg.operators_only is False
+    assert cfg.forbidden_tools == ("query",)
