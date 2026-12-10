@@ -381,8 +381,15 @@ def run_live_suite(
     }
 
 
-def evaluate_openrouter_model(model_id: str, api_key: str, evidence_packets: dict[str, Any]) -> dict[str, Any]:
-    """Evaluate one LLM via OpenRouter across Q1–Q6 evidence packets using deterministic Tier-0/L4 grading."""
+def evaluate_openrouter_model(
+    model_id: str,
+    api_key: str,
+    evidence_packets: dict[str, Any],
+    *,
+    api_url: str = "https://openrouter.ai/api/v1/chat/completions",
+    provider: str = "openrouter",
+) -> dict[str, Any]:
+    """Evaluate one LLM via OpenRouter or OpenAI Chat Completions across Q1–Q6 evidence packets."""
     results: list[dict[str, Any]] = []
     for qid, meta in MOSAIC_QUESTIONS.items():
         pkt = evidence_packets.get(qid) or {}
@@ -402,24 +409,31 @@ def evaluate_openrouter_model(model_id: str, api_key: str, evidence_packets: dic
         )
         t0 = time.monotonic()
         try:
-            payload = {
+            payload: dict[str, Any] = {
                 "model": model_id,
-                "temperature": 0.0,
-                "max_tokens": 900,
                 "messages": [{"role": "user", "content": prompt}],
             }
+            if provider == "openai":
+                payload["max_completion_tokens"] = 1200
+                if not model_id.startswith(("gpt-5", "gpt-6", "o1", "o3", "o4")):
+                    payload["temperature"] = 0.0
+            else:
+                payload["temperature"] = 0.0
+                payload["max_tokens"] = 1200
+            headers = {
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            }
+            if provider == "openrouter":
+                headers["HTTP-Referer"] = "https://github.com/mitdbg/verso"
+                headers["X-Title"] = "Verso MOSAIC Benchmark"
             req = urllib.request.Request(
-                "https://openrouter.ai/api/v1/chat/completions",
+                api_url,
                 data=json.dumps(payload).encode("utf-8"),
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                    "HTTP-Referer": "https://github.com/mitdbg/verso",
-                    "X-Title": "Verso MOSAIC Benchmark",
-                },
+                headers=headers,
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=60) as resp:
+            with urllib.request.urlopen(req, timeout=90) as resp:
                 body = json.loads(resp.read().decode("utf-8", errors="replace"))
             raw = str((((body.get("choices") or [{}])[0].get("message") or {}).get("content")) or "").strip()
             m_json = re.search(r"\{.*\}", raw, re.S)
@@ -446,7 +460,7 @@ def evaluate_openrouter_model(model_id: str, api_key: str, evidence_packets: dic
         except Exception as exc:
             results.append({"question": qid, "passed": False, "detail": f"error: {exc}", "ms": round((time.monotonic() - t0) * 1000, 1)})
     return {
-        "model": model_id,
+        "model": f"{provider}:{model_id}",
         "available": True,
         "passed": sum(1 for r in results if r["passed"]),
         "total": len(results),
@@ -566,6 +580,8 @@ def main() -> None:
     parser.add_argument("--llms", default="", help="Comma-separated CLI LLMs to benchmark (e.g. claude,codex)")
     parser.add_argument("--openrouter-models", default="", help="Comma-separated OpenRouter model IDs to benchmark on Q1-Q6")
     parser.add_argument("--openrouter-key-file", type=Path, default=None, help="Path to OpenRouter API key file")
+    parser.add_argument("--openai-models", default="", help="Comma-separated OpenAI model IDs to benchmark on Q1-Q6")
+    parser.add_argument("--openai-key-file", type=Path, default=None, help="Path to OpenAI API key file")
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--markdown-out", type=Path, default=None)
     parser.add_argument("--fail-on-regression", action="store_true")
@@ -591,6 +607,22 @@ def main() -> None:
             evals.extend(
                 evaluate_openrouter_model(m.strip(), or_key, report["evidence_packets"])
                 for m in args.openrouter_models.split(",")
+                if m.strip()
+            )
+    if args.openai_models.strip():
+        oa_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        if not oa_key and args.openai_key_file and args.openai_key_file.is_file():
+            oa_key = args.openai_key_file.read_text(encoding="utf-8").strip()
+        if oa_key:
+            evals.extend(
+                evaluate_openrouter_model(
+                    m.strip(),
+                    oa_key,
+                    report["evidence_packets"],
+                    api_url="https://api.openai.com/v1/chat/completions",
+                    provider="openai",
+                )
+                for m in args.openai_models.split(",")
                 if m.strip()
             )
     if evals:
