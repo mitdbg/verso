@@ -238,6 +238,11 @@ def test_extended_open_sources_rijksmuseum_and_smithsonian() -> None:
 
 def test_chat_config_provenance_openrouter_provider(monkeypatch) -> None:
     from services.verso.chat.config import ChatConfig
+    from services.verso.chat.prompt import provenance_prompt
+
+    rendered = provenance_prompt("okg:provenance:gen:test", "server info")
+    assert "okg:provenance:gen:test" in rendered
+    assert "provenance_record" in rendered
 
     monkeypatch.setenv("ATLAS_PROVENANCE_CHAT_PROVIDER", "openrouter")
     monkeypatch.setenv("ATLAS_PROVENANCE_CHAT_MODEL", "anthropic/claude-sonnet-4.5")
