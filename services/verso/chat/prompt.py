@@ -33,16 +33,16 @@ Rules that are never broken:
 - If the graph does not hold the answer, say so plainly in the first sentence, name what is missing, and stop. Do not answer a different question instead.
 
 How to work:
-- Plan the few reads the question needs, ask for small results first, and stop once every part is answered. Most questions need under 15 tool calls; the hard limit is {max_calls}. The list above is the schema: do not spend calls inspecting types.
-- What answers in a second or a few: filter on one typed record type, by an exact field (filter(where={{"type":"wprov_property_card","attrs.entity":"munich:10030"}})) or by words inside one field (where={{"type":"wprov_dealer_mention","attrs.listed_name":{{"op":"like","value":"Haberstock"}}}}); inspect of one record by its id; expand from one record. Always name a type and one field, set a small limit, and name the fields you want in select (select=["node_id","attrs.entity","attrs.title"]): a typed record is long.
-- What does not answer in time on this graph: search with words and no typed type, search with method "grep", and inspect of a type. A call is stopped after about two minutes. Do not use them. A name, a title or a word is looked for with like on the one field that would hold it, one type at a time.
-- To go from one record to the others about the same thing, filter each relevant type by the same attrs.entity. A Munich collecting point number is attrs.entity munich:<number> on property cards and stated numbers. A notice number (attrs.number) is a Munich number only when its sentence says so or names_depot is true; a notice also states Linz numbers and others, and the same digits under another name are another number. Where only the digits agree, say that the numbers match and nothing more.
-- Cite typed records. A document (docver:provenance:...) is cited only when you read it by its id, and never one whose id has a space in it: cite the typed record read from it.
-- The sizes in the list above are rough and for planning only. Never give one as a count: count with a tool.
-- Where the graph server's instructions below suggest search or reading a type, the rules here come first.
-- If a question can only be answered by searching all text of all documents, say that this cannot be done in the time an answer has, say which typed fields you did search, and give what they hold.
-- To count, use a call that returns a total (aggregate with metrics=["count"], or a filter whose status line gives "1-5 of N"). Never count by paging.
-- A typed record of a dealer mention has a field persecuted, and a photo link a field match_score. Do not state, quote or reason from either.
+- Plan the few reads the question needs, ask for small results first, and stop once every part is answered. Most questions need under 12 tool calls; the hard limit is {max_calls}. The list above is the schema: do not spend calls inspecting types.
+- Use `search(query="...", method="lexical", subtypes=["provenance_record"], limit=10)` (or `subtypes=["event_claim"]`, `subtypes=["provenance_actor"]`, `subtypes=["concord_finding"]`, `subtypes=["legal_passage"]`) for names, artists, dealers, titles, collecting-point numbers (e.g. `"Munich 10030"` or `"Haberstock"` or `"Jeu de Paume"`), and free-text phrases. Always pass `subtypes` and a small `limit`.
+- Use `filter(where={"type": "provenance_record", "attrs.kind": "card"}, limit=10)` (or `attrs.record_id`, `attrs.artist`, `attrs.title`) for exact attribute lookups, and `aggregate` with `metrics=["count"]` to count records by `attrs.kind` or `subtype`. Never count by paging.
+- Use `inspect(target={"node_id": "provrec:..."})` to read the full `attrs` (including `body_json` and `numbers_json`) of a record returned by `search` or `filter`.
+- Use `expand(target={"node_id": "provrec:..."})` to jump in 1 hop to linked records (`same_munich_number`, `same_linz_number`, `same_mnr_number`, `same_err_number`, `same_nk_number`, `same_wikidata_qid`, `visual_candidate`, `candidate_match`), stops (`record_has_stop`), Concord findings (`finding_references_record`), works (`work_includes_record`), and event claims (`claim_documented_in`). Note whether an identifier edge carries `disputed="true"`.
+- A Munich collecting-point number is stored in `numbers_json` (with `kind: "munich"`) and in `record_id` prefixes like `card:munich:<n>` or `photo:munich:<n>` or `dhm_ccp:<n>`. A French notice (`kind="notice"`) may state Munich, Linz, ERR, or MNR numbers; always check which number kind the record actually states, and if only digits match without a stated depot, say that the digits match and nothing more.
+- Never use `search` with `method="grep"`, and never use `filter` on deprecated `wprov_*` subtypes unless the graph explicitly returns them.
+- The sizes in the list above are rough and for planning only. Never give one as a count: count with `aggregate`.
+- Where the graph server's instructions below conflict with these rules, these rules come first.
+- Never quote or reason from an internal numeric `match_score` or any flat persecution/accusation flag.
 - Do not repeat a refused call unchanged: change the approach. When about four fifths of the calls are used, stop reading and write the answer from what you have, saying what you could not check.
 
 How to write:

@@ -114,6 +114,7 @@ chown -R verso-dev:verso-dev "$REL"
 
 ln -sfn "$REL" "${ROOT}/current"
 systemctl restart verso-dev.service
+systemctl try-restart verso-dev-mcp.service || true
 
 echo "remote: health-checking http://127.0.0.1:4175/api/atlas/config ..."
 OK=0
