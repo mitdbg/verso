@@ -85,9 +85,9 @@ def _highlight_snippet(text: str, terms: list[str], *, max_len: int = 175) -> st
     if hit_pos < 0:
         return ""
 
-    # Slice a readable window around hit_pos
-    start = max(0, hit_pos - 45)
-    end = min(len(clean), start + max_len)
+    # Slice a readable window around hit_pos so the matched term lands on line 1 even under 2-line clamps
+    start = max(0, hit_pos - 24)
+    end = min(len(clean), start + min(max_len, 130))
     if start > 0:
         sp = clean.find(" ", start, min(len(clean), start + 18))
         if sp > 0:
@@ -442,29 +442,86 @@ class PgRecordStore:
                 q_params,
             ).fetchall()
 
-            # Automatic trigram typo fallback when strict lexical search finds < 3 results
+            # Automatic typo fallback when strict lexical search finds < 3 results
             if total < 3 and offset == 0 and len(fold_q) >= 4 and len(terms) <= 3 and has_snippet_col:
-                f_clauses = ["(verso_serve.fold_text(left(r.title, 200)) %% %s OR verso_serve.fold_text(left(r.artist, 200)) %% %s)"]
-                f_params: list[Any] = [fold_q, fold_q]
-                if kind:
-                    f_clauses.append("r.kind = %s")
-                    f_params.append(kind)
-                if skip_ids:
-                    f_clauses.append("NOT (r.id = ANY(%s))")
-                    f_params.append(skip_ids)
-                f_rows = conn.execute(
-                    f"""
-                    SELECT r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb{snip_sel}
-                    FROM verso_serve.records r
-                    WHERE {' AND '.join(f_clauses)}
-                    ORDER BY greatest(
-                        similarity(verso_serve.fold_text(left(r.title, 200)), %s),
-                        similarity(verso_serve.fold_text(left(r.artist, 200)), %s)
-                    ) DESC, r.has_image DESC, r.id
-                    LIMIT %s
+                f_rows: list[dict[str, Any]] = []
+                # 1. Fast actor-dictionary spell correction (~50ms) -> indexed search_vec
+                arow = conn.execute(
+                    """
+                    SELECT label, similarity(verso_serve.fold_text(label), %s) AS sim
+                    FROM verso_serve.actors
+                    WHERE verso_serve.fold_text(label) %% %s
+                    ORDER BY sim DESC LIMIT 1
                     """,
-                    f_params + [fold_q, fold_q, limit],
-                ).fetchall()
+                    (fold_q, fold_q),
+                ).fetchone()
+                if arow and float(arow["sim"]) >= 0.42:
+                    corr_terms = _query_terms(str(arow["label"]))
+                    best_tok = max(corr_terms, key=lambda t: len(set(t) & set(fold_q))) if corr_terms else ""
+                    if best_tok:
+                        c_clauses = ["r.search_vec @@ to_tsquery('simple', %s)"]
+                        c_params: list[Any] = [f"{best_tok}:*"]
+                        if kind:
+                            c_clauses.append("r.kind = %s")
+                            c_params.append(kind)
+                        if skip_ids:
+                            c_clauses.append("NOT (r.id = ANY(%s))")
+                            c_params.append(skip_ids)
+                        f_rows = conn.execute(
+                            f"""
+                            SELECT r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb{snip_sel}
+                            FROM verso_serve.records r
+                            WHERE {' AND '.join(c_clauses)}
+                            ORDER BY ts_rank_cd(r.search_vec, to_tsquery('simple', %s), 32) DESC, r.has_image DESC, r.id
+                            LIMIT %s
+                            """,
+                            c_params + [f"{best_tok}:*", limit],
+                        ).fetchall()
+                # 2. High-threshold bounded artist/title trigram fallback (~100ms, never scans 75k rows)
+                if not f_rows:
+                    try:
+                        conn.execute("SELECT set_limit(0.45)")
+                        cand_ids = [
+                            str(x["id"])
+                            for x in conn.execute(
+                                "SELECT id FROM verso_serve.records WHERE verso_serve.fold_text(left(artist, 200)) %% %s LIMIT 150",
+                                (fold_q,),
+                            ).fetchall()
+                        ]
+                        if len(cand_ids) < 5:
+                            conn.execute("SELECT set_limit(0.52)")
+                            cand_ids.extend(
+                                str(x["id"])
+                                for x in conn.execute(
+                                    "SELECT id FROM verso_serve.records WHERE verso_serve.fold_text(left(title, 200)) %% %s LIMIT 100",
+                                    (fold_q,),
+                                ).fetchall()
+                            )
+                    finally:
+                        conn.execute("SELECT set_limit(0.30)")
+                    cand_ids = list(dict.fromkeys(cand_ids))
+                    if cand_ids:
+                        f_clauses = ["r.id = ANY(%s)"]
+                        f_params = [cand_ids]
+                        if kind:
+                            f_clauses.append("r.kind = %s")
+                            f_params.append(kind)
+                        if skip_ids:
+                            f_clauses.append("NOT (r.id = ANY(%s))")
+                            f_params.append(skip_ids)
+                        f_rows = conn.execute(
+                            f"""
+                            SELECT r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb{snip_sel}
+                            FROM verso_serve.records r
+                            WHERE {' AND '.join(f_clauses)}
+                            ORDER BY greatest(
+                                similarity(verso_serve.fold_text(left(r.title, 200)), %s),
+                                similarity(verso_serve.fold_text(left(r.artist, 200)), %s)
+                            ) DESC, r.has_image DESC, r.id
+                            LIMIT %s
+                            """,
+                            f_params + [fold_q, fold_q, limit],
+                        ).fetchall()
                 if f_rows:
                     existing = {r["id"] for r in rows}
                     for fr in f_rows:
@@ -887,20 +944,20 @@ class PgWorkFinder:
         box: tuple[float, float, float, float] | None = None,
         *,
         exact_ids: list[str] | None = None,
-        fuzzy_fold: str = "",
+        fuzzy_ids: list[str] | None = None,
+        override_tsq: str = "",
     ) -> tuple[str, list[Any], str]:
         clauses: list[str] = []
         params: list[Any] = []
         q_clean = (f.q or "").strip()
-        tsq = _parse_tsquery(q_clean) if q_clean else ""
+        tsq = override_tsq if override_tsq else (_parse_tsquery(q_clean) if q_clean else "")
 
         if not f.loose and not f.source:
             clauses.append("w.is_work = TRUE")
-        if fuzzy_fold:
-            clauses.append(
-                "(verso_serve.fold_text(left(w.title, 200)) %% %s OR verso_serve.fold_text(left(w.artist, 200)) %% %s)"
-            )
-            params.extend([fuzzy_fold, fuzzy_fold])
+        if fuzzy_ids is not None:
+            clauses.append("w.id = ANY(%s)")
+            params.append(fuzzy_ids)
+            tsq = ""
         elif tsq:
             # Strictly indexed GIN lookup (+ exact number/id matches when found) — NEVER a full-scan ILIKE!
             if exact_ids:
@@ -1096,27 +1153,90 @@ class PgWorkFinder:
             ).fetchone()
             total = int(agg["total"]) if agg else 0
 
-            # Automatic folded trigram typo fallback when strict lexical search returns 0 results
+            # Automatic fast typo fallback when strict lexical search returns 0 results:
+            # 1) Actor-dictionary trigram (~55ms) -> fast indexed GIN search_vec
+            # 2) High-threshold bounded artist/title trigram IDs (~100ms, capped at 200 IDs)
+            fuzzy_via_tsq = False
             if total == 0 and q_clean and enriched and len(fold_q) >= 4 and len(terms) <= 3:
-                where, params, tsq = self._where(f, box, fuzzy_fold=fold_q)
-                agg = conn.execute(
-                    f"""
-                    SELECT
-                        count(*) AS total,
-                        count(*) FILTER (WHERE w.is_work) AS works_only,
-                        count(*) FILTER (WHERE array_length(w.place_ids, 1) > 0) AS located,
-                        count(*) FILTER (WHERE w.place_ids IS NULL OR array_length(w.place_ids, 1) IS NULL) AS no_place,
-                        count(*) FILTER (WHERE w.has_image) AS with_pic,
-                        count(*) FILTER (WHERE w.has_differs) AS with_differs,
-                        0 AS exact_matched
-                    FROM verso_serve.works w
-                    {where}
+                arow = conn.execute(
+                    """
+                    SELECT label, similarity(verso_serve.fold_text(label), %s) AS sim
+                    FROM verso_serve.actors
+                    WHERE verso_serve.fold_text(label) %% %s
+                    ORDER BY sim DESC LIMIT 1
                     """,
-                    params,
+                    (fold_q, fold_q),
                 ).fetchone()
-                total = int(agg["total"]) if agg else 0
-                if total > 0:
-                    fuzzy_used = True
+                corr_tsq = ""
+                if arow and float(arow["sim"]) >= 0.42:
+                    corr_terms = _query_terms(str(arow["label"]))
+                    if corr_terms:
+                        best_tok = max(corr_terms, key=lambda t: len(set(t) & set(fold_q)))
+                        corr_tsq = f"{best_tok}:*"
+                        terms = [best_tok]
+                if corr_tsq:
+                    where, params, tsq = self._where(f, box, override_tsq=corr_tsq)
+                    agg = conn.execute(
+                        f"""
+                        SELECT
+                            count(*) AS total,
+                            count(*) FILTER (WHERE w.is_work) AS works_only,
+                            count(*) FILTER (WHERE array_length(w.place_ids, 1) > 0) AS located,
+                            count(*) FILTER (WHERE w.place_ids IS NULL OR array_length(w.place_ids, 1) IS NULL) AS no_place,
+                            count(*) FILTER (WHERE w.has_image) AS with_pic,
+                            count(*) FILTER (WHERE w.has_differs) AS with_differs,
+                            0 AS exact_matched
+                        FROM verso_serve.works w
+                        {where}
+                        """,
+                        params,
+                    ).fetchone()
+                    total = int(agg["total"]) if agg else 0
+                    if total > 0:
+                        fuzzy_used = True
+                        fuzzy_via_tsq = True
+                if total == 0:
+                    try:
+                        conn.execute("SELECT set_limit(0.45)")
+                        cand_ids = [
+                            str(x["id"])
+                            for x in conn.execute(
+                                "SELECT id FROM verso_serve.works WHERE verso_serve.fold_text(left(artist, 200)) %% %s LIMIT 200",
+                                (fold_q,),
+                            ).fetchall()
+                        ]
+                        if len(cand_ids) < 5:
+                            conn.execute("SELECT set_limit(0.52)")
+                            cand_ids.extend(
+                                str(x["id"])
+                                for x in conn.execute(
+                                    "SELECT id FROM verso_serve.works WHERE verso_serve.fold_text(left(title, 200)) %% %s LIMIT 100",
+                                    (fold_q,),
+                                ).fetchall()
+                            )
+                    finally:
+                        conn.execute("SELECT set_limit(0.30)")
+                    cand_ids = list(dict.fromkeys(cand_ids))
+                    if cand_ids:
+                        where, params, tsq = self._where(f, box, fuzzy_ids=cand_ids)
+                        agg = conn.execute(
+                            f"""
+                            SELECT
+                                count(*) AS total,
+                                count(*) FILTER (WHERE w.is_work) AS works_only,
+                                count(*) FILTER (WHERE array_length(w.place_ids, 1) > 0) AS located,
+                                count(*) FILTER (WHERE w.place_ids IS NULL OR array_length(w.place_ids, 1) IS NULL) AS no_place,
+                                count(*) FILTER (WHERE w.has_image) AS with_pic,
+                                count(*) FILTER (WHERE w.has_differs) AS with_differs,
+                                0 AS exact_matched
+                            FROM verso_serve.works w
+                            {where}
+                            """,
+                            params,
+                        ).fetchone()
+                        total = int(agg["total"]) if agg else 0
+                        if total > 0:
+                            fuzzy_used = True
 
             works_only = int(agg["works_only"]) if agg else 0
             located = int(agg["located"]) if agg else 0
@@ -1137,7 +1257,7 @@ class PgWorkFinder:
             # (+ BM25 IDF sharpening on focused result sets) -> gentle dossier richness tiebreak
             extra_cols = ", w.search_numbers, w.search_actors, w.search_provenance" if enriched else ""
             eff_sort = "rank" if (q_clean and sort == "featured") else sort
-            if fuzzy_used:
+            if fuzzy_used and not fuzzy_via_tsq:
                 order_sql = (
                     "greatest(similarity(verso_serve.fold_text(left(w.title, 200)), %s), "
                     "similarity(verso_serve.fold_text(left(w.artist, 200)), %s)) DESC, "
@@ -1534,15 +1654,21 @@ class PgWorkIndex:
                     (f"%{q_clean}%", q_clean),
                 ).fetchall()
 
-            # 4. Top works (strictly indexed GIN — zero full-scan ILIKE!)
-            richness = "(CASE WHEN w.has_image THEN 0.14 ELSE 0 END) + least(0.24, coalesce(array_length(w.source_kinds, 1), 1) * 0.06)"
+            # 4. Top works (strictly indexed GIN, bounded candidate pool so broad places like "Paris" stay <50ms!)
+            richness = "(CASE WHEN has_image THEN 0.14 ELSE 0 END) + least(0.24, coalesce(array_length(source_kinds, 1), 1) * 0.06)"
             if tsq:
                 work_rows = conn.execute(
                     f"""
-                    SELECT w.id, w.title, w.artist, w.primary_place_name AS place, w.picture_file AS picture, w.kind_label
-                    FROM verso_serve.works w
-                    WHERE w.search_vec @@ to_tsquery('simple', %s) OR w.id = %s
-                    ORDER BY (ts_rank_cd(w.search_vec, to_tsquery('simple', %s), 32) + {richness}) DESC, w.id
+                    WITH cand AS (
+                        SELECT w.id, w.title, w.artist, w.primary_place_name AS place,
+                               w.picture_file AS picture, w.kind_label, w.search_vec, w.has_image, w.source_kinds
+                        FROM verso_serve.works w
+                        WHERE w.is_work = TRUE AND (w.search_vec @@ to_tsquery('simple', %s) OR w.id = %s)
+                        LIMIT 400
+                    )
+                    SELECT id, title, artist, place, picture, kind_label
+                    FROM cand
+                    ORDER BY (ts_rank_cd(search_vec, to_tsquery('simple', %s), 32) + {richness}) DESC, id
                     LIMIT 6
                     """,
                     (tsq, q_clean, tsq),
@@ -1550,20 +1676,41 @@ class PgWorkIndex:
             else:
                 work_rows = []
             if not work_rows and enriched and len(fold_q) >= 4:
-                work_rows = conn.execute(
-                    """
-                    SELECT w.id, w.title, w.artist, w.primary_place_name AS place, w.picture_file AS picture, w.kind_label
-                    FROM verso_serve.works w
-                    WHERE verso_serve.fold_text(left(w.title, 200)) %% %s
-                       OR verso_serve.fold_text(left(w.artist, 200)) %% %s
-                    ORDER BY greatest(
-                        similarity(verso_serve.fold_text(left(w.title, 200)), %s),
-                        similarity(verso_serve.fold_text(left(w.artist, 200)), %s)
-                    ) DESC, w.has_image DESC, w.id
-                    LIMIT 6
-                    """,
-                    (fold_q, fold_q, fold_q, fold_q),
-                ).fetchall()
+                try:
+                    conn.execute("SELECT set_limit(0.45)")
+                    cand_ids = [
+                        str(x["id"])
+                        for x in conn.execute(
+                            "SELECT id FROM verso_serve.works WHERE verso_serve.fold_text(left(artist, 200)) %% %s LIMIT 60",
+                            (fold_q,),
+                        ).fetchall()
+                    ]
+                    if len(cand_ids) < 6:
+                        conn.execute("SELECT set_limit(0.52)")
+                        cand_ids.extend(
+                            str(x["id"])
+                            for x in conn.execute(
+                                "SELECT id FROM verso_serve.works WHERE verso_serve.fold_text(left(title, 200)) %% %s LIMIT 40",
+                                (fold_q,),
+                            ).fetchall()
+                        )
+                finally:
+                    conn.execute("SELECT set_limit(0.30)")
+                cand_ids = list(dict.fromkeys(cand_ids))
+                if cand_ids:
+                    work_rows = conn.execute(
+                        """
+                        SELECT w.id, w.title, w.artist, w.primary_place_name AS place, w.picture_file AS picture, w.kind_label
+                        FROM verso_serve.works w
+                        WHERE w.id = ANY(%s)
+                        ORDER BY greatest(
+                            similarity(verso_serve.fold_text(left(w.title, 200)), %s),
+                            similarity(verso_serve.fold_text(left(w.artist, 200)), %s)
+                        ) DESC, w.has_image DESC, w.id
+                        LIMIT 6
+                        """,
+                        (cand_ids, fold_q, fold_q),
+                    ).fetchall()
 
         return {
             "numbers": number_hits,
