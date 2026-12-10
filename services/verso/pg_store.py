@@ -1654,15 +1654,21 @@ class PgWorkIndex:
                     (f"%{q_clean}%", q_clean),
                 ).fetchall()
 
-            # 4. Top works (strictly indexed GIN — zero full-scan ILIKE!)
-            richness = "(CASE WHEN w.has_image THEN 0.14 ELSE 0 END) + least(0.24, coalesce(array_length(w.source_kinds, 1), 1) * 0.06)"
+            # 4. Top works (strictly indexed GIN, bounded candidate pool so broad places like "Paris" stay <50ms!)
+            richness = "(CASE WHEN has_image THEN 0.14 ELSE 0 END) + least(0.24, coalesce(array_length(source_kinds, 1), 1) * 0.06)"
             if tsq:
                 work_rows = conn.execute(
                     f"""
-                    SELECT w.id, w.title, w.artist, w.primary_place_name AS place, w.picture_file AS picture, w.kind_label
-                    FROM verso_serve.works w
-                    WHERE w.search_vec @@ to_tsquery('simple', %s) OR w.id = %s
-                    ORDER BY (ts_rank_cd(w.search_vec, to_tsquery('simple', %s), 32) + {richness}) DESC, w.id
+                    WITH cand AS (
+                        SELECT w.id, w.title, w.artist, w.primary_place_name AS place,
+                               w.picture_file AS picture, w.kind_label, w.search_vec, w.has_image, w.source_kinds
+                        FROM verso_serve.works w
+                        WHERE w.is_work = TRUE AND (w.search_vec @@ to_tsquery('simple', %s) OR w.id = %s)
+                        LIMIT 400
+                    )
+                    SELECT id, title, artist, place, picture, kind_label
+                    FROM cand
+                    ORDER BY (ts_rank_cd(search_vec, to_tsquery('simple', %s), 32) + {richness}) DESC, id
                     LIMIT 6
                     """,
                     (tsq, q_clean, tsq),
