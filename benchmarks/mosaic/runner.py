@@ -341,7 +341,12 @@ def evaluate_grounded_response(
     status = response.get("answer_status")
     prose = str(response.get("narrative") or "")
     claims = response.get("claims") or []
-    cited_in_prose = set(CITE_RE.findall(prose))
+    cited_in_prose: set[str] = set()
+    for raw_cite in CITE_RE.findall(prose):
+        for part in re.split(r"[;,]\s*", raw_cite.strip()):
+            tok = part.strip()
+            if tok:
+                cited_in_prose.add(tok)
 
     if expect_abstain:
         if status not in ("abstain", "partial_abstain"):

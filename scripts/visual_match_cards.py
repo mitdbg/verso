@@ -58,9 +58,11 @@ class IndexedTar:
 def detect_card_photo_crops(raw_bytes: bytes, *, max_crops: int = 2) -> list[tuple[int, int, int, int]]:
     """Detect pasted artwork photograph regions inside a scanned NARA property card.
 
-    Property cards have bright paper + high-frequency typed text lines, whereas pasted
-    artwork photographs are continuous-tone darker/midtone rectangular regions with high
-    interior grayscale entropy and lower bright-white paper fraction.
+    Property cards (Munich CCP & Wiesbaden CCP) have uniform gray/sepia card paper plus
+    thin typewriter text, surrounded by either a dark microfilm frame or a white scanner
+    margin. Pasted artwork photographs live in the right-hand PHOTO box and appear as
+    compact, continuous-tone regions significantly darker than the card's own paper
+    brightness (card-relative thresholding handles both dark microfilm and bright scans).
     """
     arr = np.frombuffer(raw_bytes, np.uint8)
     gray = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
@@ -75,13 +77,29 @@ def detect_card_photo_crops(raw_bytes: bytes, *, max_crops: int = 2) -> list[tup
     small = cv2.resize(gray, (sw, sh), interpolation=cv2.INTER_AREA) if scale < 1.0 else gray
     img_area = float(sw * sh)
 
-    # Dark/midtone connected regions distinguish pasted photographs from white paper + sparse ink text
-    blur = cv2.GaussianBlur(small, (5, 5), 0)
-    # Photo pixels are typically darker than bright card paper (< 175) and continuous across area
-    dark_mask = (blur < 175).astype(np.uint8) * 255
-    # Open slightly to dissolve thin typewriter text lines & table rulings, then close to solidify photos
+    # Estimate this specific card's paper brightness from its strict central-left interior
+    # (never touches the top declassification strip, outer black microfilm frame, or white Wiesbaden scanner margin)
+    interior = small[int(sh * 0.38) : int(sh * 0.68), int(sw * 0.18) : int(sw * 0.60)]
+    if interior.size < 64:
+        return []
+    paper = float(np.percentile(interior, 55))
+    if paper < 90.0:
+        return []
+
+    # Restrict search to the right-half card body (where PHOTO box lives on Munich & Wiesbaden cards),
+    # excluding the outer 2% scanner border and top 25% header/declassification area.
+    rx0, rx1 = int(sw * 0.56), int(sw * 0.985)
+    ry0, ry1 = int(sh * 0.28), int(sh * 0.84)
+    sub = small[ry0:ry1, rx0:rx1]
+    if sub.size < 64:
+        return []
+
+    blur = cv2.GaussianBlur(sub, (5, 5), 0)
+    dark_thresh = max(30.0, paper - 32.0)
+    dark_mask = (blur < dark_thresh).astype(np.uint8) * 255
+    # Open dissolves thin typewriter characters and printed form borders; close solidifies photo interior
     k_open = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
-    k_close = cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11))
+    k_close = cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9))
     cleaned = cv2.morphologyEx(dark_mask, cv2.MORPH_OPEN, k_open, iterations=1)
     cleaned = cv2.morphologyEx(cleaned, cv2.MORPH_CLOSE, k_close, iterations=2)
 
@@ -89,38 +107,41 @@ def detect_card_photo_crops(raw_bytes: bytes, *, max_crops: int = 2) -> list[tup
     cands: list[tuple[float, tuple[int, int, int, int]]] = []
     for cnt in contours:
         x, y, w, h = cv2.boundingRect(cnt)
+        # Reject dark border bleed touching the outer right edge of the sub-window with huge height
+        if (x + w) >= (rx1 - rx0 - 2) and h > int((ry1 - ry0) * 0.78):
+            continue
+        if w < 28 or h < 28:
+            continue
         area = float(w * h)
         frac = area / img_area
-        # Pasted card photos typically occupy 5% to 55% of the card scan
-        if frac < 0.05 or frac > 0.58:
+        # Wiesbaden pasted thumbnails are ~1% of scan area; Munich pasted photos up to ~25%
+        if frac < 0.007 or frac > 0.32:
             continue
         aspect = w / float(max(h, 1))
-        if aspect < 0.35 or aspect > 2.8:
-            continue
-        # Reject top microfilm header bars and thin border strips
-        if y < int(sh * 0.06) and h < int(sh * 0.16):
+        if aspect < 0.38 or aspect > 2.6:
             continue
         c_area = cv2.contourArea(cnt)
         fill_ratio = c_area / max(area, 1.0)
-        if fill_ratio < 0.52:
+        if fill_ratio < 0.55:
             continue
-        roi = small[y : y + h, x : x + w]
+        roi = sub[y : y + h, x : x + w]
         std = float(np.std(roi))
         mean_v = float(np.mean(roi))
-        # Reject solid black borders (low std) or washed-out paper (high mean)
-        if std < 20.0 or mean_v > 185.0 or mean_v < 18.0:
+        # Must have genuine photographic tonal variation and be darker than the card paper
+        if std < 22.0 or mean_v > (paper - 22.0) or mean_v < 15.0:
             continue
-        # Reject bimodal black/white text blocks (require genuine midtone pixels 45..175 >= 35%)
-        midtone_frac = float(np.mean((roi >= 45) & (roi <= 175)))
-        if midtone_frac < 0.32:
+        # Require substantial non-saturated midtone content (rejects solid black borders / stamps)
+        mid_frac = float(np.mean((roi >= 25) & (roi <= (paper - 18.0))))
+        if mid_frac < 0.35:
             continue
+        gx0, gy0 = rx0 + x, ry0 + y
         bx = (
-            int(x / scale),
-            int(y / scale),
-            min(orig_w, int((x + w) / scale)),
-            min(orig_h, int((y + h) / scale)),
+            int(gx0 / scale),
+            int(gy0 / scale),
+            min(orig_w, int((gx0 + w) / scale)),
+            min(orig_h, int((gy0 + h) / scale)),
         )
-        cands.append((frac * midtone_frac * fill_ratio, bx))
+        cands.append((frac * std * fill_ratio, bx))
 
     cands.sort(key=lambda t: t[0], reverse=True)
     return [b for _s, b in cands[:max_crops]]
