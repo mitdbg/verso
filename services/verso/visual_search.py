@@ -16,6 +16,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -66,6 +67,12 @@ class VisualSearchEngine:
             and (self.index_dir / "meta.json").is_file()
         )
 
+    def _ensure_pylib(self) -> None:
+        extra = os.environ.get("VERSO_VISUAL_PYLIB", "").strip()
+        if extra and os.path.isdir(extra) and extra not in sys.path:
+            # Append (never prepend) so venv core libraries (anyio/httpx/pydantic) are never shadowed.
+            sys.path.append(extra)
+
     def _check_runtime(self) -> tuple[bool, str]:
         if self._runtime_checked:
             return self._runtime_ok, self._runtime_reason
@@ -74,6 +81,7 @@ class VisualSearchEngine:
             self._runtime_ok = False
             self._runtime_reason = "Visual search index is not configured on this server."
             return False, self._runtime_reason
+        self._ensure_pylib()
         try:
             import PIL.Image  # noqa: F401
             import torch  # noqa: F401

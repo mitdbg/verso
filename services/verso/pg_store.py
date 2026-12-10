@@ -50,11 +50,22 @@ def _query_terms(q: str) -> list[str]:
 
 
 def _parse_tsquery(q: str) -> str:
-    """Turn free text into a safe accent-folded prefix-matching simple tsquery string."""
+    """Turn free text into a safe accent-folded simple tsquery string.
+
+    Short 1-2 character connector words (e.g. 'de', 'of', 'la', 'du') are matched
+    exactly so multi-word queries like 'Jeu de Paume' do not scan every 'de*' lexeme.
+    """
     tokens = _query_terms(q)
     if not tokens:
         return ""
-    return " & ".join(f"{t}:*" for t in tokens)
+    last_i = len(tokens) - 1
+    parts: list[str] = []
+    for i, t in enumerate(tokens):
+        if len(t) >= 3 or (i == last_i and len(tokens) == 1 and len(t) >= 2):
+            parts.append(f"{t}:*")
+        else:
+            parts.append(t)
+    return " & ".join(parts)
 
 
 def _highlight_snippet(text: str, terms: list[str], *, max_len: int = 175) -> str:
@@ -950,30 +961,30 @@ class PgWorkFinder:
             return []
         wanted = W.parse_query(q_clean)
         ids: list[str] = []
-        # 1. Exact work or record ID
+        # 1. Exact work or record ID (indexed via works_pkey + idx_vs_works_record_ids)
         direct = conn.execute(
             "SELECT id FROM verso_serve.works WHERE id = %s OR record_ids @> ARRAY[%s]::text[] LIMIT 25",
             (q_clean, q_clean),
         ).fetchall()
         ids.extend(str(r["id"]) for r in direct)
-        # 2. Exact collecting-point / inventory number (Munich, MNR, Linz, ERR, NK, Goering, Knoedler)
+        # 2. Exact collecting-point / inventory number (two fast indexed queries — avoids works seq scan!)
         if wanted["value"]:
-            n_clauses = ["n.norm = %s", "n.how <> 'link'"]
+            n_clauses = ["norm = %s", "how <> 'link'"]
             n_params: list[Any] = [wanted["value"]]
             if wanted["kind"]:
-                n_clauses.append("n.kind = %s")
+                n_clauses.append("kind = %s")
                 n_params.append(wanted["kind"])
-            nrows = conn.execute(
-                f"""
-                SELECT DISTINCT w.id
-                FROM verso_serve.numbers n
-                JOIN verso_serve.works w ON w.record_ids @> ARRAY[n.record_id]::text[]
-                WHERE {' AND '.join(n_clauses)}
-                LIMIT 100
-                """,
+            rec_rows = conn.execute(
+                f"SELECT DISTINCT record_id FROM verso_serve.numbers WHERE {' AND '.join(n_clauses)} LIMIT 150",
                 n_params,
             ).fetchall()
-            ids.extend(str(r["id"]) for r in nrows)
+            rec_ids = [str(r["record_id"]) for r in rec_rows]
+            if rec_ids:
+                wrows = conn.execute(
+                    "SELECT id FROM verso_serve.works WHERE record_ids && %s::text[] LIMIT 150",
+                    (rec_ids,),
+                ).fetchall()
+                ids.extend(str(r["id"]) for r in wrows)
         return list(dict.fromkeys(ids))
 
     def answer(
@@ -1122,9 +1133,10 @@ class PgWorkFinder:
                 "w.has_differs DESC, "
                 "w.id"
             )
-            # Hybrid relevance: exact ID/number first -> weighted ts_rank_cd (+ BM25 when indexed) ->
-            # gentle dossier richness tiebreak (illustrated & multi-source works over obscure raw lots)
+            # Hybrid relevance: exact ID/number first -> direct artist/title match -> weighted ts_rank_cd
+            # (+ BM25 IDF sharpening on focused result sets) -> gentle dossier richness tiebreak
             extra_cols = ", w.search_numbers, w.search_actors, w.search_provenance" if enriched else ""
+            eff_sort = "rank" if (q_clean and sort == "featured") else sort
             if fuzzy_used:
                 order_sql = (
                     "greatest(similarity(verso_serve.fold_text(left(w.title, 200)), %s), "
@@ -1132,7 +1144,7 @@ class PgWorkFinder:
                     "w.has_image DESC, coalesce(array_length(w.source_kinds, 1), 0) DESC, w.id"
                 )
                 page_params = list(params) + [fold_q, fold_q, limit, offset]
-            elif sort == "rank" and (tsq or exact_ids):
+            elif eff_sort == "rank" and (tsq or exact_ids):
                 richness = (
                     "(CASE WHEN w.has_image THEN 0.14 ELSE 0 END) + "
                     "least(0.24, coalesce(array_length(w.source_kinds, 1), 1) * 0.06) + "
@@ -1144,21 +1156,35 @@ class PgWorkFinder:
                 else:
                     exact_expr = ""
                     ex_p = []
-                if tsq and self._works_bm25_ready(conn):
-                    # Combine weighted A/B/C ts_rank_cd + pg_textsearch BM25 (negative = better) + richness
+                # Direct primary-artist / exact-title boost so e.g. "Rembrandt" puts Rembrandt works above "after Rembrandt"
+                if enriched:
+                    direct_boost = (
+                        "(CASE WHEN verso_serve.fold_text(left(w.artist, 200)) = %s "
+                        "OR verso_serve.fold_text(left(w.artist, 200)) LIKE %s "
+                        "OR verso_serve.fold_text(left(w.title, 200)) = %s THEN 0.38 ELSE 0 END)"
+                    )
+                else:
+                    direct_boost = (
+                        "(CASE WHEN lower(left(w.artist, 200)) = %s "
+                        "OR lower(left(w.artist, 200)) LIKE %s "
+                        "OR lower(left(w.title, 200)) = %s THEN 0.38 ELSE 0 END)"
+                    )
+                boost_p = [fold_q, f"{fold_q}%", fold_q]
+                if tsq and total <= 2500 and self._works_bm25_ready(conn):
+                    # Combine weighted A/B/C ts_rank_cd + pg_textsearch BM25 (negative = better) + direct boost + richness
                     order_sql = (
                         f"{exact_expr}"
                         f"(ts_rank_cd(w.search_vec, to_tsquery('simple', %s), 32) * 1.4 "
                         f"- least(0.0, coalesce(w.search_text <@> to_bm25query(%s, 'verso_serve.idx_vs_works_bm25'), 0.0)) * 0.08 "
-                        f"+ {richness}) DESC, w.id"
+                        f"+ {direct_boost} + {richness}) DESC, w.id"
                     )
-                    page_params = list(params) + ex_p + [tsq, fold_q, limit, offset]
+                    page_params = list(params) + ex_p + [tsq, fold_q] + boost_p + [limit, offset]
                 elif tsq:
                     order_sql = (
                         f"{exact_expr}"
-                        f"(ts_rank_cd(w.search_vec, to_tsquery('simple', %s), 32) + {richness}) DESC, w.id"
+                        f"(ts_rank_cd(w.search_vec, to_tsquery('simple', %s), 32) * 1.4 + {direct_boost} + {richness}) DESC, w.id"
                     )
-                    page_params = list(params) + ex_p + [tsq, limit, offset]
+                    page_params = list(params) + ex_p + [tsq] + boost_p + [limit, offset]
                 else:
                     order_sql = f"{exact_expr}{featured_sql}"
                     page_params = list(params) + ex_p + [limit, offset]
@@ -1169,7 +1195,7 @@ class PgWorkFinder:
                     "artist": f"lower(left(w.artist, 200)) {dir_sql}, lower(left(w.title, 200)), w.id",
                     "place": f"lower(left(w.primary_place_name, 200)) {dir_sql}, lower(left(w.title, 200)), w.id",
                 }
-                order_sql = order_map.get(sort, featured_sql)
+                order_sql = order_map.get(eff_sort, featured_sql)
                 page_params = list(params) + [limit, offset]
 
             rows = conn.execute(
