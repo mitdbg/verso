@@ -582,8 +582,8 @@ def test_a_cited_graph_id_opens_the_record_page_the_public_records_hold(tmp_path
 def test_the_prompt_steers_to_the_lookups_that_answer_in_time_and_the_labels_say_what_was_listed():
     from services.verso.chat import steps
     prompt = provenance_prompt(GEN, "")
-    for needed in ("wprov_property_card", "wprov_dealer_mention", "attrs.entity", '"op":"like"', "Do not use them",
-                   "cannot be done in the time an answer has", "persecuted", "match_score", "node_id"):
+    for needed in ("provenance_record", "event_claim", "method=\"lexical\"", "expand(", "inspect(",
+                   "aggregate", "match_score", "node_id"):
         assert needed in prompt, needed
     assert "{" + "generation" + "}" not in prompt and "{{" not in prompt
     where = {"type": "wprov_dealer_mention", "attrs.listed_name": {"op": "like", "value": "Haberstock"}}
