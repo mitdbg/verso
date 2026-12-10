@@ -249,3 +249,53 @@ export function Empty({ title, text, actions }: { title: string; text: string; a
 
 export const Problem = ({ what, retry }: { what: string; retry: () => void }) => <p className="pv-problem" role="alert">Couldn’t load {what}. <button type="button" className="pv-link" onClick={retry}>Retry</button></p>;
 export const ListSkeleton = () => <div className="pv-skel-block pv-list-skel" aria-busy="true" aria-label="Loading"><i style={{ width: "30%" }} /><i style={{ width: "88%" }} /><i style={{ width: "80%" }} /><i style={{ width: "84%" }} /><i style={{ width: "60%" }} /></div>;
+
+export type ExploreView = "list" | "map" | "places" | "network";
+
+/** Unified view switcher shared across Explore (List, Map, Places, Network). */
+export function ExploreSwitch({
+  current,
+  onList,
+  onMap,
+  onPlaces,
+  onNetwork,
+}: {
+  current: ExploreView;
+  onList?: () => void;
+  onMap?: () => void;
+  onPlaces?: () => void;
+  onNetwork?: () => void;
+}) {
+  const item = (key: ExploreView, label: string, href: string, onClick?: () => void) =>
+    onClick ? (
+      <button key={key} type="button" aria-pressed={current === key} onClick={onClick}>
+        {label}
+      </button>
+    ) : (
+      <a key={key} href={href} className={current === key ? "is-on" : undefined} aria-current={current === key ? "page" : undefined}>
+        {label}
+      </a>
+    );
+  return (
+    <div className="pv-seg pv-seg-words pv-explore-switch" role="group" aria-label="Explore view">
+      {item("list", "List", "/provenance/find", onList)}
+      {item("map", "Map", "/provenance/find?view=map", onMap)}
+      {item("places", "Places", "/provenance/places", onPlaces)}
+      {item("network", "Network", "/provenance/network", onNetwork)}
+    </div>
+  );
+}
+
+/** Unified reference switcher shared across Data (Sources & Akmon KB, Legal Frameworks). */
+export function DataSwitch({ current }: { current: "sources" | "frameworks" }) {
+  return (
+    <div className="pv-seg pv-seg-words pv-explore-switch" role="group" aria-label="Data section">
+      <a href="/provenance/sources" className={current === "sources" ? "is-on" : undefined} aria-current={current === "sources" ? "page" : undefined}>
+        Sources &amp; Coverage
+      </a>
+      <a href="/provenance/frameworks" className={current === "frameworks" ? "is-on" : undefined} aria-current={current === "frameworks" ? "page" : undefined}>
+        Frameworks &amp; Authorities
+      </a>
+    </div>
+  );
+}

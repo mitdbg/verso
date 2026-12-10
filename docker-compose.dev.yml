@@ -1,0 +1,23 @@
+services:
+  verso-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "4175:4174"
+    environment:
+      VERSO_DATA_DIR: /data/verso
+      VERSO_NOTES_DIR: /data/notes
+      VERSO_STATIC_ROOT: /app/frontend/dist
+    volumes:
+      - "${VERSO_DATA_DIR:-./demo-data}:/data/verso:ro"
+      - "verso-dev-notes:/data/notes"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4174/api/atlas/config')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  verso-dev-notes:

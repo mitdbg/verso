@@ -10,7 +10,7 @@ from typing import Any
 
 from okg.substrate.library.sources.base import SourceRun
 from okg.substrate.library.sources.content_hash_probe import ContentHashProbe
-from okg.substrate.library.sources.document_versions import FORMAT_TEXT_STORE, DocumentVersionFacts
+from okg.substrate.library.sources.document_versions import DocumentVersionFacts
 
 from . import adapters, dealer_names, owner_index, ownership, people_names
 from . import records as rec
@@ -52,7 +52,7 @@ class ProvenanceOwners:
             return rec.json_lines(blobs[key])
 
         self.counts = collections.Counter()
-        helper = DocumentVersionFacts(self.deployment, format_version=FORMAT_TEXT_STORE)
+        helper = DocumentVersionFacts(self.deployment)
         for version in owner_index.owner_versions(rec.load_snapshot(data), lines, self.counts):
             helper.add(version)
         return adapters._token(SourceRun(facts=list(helper.facts()), completed_scope=True, next_cursor={},

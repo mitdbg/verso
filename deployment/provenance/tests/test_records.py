@@ -8,7 +8,7 @@ import yaml
 
 from tests import _paths
 
-from okg.substrate.concord.packs import extract, parse_pack  # noqa: E402
+from provenance_packs import extract, parse_pack  # noqa: E402
 from provenance_sources import pop_notices, records as rec  # noqa: E402
 
 
@@ -376,7 +376,7 @@ def test_no_photo_link_or_extraction_goes_without_its_warning():
 
 
 def test_indexed_item_facts_match_the_base_class(tmp_path):
-    from okg.substrate.concord.packs import ItemFacts
+    from provenance_packs import ItemFacts
     from provenance_sources.adapters import IndexedItemFacts, load_pack
 
     root, labels, units = world(tmp_path)
@@ -391,7 +391,7 @@ def test_indexed_item_facts_match_the_base_class(tmp_path):
 def test_indexed_item_facts_match_on_a_family_of_two_versions():
     from dataclasses import replace
 
-    from okg.substrate.concord.packs import ItemFacts
+    from provenance_packs import ItemFacts
     from provenance_sources.adapters import IndexedItemFacts, load_pack
 
     pack = load_pack(_paths.ROOT / "packs" / "wartime_provenance.yaml")

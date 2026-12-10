@@ -6,17 +6,18 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import os
 import sys
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from okg.substrate.concord.packs import ItemFacts, ItemSource, PackSource, extract, parse_pack  # noqa: F401
-from okg.substrate.concord.packs.compile import ConcordGeneralCompiler
+from provenance_packs import ItemFacts, ItemSource, PackSource, extract, parse_pack  # noqa: F401
+from provenance_packs.compile import ConcordGeneralCompiler
 from okg.substrate.library.sources.base import SourceRun
 from okg.substrate.library.sources.content_hash_probe import ContentHashProbe
-from okg.substrate.library.sources.document_versions import FORMAT_TEXT_STORE, DocumentVersionFacts
+from okg.substrate.library.sources.document_versions import DocumentVersionFacts
 
 from . import records as rec
 
@@ -33,7 +34,9 @@ def load_pack(pack_path: Any) -> Any:
 
 def concord_options(deployment_dir: Path) -> dict[str, Any]:
     raw = yaml.safe_load((deployment_dir / "deployment.yaml").read_text(encoding="utf-8"))
-    return dict(raw["concord"]["options"])
+    if "concord" in raw:
+        return dict(raw["concord"]["options"])
+    return dict(raw["modules_config"]["wartime_provenance"]["options"])
 
 
 def _token(run: SourceRun, probe: ContentHashProbe, hashes: dict[str, str]) -> SourceRun:
@@ -75,11 +78,23 @@ class ProvenanceRecords:
     change_probe_kind = "content_hash"
 
     def __init__(self, *, deployment: str, data_root: Any, creator_labels: Any, size_units: Any,
-                 snapshot: Any) -> None:
+                 snapshot: Any, promote_open_museums: bool | None = None,
+                 promote_rulings: bool | None = None) -> None:
         self.deployment, self.paths = deployment, (data_root, creator_labels, size_units)
         self.snapshot = snapshot
+        env_promote = os.environ.get("VERSO_PROMOTE_ALL") == "1"
+        self.promote_open_museums = env_promote if promote_open_museums is None else promote_open_museums
+        self.promote_rulings = env_promote if promote_rulings is None else promote_rulings
         self.counts: Any = None
-        self.change_probe = _probe(self, self._files, {"data_root": str(data_root)})
+        self.change_probe = _probe(
+            self,
+            self._files,
+            {
+                "data_root": str(data_root),
+                "promote_open_museums": self.promote_open_museums,
+                "promote_rulings": self.promote_rulings,
+            },
+        )
 
     def _files(self) -> list[tuple[str, Path]]:
         root, labels, units = self.paths
@@ -88,10 +103,14 @@ class ProvenanceRecords:
     def run(self, run_id: Any, *, mode: str = "cursor", cursor: Any = None,
             since_progress: Any = None, **_: Any) -> SourceRun:
         del run_id, cursor, since_progress
-        reading = rec.read_all(*self.paths)
+        reading = rec.read_all(
+            *self.paths,
+            promote_open_museums=self.promote_open_museums,
+            promote_rulings=self.promote_rulings,
+        )
         self.counts = reading.counts
         rec.save_snapshot(reading, self.snapshot)
-        helper = DocumentVersionFacts(self.deployment, format_version=FORMAT_TEXT_STORE)
+        helper = DocumentVersionFacts(self.deployment)
         for version in reading.versions:
             helper.add(version)
         return _token(SourceRun(facts=list(helper.facts()), completed_scope=True, next_cursor={},

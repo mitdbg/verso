@@ -1,8 +1,6 @@
 # Provenance deployment
 
-Checks wartime records of paintings against later records with Concord, at no model cost.
-Design: `pact/archive/provenance-deployment/designs/provenance-deployment.md`, written when this
-deployment lived in `mitdbg/okg`; it moved here under the change `provenance-deployment-move`.
+Checks wartime records of paintings against later records deterministically, at no model cost.
 
 It holds public records only, and no record or image is in this repository. Every finding is
 a lead for a person to read. A finding does not show that a record is wrong or that a work
@@ -10,25 +8,21 @@ was looted.
 
 ## Run
 
-This deployment has its own Python environment. `pyproject.toml` pins OKG to commit
-`5ea4366ea42a` of branch `claude/concord-onto-dev` in `mitdbg/okg`, the only place Concord
-exists. The root project stays on OKG v0.2.0-rc1, so run everything here from this folder and
-never from the repository root. `mitdbg/okg` is private, so `uv sync` needs a GitHub login
-that can read it.
+This deployment uses its own Python environment backed by the repository's public
+[`akmon/`](../../akmon) submodule (`mitdbg/akmon`), with the local pack parser, extractor, and
+deterministic check runner in `provenance_packs/`.
 
 ```sh
 cd deployment/provenance
-uv sync --frozen                        # builds .venv here from uv.lock
-export OKG_DSN=...                      # the deployment's own database
-export OKG_DEPLOYMENTS_DIR=$(dirname "$PWD")   # Almagest's deployment/ folder
+uv sync --group dev                     # builds .venv against ../../akmon
+export OKG_DSN=...                      # PostgreSQL database for AKMON
+export OKG_DEPLOYMENTS_DIR=$(dirname "$PWD")
 export PYTHONPATH=$PWD
-export PROVENANCE_DATA_ROOT=...         # the folder of source files
+export PROVENANCE_DATA_ROOT=...         # folder of source files
 export PROVENANCE_CREATOR_LABELS=...    # JSON: items (creator id -> labels), asked, failed_batches
 export PROVENANCE_SIZE_UNITS=...        # JSON: items (item -> height and width, each [amount, unit]), asked, failed_batches
-export PROVENANCE_SNAPSHOT=...          # A file the records source writes and the items source reads
-uv run --frozen okg provision --deployment provenance --include records pack items owners museums --publish-once --source-workers 1 --json
-uv run --frozen okg concord run --deployment provenance --to <generation> --verify --ensure-indexes --no-export --apply --json
-# findings are in okg.concord_findings; `okg concord findings` reads the exported graph
+export PROVENANCE_SNAPSHOT=...          # snapshot file written by records and read by items
+uv run okg provision --deployment provenance --include records pack items owners museums --publish-once --source-workers 1 --json
 ```
 
 To see the findings in Atlas, export them to a new folder. This reads the findings table in a
@@ -53,24 +47,18 @@ After editing `source_registry.yaml` or `deployment.yaml`, claim the catalog aga
 `uv run --frozen okg catalog ownership claim --deployment "$PWD" --force --json`.
 
 The catalog's owner is tied to the deployment folder's path, so a database first claimed from
-another folder, including the old `mitdbg/okg` folder, needs the same claim once.
-
-`uv.lock` was generated from `uv.lock` at that OKG commit, so shared packages keep OKG's tested
-versions. After changing the pin, seed it the same way before running `uv lock`.
+another folder needs the same claim once.
 
 After editing the pack's terms, regenerate `pack_modules/` with
-`okg.substrate.concord.packs.generate_modules`; `test_pack.py` fails until you do.
+`provenance_packs.generate_modules`; `test_pack.py` fails until you do.
 
 ## Test
 
 ```sh
 cd deployment/provenance
-uv sync --frozen --group dev
-uv run --frozen pytest -q
+uv sync --group dev
+uv run pytest -q
 ```
-
-The root test run does not collect these, and they cannot run in the root environment,
-which has no Concord.
 
 ## Dealer names and the owner index
 

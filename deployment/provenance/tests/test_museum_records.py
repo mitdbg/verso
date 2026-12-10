@@ -9,7 +9,7 @@ import pytest
 from tests import _paths
 from tests.test_records import world, write
 
-from okg.substrate.concord.packs import extract, parse_pack  # noqa: E402
+from provenance_packs import extract, parse_pack  # noqa: E402
 from provenance_checks.war_gap import war_gap  # noqa: E402
 from provenance_sources import museum_records as mr, records as rec  # noqa: E402
 import yaml  # noqa: E402

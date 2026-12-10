@@ -7,8 +7,8 @@ import { DIFFERS_LABELS, fmt, listCount, recordsLine, sourceWord, type FilterAns
 export const FIND_PATH = "/provenance/find";
 export const isFindPath = (pathname: string) => pathname.replace(/\/+$/, "") === FIND_PATH;
 
-/** The columns the service can order by that the table shows. With words searched, "rank" is the service's own order. */
-export const SORTS = ["rank", "title", "artist", "place"] as const;
+/** The columns the service can order by that the table shows. Without a search, "featured" surfaces richly documented illustrated dossiers first. */
+export const SORTS = ["featured", "rank", "title", "artist", "place"] as const;
 export type Sort = typeof SORTS[number];
 export const PAGE_SIZE = 100;
 
@@ -72,8 +72,8 @@ export const findQuery = (s: FindState): WorksQuery => ({
   q: s.q, from: s.from, to: s.to, how: "", src: s.src, kind: s.at ? "" : s.kind, place: s.at,
   held: s.held, differ: s.differs === "any" ? "1" : "", differs: s.differs && s.differs !== "any" ? s.differs : "", pic: s.pic,
 });
-/** With words searched the service's own order comes first (entries that state a number exactly, then the rest). */
-export const sortOf = (s: FindState): Sort => s.sort || (s.q ? "rank" : "title");
+/** With words searched the service's own order comes first; otherwise richly documented works lead rather than ASCII title sort. */
+export const sortOf = (s: FindState): Sort => s.sort || (s.q ? "rank" : "featured");
 /** How many of the filters in the row above the list are set; the source's tab is not one of them. */
 export const filtersSet = (s: FindState): number => [s.held, s.kind || s.at, s.from || s.to, s.differs, s.pic].filter(Boolean).length;
 export const filtersOn = (s: FindState) => !!(s.src || s.kind || s.at || s.held || s.from || s.to || s.differs || s.pic);
@@ -160,7 +160,11 @@ export function nameOf(w: FilterWork): { name: string; note: string } {
   return { name: "", note: "" };
 }
 /** The records behind a row: the kinds read together for a work, or the one kind of a record that belongs to no work. */
-export const recordsOf = (w: FilterWork): string => w.work === false ? w.kind_label || "Record" : w.source.join(" · ");
+export const recordsOf = (w: FilterWork): string => {
+  if (w.work === false) return w.kind_label || "Record";
+  const srcs = w.source ?? (w as unknown as { sources?: string[] }).sources ?? [];
+  return srcs.length > 0 ? srcs.join(" · ") : (w.kind_label || "Record");
+};
 
 /** A number search lists exact matches first, then text matches; each part opens with a heading on every page it runs onto. */
 export function grouped<T extends { exact?: boolean }>(items: T[], exact: number, total: number): (T & { heading?: string })[] {

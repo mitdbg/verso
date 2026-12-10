@@ -444,6 +444,44 @@ export interface ArtifactView {
   lead: string; machine_reading: string; generation: string; photo_link_label: string;
 }
 
+export type MatchDecision = "unreviewed" | "verified" | "rejected" | "disputed";
+export type MatchKind = "visual_candidate" | "candidate_match";
+export interface MatchQueueSide {
+  id: string;
+  kind: string;
+  kind_label: string;
+  title: string;
+  artist: string;
+  source: { name: string; ref: string; url: string; licence: string };
+  picture_file: string;
+  fields: { label: string; value: string }[];
+}
+export interface MatchQueueItem {
+  link_id: string;
+  link_type: MatchKind;
+  tier: string;
+  identifier_kind: string;
+  identifier_value: string;
+  disputed: boolean;
+  why: string;
+  decision: MatchDecision;
+  note: string;
+  reviewer: string;
+  akmon_synced: boolean;
+  updated_at: string | null;
+  a: MatchQueueSide;
+  b: MatchQueueSide;
+}
+export interface MatchQueuePage {
+  enabled: boolean;
+  total: number;
+  offset: number;
+  limit: number;
+  counts_by_kind: Record<MatchKind, number>;
+  counts_by_decision: Record<MatchDecision, number>;
+  items: MatchQueueItem[];
+}
+
 export const provenance = {
   summary: (signal?: AbortSignal) => fetchJson<FindingsSummary>("/api/atlas/provenance/summary", signal),
   findings: (p: { check: string; q: string; offset: number; limit: number }, signal?: AbortSignal) =>
@@ -453,6 +491,23 @@ export const provenance = {
   photoLinks: (p: { offset: number; limit: number }, signal?: AbortSignal) =>
     fetchJson<PhotoLinksPage>(`/api/atlas/provenance/photo-links?${query(p)}`, signal),
   imageUrl: (file: string) => `/api/atlas/provenance/images/${encodeURIComponent(file)}`,
+  matchQueue: (p: { kind: string; decision: string; q: string; offset: number; limit: number }, signal?: AbortSignal) =>
+    fetchJson<MatchQueuePage>(`/api/atlas/provenance/match-queue?${query(p)}`, signal),
+  decideMatch: async (
+    linkId: string,
+    payload: { decision: MatchDecision; note?: string; reviewer?: string },
+  ): Promise<{ ok: boolean; review: { link_id: string; decision: MatchDecision; note: string; reviewer: string; akmon_synced: boolean; updated_at: string | null } }> => {
+    const r = await fetch(`/api/atlas/provenance/match-queue/${encodeURIComponent(linkId)}/decision`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!r.ok) {
+      const txt = await r.text().catch(() => "");
+      throw new Error(txt || `HTTP ${r.status}`);
+    }
+    return r.json();
+  },
 };
 
 /* ---------- the provenance workbench: read-only records and the shortlist (services/atlas/workbench.py) ---------- */

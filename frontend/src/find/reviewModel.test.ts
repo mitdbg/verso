@@ -17,6 +17,13 @@ describe("the address of Review", () => {
   it("drops a check or page it cannot read", () => {
     expect(parseReview("check=Size!&page=0")).toEqual(EMPTY_REVIEW);
   });
+  it("round-trips visual and candidates review queue modes", () => {
+    const v = { mode: "visual" as const, check: "", q: "Winterlandschaft", page: 1, id: "vis:123" };
+    expect(reviewUrl(v)).toContain("mode=visual");
+    expect(parseReview(reviewUrl(v).split("?")[1])).toEqual(v);
+    const c = { mode: "candidates" as const, check: "", q: "", page: 2, id: "" };
+    expect(parseReview(reviewUrl(c).split("?")[1])).toEqual(c);
+  });
 });
 
 describe("the checks", () => {

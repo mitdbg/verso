@@ -43,9 +43,9 @@ describe("what Find asks the service", () => {
     expect(findQuery({ ...EMPTY_FIND, differs: "any" })).toMatchObject({ differ: "1", differs: "" });
     expect(findQuery({ ...EMPTY_FIND, differs: "number-size" })).toMatchObject({ differ: "", differs: "number-size" });
   });
-  it("orders a search by the service's own rank and a plain list by title, unless the reader chose a column", () => {
+  it("orders a search by rank and a plain list by curated richness, unless the reader chose a column", () => {
     expect(sortOf({ ...EMPTY_FIND, q: "3031" })).toBe("rank");
-    expect(sortOf(EMPTY_FIND)).toBe("title");
+    expect(sortOf(EMPTY_FIND)).toBe("featured");
     expect(sortOf({ ...EMPTY_FIND, q: "3031", sort: "place" })).toBe("place");
   });
   it("knows a filter from a search", () => {

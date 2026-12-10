@@ -17,7 +17,7 @@ import yaml
 from tests import _paths
 from tests.test_records import world
 
-from okg.substrate.concord.packs import extract, parse_pack  # noqa: E402
+from provenance_packs import extract, parse_pack  # noqa: E402
 from provenance_sources import adapters, document_sources as D, loss_match, owner_index, ownership, records as rec  # noqa: E402
 
 PREFIXES = ("uk_sap:", "nl_rc:", "at_beirat:", "de_bk:", "aliu:", "buehrle:", "ru_lostart:", "na_snk:", "nepip:",

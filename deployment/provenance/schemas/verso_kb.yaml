@@ -1,0 +1,300 @@
+id: https://mitdbg.github.io/verso/schemas/verso_kb
+name: verso_kb
+title: Verso Provenance Knowledge Base Ontology
+description: |-
+  Canonical Akmon LinkML ontology for the Verso art provenance knowledge base.
+  Models archival records across 30+ sources, safely clustered multi-source works,
+  places and gap-safe ordered stops (preserving explicit unresolved stops),
+  global authority records (Getty ULAN/TGN/AAT, DNB GND, Wikidata),
+  dated restitution legal frameworks and passages, source-attributed actors and
+  event claims (separating transfer event kind from independent duress qualifier),
+  deterministic Concord discrepancy findings, and auditable typed cross-source
+  identifier links (marking disputed pairs explicitly without auto-merging).
+prefixes:
+  linkml: https://w3id.org/linkml/
+  okg: https://palimpzest.mit.edu/okg/
+  verso: https://mitdbg.github.io/verso/ontology/
+default_range: string
+imports:
+- linkml:types
+
+classes:
+  ProvenanceRecord:
+    description: |-
+      One archival or museum provenance record from an open-licensed source
+      (e.g. NARA Munich/Wiesbaden/Marburg card, French MNR/JdP notice, ERR card,
+      DHM Linz/Göring record, Getty Goupil or Knoedler stock entry, Belgian
+      Looted Art report, INHA AGORHA CC BY 4.0 notice, MKG Hamburg LIDO record,
+      open-museum painting, commission ruling, LostArt.de report, Wikidata item).
+    class_uri: verso:ProvenanceRecord
+    attributes:
+      record_id:
+        required: true
+      kind:
+        required: true
+      kind_label:
+      title:
+        required: true
+      artist:
+      source_name:
+      source_ref:
+      source_url:
+      licence:
+      has_image:
+      picture_file:
+      body_json:
+      numbers_json:
+    annotations:
+      archetype: artifact
+      transient: 'false'
+      okg_title_from: title
+      okg_searchable_text_fields: record_id,source_ref,title,artist,source_name
+
+  ProvenanceWork:
+    description: |-
+      One artwork dossier uniting one or more non-disputed ProvenanceRecord nodes
+      from one or more archival sources.
+    class_uri: verso:ProvenanceWork
+    attributes:
+      work_id:
+        required: true
+      is_work:
+      title:
+        required: true
+      artist:
+      artist_note:
+      primary_kind:
+      kind_label:
+      primary_place_id:
+      primary_place_name:
+      held_now:
+      held_id:
+      held_name:
+      min_year:
+      max_year:
+      has_image:
+      picture_file:
+      has_differs:
+      differs_checks_json:
+      record_ids_json:
+      source_kinds_json:
+      place_ids_json:
+      place_kinds_json:
+      refs_json:
+    annotations:
+      archetype: artifact
+      transient: 'false'
+      okg_title_from: title
+      okg_searchable_text_fields: work_id,title,artist,primary_place_name,held_name
+
+  ProvenancePlace:
+    description: |-
+      Canonical historical place, wartime depot, collecting point, city, or
+      holding museum with coordinates and optional Wikidata QID.
+    class_uri: verso:ProvenancePlace
+    attributes:
+      place_id:
+        required: true
+      name:
+        required: true
+      place_kind:
+      country:
+      lat:
+      lon:
+      qid:
+      note:
+    annotations:
+      archetype: resource
+      transient: 'false'
+      okg_title_from: name
+      okg_searchable_text_fields: name,country,note
+
+  ProvenanceStop:
+    description: |-
+      One ordered geographic stop stated by a ProvenanceRecord. Explicit
+      status='unresolved' stops are preserved so movement corridors never
+      bridge missing middle stops into fabricated A -> B edges.
+    class_uri: verso:ProvenanceStop
+    attributes:
+      stop_id:
+        required: true
+      record_id:
+        required: true
+      step:
+        required: true
+      layer:
+      status:
+        required: true
+      place_id:
+      written:
+      words:
+      field:
+      how:
+      reason:
+      lang:
+      y0:
+      y1:
+      date_words:
+      date_how:
+      stated_from:
+      stated_to:
+      country:
+      together:
+    annotations:
+      archetype: event
+      transient: 'false'
+      okg_title_from: written
+      okg_searchable_text_fields: written,words,date_words
+
+  AuthorityEntity:
+    description: |-
+      Canonical external authority identifier from Getty ULAN, Getty TGN,
+      Getty AAT, DNB GND, or Wikidata.
+    class_uri: verso:AuthorityEntity
+    attributes:
+      scheme:
+        required: true
+      external_id:
+        required: true
+      entity_class:
+        required: true
+      preferred_label:
+        required: true
+      canonical_uri:
+        required: true
+      release_id:
+      source_uri:
+      rights:
+      redirect_to:
+      alt_labels_json:
+    annotations:
+      archetype: resource
+      transient: 'false'
+      okg_title_from: preferred_label
+      okg_searchable_text_fields: preferred_label,external_id,scheme
+
+  LegalFramework:
+    description: |-
+      Dated wartime or postwar restitution decree, ordinance, declaration, or
+      framework with explicit jurisdiction and effective dates.
+    class_uri: verso:LegalFramework
+    attributes:
+      doc_id:
+        required: true
+      title:
+        required: true
+      jurisdiction:
+        required: true
+      effective_from:
+      effective_to:
+      citation:
+      summary:
+      source_url:
+      rights:
+      status:
+    annotations:
+      archetype: artifact
+      transient: 'false'
+      okg_title_from: title
+      okg_searchable_text_fields: title,jurisdiction,citation,summary
+
+  LegalPassage:
+    description: |-
+      One dated section or article excerpt belonging to a LegalFramework.
+    class_uri: verso:LegalPassage
+    attributes:
+      passage_id:
+        required: true
+      doc_id:
+        required: true
+      section_ref:
+      heading:
+      excerpt:
+        required: true
+      language:
+      effective_from:
+      effective_to:
+    annotations:
+      archetype: artifact
+      transient: 'false'
+      okg_title_from: heading
+      okg_searchable_text_fields: heading,excerpt,section_ref
+
+  ProvenanceActor:
+    description: |-
+      Source-attributed person, dealer, collector, gallery, museum, or wartime
+      agency named in archival records. Never carries flat perpetrator/victim
+      accusation labels.
+    class_uri: verso:ProvenanceActor
+    attributes:
+      actor_id:
+        required: true
+      label:
+        required: true
+      entity_kind:
+      kinds_json:
+    annotations:
+      archetype: agent
+      transient: 'false'
+      okg_title_from: label
+      okg_searchable_text_fields: label
+
+  EventClaim:
+    description: |-
+      Source-attributed provenance event claim anchored to one archival record
+      locator and reading SHA-256, keeping transfer event kind independent from
+      its duress qualifier and source stance.
+    class_uri: verso:EventClaim
+    attributes:
+      event_id:
+        required: true
+      evidence_id:
+        required: true
+      record_id:
+        required: true
+      source_family:
+        required: true
+      locator:
+      reading:
+      reading_sha256:
+      public_excerpt:
+      graph_public:
+      event_kind:
+        required: true
+      stance:
+      duress:
+      attributed_to:
+      date_words:
+      y0:
+      y1:
+      source_order:
+      subject_key:
+      subject_description:
+      unit:
+    annotations:
+      archetype: claim
+      transient: 'false'
+      okg_title_from: subject_description
+      okg_searchable_text_fields: subject_description,public_excerpt,date_words
+
+  ConcordFinding:
+    description: |-
+      Deterministic cross-source discrepancy or check finding for researcher
+      verification.
+    class_uri: verso:ConcordFinding
+    attributes:
+      finding_id:
+        required: true
+      check_key:
+        required: true
+      artifact:
+      title:
+      artist:
+      summary:
+      body_json:
+    annotations:
+      archetype: claim
+      transient: 'false'
+      okg_title_from: title
+      okg_searchable_text_fields: title,artist,summary,check_key
+

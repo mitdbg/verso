@@ -11,14 +11,23 @@ import { changed, countDetail, EMPTY_FIND, filtersSet, findQuery, findUrl, group
 import { COMPARE_MAX, compareProblem, compareUrl, readSelection, toggled, writeSelection } from "./compareModel";
 import { marksOf, share, type MapMark } from "./mapModel";
 import { typeOne } from "./placesModel";
-import { Choice, Empty, FilterButton, Filters, FilterToggle, Foot, ListHead, NamedChoices, Problem, SortHead, Tabs } from "./parts";
+import { Choice, Empty, ExploreSwitch, FilterButton, Filters, FilterToggle, Foot, ListHead, NamedChoices, Problem, SortHead, Tabs } from "./parts";
 import { PvHeader, RECORDS_HINT } from "./PvHeader";
 import { fileUrl, identLabel } from "./recordModel";
+import { NAV_EVENT, navigateTo } from "./router";
+import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 import "./find.css";
 
 const DENSITY_KEY = "atlas-find-density";
-type Density = "comfortable" | "compact";
-const readDensity = (): Density => { try { return localStorage.getItem(DENSITY_KEY) === "compact" ? "compact" : "comfortable"; } catch { return "comfortable"; } };
+type Density = "gallery" | "comfortable" | "compact";
+const readDensity = (): Density => {
+  try {
+    const v = localStorage.getItem(DENSITY_KEY);
+    return v === "compact" || v === "gallery" || v === "comfortable" ? v : "comfortable";
+  } catch {
+    return "comfortable";
+  }
+};
 const imageUrl = (file: string) => `/api/atlas/provenance/images/${encodeURIComponent(file)}`;
 // The map and its library load only when the map view is opened.
 const FindMap = lazy(() => import("./FindMap"));
@@ -50,8 +59,11 @@ const Words = ({ text }: { text: string }) => <>“{marked(text).map((p, i) => p
 /** The record in hand, beside the list: what it is, its numbers, and the other records that state them. */
 function Preview({ id, onClose }: { id: string; onClose: () => void }) {
   const load = useLoad<WorkAnswer>(`find-preview|${id}`, s => works.work(id, s));
+  const { items: caseItems } = useCaseStore();
   const w = load.data;
   const first = w?.file.records[0];
+  const pinned = w ? caseItems.some(i => i.key === w.id || i.ids.includes(w.id)) : false;
+  const title = w?.summary?.title || first?.title || "Untitled";
   return <aside className="pv-preview pv-preview-over" aria-label="Preview">
     <div className="pv-preview-top">
       <span className="pv-tag">{w ? w.kind_label || first?.kind_label || "Record" : "Record"}</span>
@@ -60,9 +72,18 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
     {load.error ? <p className="pv-problem" role="alert">Couldn’t load this record. <button type="button" className="pv-link" onClick={load.retry}>Retry</button></p>
       : !w ? <div className="pv-skel-block" aria-busy="true" aria-label="Loading"><i style={{ width: "70%" }} /><i style={{ width: "50%" }} /><i style={{ width: "90%" }} /><i style={{ width: "60%" }} /></div>
       : <>
-        <h2 className="pv-preview-title">{w.summary?.title || first?.title || "Untitled"}</h2>
+        <h2 className="pv-preview-title">{title}</h2>
         <p className="pv-meta">{[first?.ref, first?.label].filter(Boolean).join(" · ")}</p>
-        <p className="pv-preview-actions"><a className="pv-btn is-primary" href={fileUrl(w.id)}>Open record</a></p>
+        <p className="pv-preview-actions" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <a className="pv-btn is-primary" href={fileUrl(w.id)}>Open dossier</a>
+          <button
+            type="button"
+            className={`pv-btn${pinned ? " is-pinned" : ""}`}
+            onClick={() => pinned ? void removeFromCase(w.id) : void pinToCase({ id: w.id, title, artist: w.summary?.artist || "", kind: w.kind_label || first?.kind_label || "" })}
+          >
+            {pinned ? "Pinned ✓" : "Pin to Case"}
+          </button>
+        </p>
         {w.picture && <figure className="pv-preview-picture"><img src={imageUrl(w.picture.file)} alt={w.picture.title} /><figcaption>{w.picture.caption}</figcaption></figure>}
         {w.file.identification.length > 0 && <dl className="pv-kv">
           {w.file.identification.map(row => <div key={row.key}><dt>{identLabel(row)}</dt><dd>{row.values.map((v, i) => <span key={i}>{v.parts.join(" · ")}{row.values.length > 1 && <small> ({v.from.join(", ")})</small>}</span>)}</dd></div>)}
@@ -163,9 +184,10 @@ export function FindPage() {
     stateRef.current = target; setState(target);
   }, []);
   useEffect(() => {
-    const pop = () => { const s = parseFind(location.search); stateRef.current = s; setState(s); };
-    addEventListener("popstate", pop);
-    return () => removeEventListener("popstate", pop);
+    const sync = () => { const s = parseFind(location.search); stateRef.current = s; setState(s); };
+    addEventListener("popstate", sync);
+    addEventListener(NAV_EVENT, sync);
+    return () => { removeEventListener("popstate", sync); removeEventListener(NAV_EVENT, sync); };
   }, []);
   const pickDensity = (d: Density) => { setDensity(d); try { localStorage.setItem(DENSITY_KEY, d); } catch { /* the choice lasts this visit */ } };
 
@@ -229,7 +251,7 @@ export function FindPage() {
   ];
   const columns = heads.length + 3;
   const problem = compareProblem(picked.length);
-  const openCompare = () => { if (!problem) location.assign(compareUrl({ ids: picked, view: "fields", differ: false })); };
+  const openCompare = () => { if (!problem) navigateTo(compareUrl({ ids: picked, view: "fields", differ: false })); };
   // The service's own order for a search runs one way only: best match first.
   const sortBy = (k: Sort) => go(k === "rank" ? { sort: "rank", desc: false } : k === sort ? { desc: !state.desc } : { sort: k, desc: false });
   const move = (e: KeyboardEvent<HTMLTableSectionElement>) => {
@@ -241,7 +263,7 @@ export function FindPage() {
     if ((e.key === "c" || e.key === "C") && !e.metaKey && !e.ctrlKey) { openCompare(); return; }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Enter" && e.key !== "Escape") return;
     const at = items.findIndex(i => i.id === here);
-    if (e.key === "Enter") { if (here) location.assign(fileUrl(here)); return; }
+    if (e.key === "Enter") { if (here) navigateTo(fileUrl(here)); return; }
     if (e.key === "Escape") { setCur(""); return; }
     e.preventDefault();
     const next = items[Math.max(0, Math.min(items.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
@@ -263,20 +285,24 @@ export function FindPage() {
       search={{ q: state.q, what: "records", hint: RECORDS_HINT, onLive: (q, push) => go({ q }, push) }} />
 
     <main className="pv-main" id="pv-main">
-      <ListHead title="Records" detail={answer ? countDetail(answer, cfg?.sources) : undefined}
+      <ListHead title="Explore" detail={answer ? countDetail(answer, cfg?.sources) : undefined}
         line={list.error && !answer ? "Couldn’t load results." : !answer ? "Loading…" : headline(answer, answeredQ.current)}>
-        <div className="pv-seg pv-seg-words" role="group" aria-label="View">
-          <button type="button" aria-pressed={state.view === ""} onClick={() => go({ view: "", page: state.page })}>Table</button>
-          <button type="button" aria-pressed={state.view === "map"} onClick={() => go({ view: "map", page: 1 })}>Map</button>
-        </div>
-        {state.view === "" && <div className="pv-seg" role="group" aria-label="Density">
-          <button type="button" aria-pressed={density === "comfortable"} aria-label="Comfortable" title="Comfortable" onClick={() => pickDensity("comfortable")}>
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 4h12M2 8h12M2 12h12" /></svg></button>
-          <button type="button" aria-pressed={density === "compact"} aria-label="Compact" title="Compact" onClick={() => pickDensity("compact")}>
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M2 3h12M2 5.5h12M2 8h12M2 10.5h12M2 13h12" /></svg></button>
+        <ExploreSwitch
+          current={state.view === "map" ? "map" : "list"}
+          onList={() => go({ view: "", page: state.page })}
+          onMap={() => go({ view: "map", page: 1 })}
+        />
+        {state.view === "" && <div className="pv-seg pv-seg-words pv-density-seg" role="group" aria-label="Layout">
+          <button type="button" aria-pressed={density === "gallery"} onClick={() => pickDensity("gallery")}>Gallery</button>
+          <button type="button" aria-pressed={density === "comfortable"} onClick={() => pickDensity("comfortable")}>Catalogue</button>
+          <button type="button" aria-pressed={density === "compact"} onClick={() => pickDensity("compact")}>Dense</button>
         </div>}
-        <a className="pv-btn" href={csvHref(query, "works", sort === "rank" && !state.q ? "title" : sort, state.desc)} download>Export CSV</a>
+        <a className="pv-btn" href={csvHref(query, "works", sort === "rank" && !state.q ? "featured" : sort, state.desc)} download>Export CSV</a>
       </ListHead>
+
+      {answer?.fuzzy && answeredQ.current && (
+        <p className="pv-fuzzy-note">No exact matches for “{answeredQ.current}” — showing closest spelling matches.</p>
+      )}
 
       {/* The row of tabs is there from the start, so the list under it does not move when the kinds arrive. */}
       <Tabs label="Source" tabs={tabs.map(t => ({ key: t.kind, label: t.label, count: t.count }))} current={state.src} all={!answer ? undefined : state.src ? anySource.data?.works.total : total}
@@ -304,6 +330,11 @@ export function FindPage() {
           </>}
         </FilterButton>
         <FilterToggle name="Has image" on={!!state.pic} count={answer?.facets.picture?.yes} onToggle={() => go({ pic: state.pic ? "" : "1" })} />
+        {state.sort && state.sort !== "featured" && state.sort !== "rank" && (
+          <button type="button" className="pv-link" style={{ marginLeft: "auto" }} onClick={() => go({ sort: "", desc: false })}>
+            Reset to curated order
+          </button>
+        )}
       </Filters>
 
       {state.view === "map" ? <MapBody marks={marks} chosen={state.at} chosenName={atName === state.at ? "" : atName} fitKey={fitKey} settled={fresh && (!needWide || !!wide.data)} loading={list.loading} error={!!list.error} onRetry={list.retry} noPlace={answer?.no_place ?? 0} items={answer?.works.items ?? []} total={total} page={state.page}
@@ -311,7 +342,43 @@ export function FindPage() {
         <div className={`pv-table${list.loading && answer ? " is-updating" : ""}`}>
           {list.error && <Problem what="the records" retry={list.retry} />}
           {answer && total === 0 && !list.loading ? <Empty title="No records" text={active.length > 1 ? "No record matches all of these together. Remove one:" : "No record matches."}
-            actions={active.map(a => ({ label: `Remove ${a.label}`, onClick: () => go(a.clear) }))} /> : <table className="pv-find-table">
+            actions={active.map(a => ({ label: `Remove ${a.label}`, onClick: () => go(a.clear) }))} /> : density === "gallery" ? (
+            <div className="pv-find-gallery">
+              {!answer ? (
+                <div className="pv-skel-block pv-list-skel" aria-busy="true"><i style={{ width: "40%" }} /><i style={{ width: "80%" }} /></div>
+              ) : (
+                <div className="pv-wall pv-wall-explore">
+                  {items.map(w => {
+                    const name = nameOf(w);
+                    const isCur = w.id === cur;
+                    const nSources = w.source?.length ?? 1;
+                    return (
+                      <article
+                        key={w.id}
+                        className={`pv-wall-item${isCur ? " is-cur" : ""}`}
+                        onClick={() => setCur(isCur ? "" : w.id)}
+                      >
+                        <figure className="pv-wall-mat">
+                          {w.picture ? (
+                            <img src={imageUrl(w.picture)} alt={w.title || "Untitled"} loading="lazy" />
+                          ) : (
+                            <span className="pv-wall-empty">{w.refs?.[0]?.value || w.kind_label || "Archival record"}</span>
+                          )}
+                        </figure>
+                        <div className="pv-wall-caption">
+                          <span className="pv-wall-kicker">
+                            {nSources > 1 ? `${nSources} archives · ${fmt(w.records.length)} records` : recordsOf(w)}
+                          </span>
+                          <a href={fileUrl(w.id)} onClick={e => e.stopPropagation()}>{w.title || "Untitled"}</a>
+                          <span>{[name.name || "Unattributed", w.place].filter(Boolean).join(" · ")}</span>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : <table className="pv-find-table">
             <thead><tr>
               <th className="pv-col-tick"><span className="pv-sr">Select</span></th>
               <th className="pv-col-pic" />

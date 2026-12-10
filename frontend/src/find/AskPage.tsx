@@ -18,6 +18,7 @@ import { ASK_API, ASK_STORE_KEY, askConversation, askState, askUrl, canRetry, ci
 import { EMPTY_FIND, findUrl } from "./findModel";
 import { Empty, ListHead } from "./parts";
 import { PvHeader } from "./PvHeader";
+import { NAV_EVENT } from "./router";
 import "./find.css";
 
 /** This page's conversations: kept apart from the Ancient world's, and sent to this knowledge base's Ask. */
@@ -81,7 +82,7 @@ export function AskPage({ store = provenanceAsk }: { store?: AskStore }) {
   const [config, setConfig] = useState<ChatConfig | null>(null);
   const [configError, setConfigError] = useState("");
   const [lost, setLost] = useState("");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => (new URLSearchParams(location.search).get("q") || "").trim());
   const box = useRef<HTMLTextAreaElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
 
@@ -102,10 +103,15 @@ export function AskPage({ store = provenanceAsk }: { store?: AskStore }) {
     setLost(store.load(id) ? "" : id);
   }, [store]);
   useEffect(() => {
-    open(askConversation(location.search));
-    const pop = () => open(askConversation(location.search));
-    addEventListener("popstate", pop);
-    return () => removeEventListener("popstate", pop);
+    const sync = () => {
+      open(askConversation(location.search));
+      const prefill = (new URLSearchParams(location.search).get("q") || "").trim();
+      if (prefill) setText(prefill);
+    };
+    sync();
+    addEventListener("popstate", sync);
+    addEventListener(NAV_EVENT, sync);
+    return () => { removeEventListener("popstate", sync); removeEventListener(NAV_EVENT, sync); };
   }, [open]);
   const go = (id: string) => { history.pushState(null, "", askUrl(id)); open(id); box.current?.focus(); };
 
@@ -147,10 +153,10 @@ export function AskPage({ store = provenanceAsk }: { store?: AskStore }) {
   return <StoreContext.Provider value={store}><AssistantRuntimeProvider runtime={runtime}><div className="pv">
     <PvHeader current="ask" />
     <main className="pv-main" id="pv-main">
-      <ListHead title="Ask" line="Answers are written from the records in the graph and cite each record they use.">
+      <ListHead title="Ask" line="Answers are drawn directly from catalogued provenance records with clickable dossier citations.">
         <button type="button" className="pv-btn" onClick={() => go("")} disabled={!messages.length && !lost}>New conversation</button>
       </ListHead>
-      <div className="pv-body pv-ask-body">
+      <div className={`pv-body pv-ask-body${rows.length > 0 ? " has-rows" : ""}`}>
         <div className="pv-table pv-ask-kept">
           <table className="pv-ask-table">
             <thead><tr><th>Conversations</th><th className="pv-ask-when">Asked</th></tr></thead>
@@ -222,7 +228,7 @@ function AccessForm({ onUnlocked }: { onUnlocked: () => unknown }) {
   };
   return <form className="pv-ask-access" onSubmit={submit}>
     <h2>An access code is needed</h2>
-    <p>Answers cost money to produce, so the server asks for a code first. The person who runs it can give you one. Records, Review, Places and Sources need no code.</p>
+    <p>Answers require an access code on this server. Explore, Triage, and Data are open without a code.</p>
     <div className="pv-ask-access-row">
       <label htmlFor={id}>Access code</label>
       <input id={id} type="password" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} disabled={busy} aria-invalid={!!problem} aria-describedby={problem ? `${id}-problem` : undefined} />

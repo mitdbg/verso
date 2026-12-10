@@ -74,3 +74,127 @@ export function sections(w: WorkAnswer): { id: string; label: string; count?: nu
 /** The work-file service's names for what identifies an object, in a catalogue's words; one it adds later keeps its own name. */
 const IDENT_LABEL: Record<string, string> = { artist: "Artist", catalogue: "Catalogue name", former: "Former attribution", date: "Date", material: "Object type / medium", size: "Dimensions", held: "Holder" };
 export const identLabel = (row: { key: string; label: string }) => IDENT_LABEL[row.key] || row.label;
+
+export interface ProvenanceStep {
+  n: number;
+  text: string;
+  notes: string[];
+  yearLabel: string;
+  minYear: number | null;
+  maxYear: number | null;
+  wartime: boolean;
+  isEllipsis: boolean;
+  gapBefore?: { from: number; to: number };
+}
+
+/** Split a museum provenance line on top-level semicolons (ignoring semicolons inside (), [], or {}). */
+function splitSemicolons(line: string): string[] {
+  const parts: string[] = [];
+  let buf = "";
+  let paren = 0;
+  let bracket = 0;
+  let brace = 0;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === "(") paren++;
+    else if (ch === ")" && paren > 0) paren--;
+    else if (ch === "[") bracket++;
+    else if (ch === "]" && bracket > 0) bracket--;
+    else if (ch === "{") brace++;
+    else if (ch === "}" && brace > 0) brace--;
+    if (ch === ";" && paren === 0 && bracket === 0 && brace === 0) {
+      const t = buf.trim();
+      if (t) parts.push(t);
+      buf = "";
+    } else {
+      buf += ch;
+    }
+  }
+  const tail = buf.trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
+const YEAR_RE = /\b(1[4-9]\d{2}|20[0-2]\d)\b/g;
+
+/**
+ * Parse museum ownership history lines into a chronological timeline without inventing facts.
+ * Extracts stated years and bracketed/braced scholarly notes, flags explicit 1933–1945 activity,
+ * and annotates when consecutive dated entries jump across the 1933–1945 period.
+ */
+export function parseProvenanceTimeline(lines: string[]): ProvenanceStep[] {
+  const rawSteps: string[] = [];
+  for (const line of lines) {
+    const { step, notes } = splitNotes(line);
+    const chunks = splitSemicolons(step);
+    if (chunks.length <= 1) {
+      rawSteps.push(line);
+    } else {
+      chunks.forEach((c, idx) => {
+        if (idx === chunks.length - 1 && notes.length > 0) {
+          rawSteps.push(`${c} {${notes.join(" ")}}`);
+        } else {
+          rawSteps.push(c);
+        }
+      });
+    }
+  }
+
+  const out: ProvenanceStep[] = [];
+  let prevMaxYear: number | null = null;
+
+  for (const raw of rawSteps) {
+    const { step: afterBrace, notes: braceNotes } = splitNotes(raw);
+    const bracketNotes: string[] = [];
+    const text = afterBrace
+      .replace(/\[([^\]]+)\]/g, (_, inner: string) => {
+        const clean = inner.trim();
+        if (clean) bracketNotes.push(clean);
+        return "";
+      })
+      .replace(/\s{2,}/g, " ")
+      .replace(/\s+([,.;:])/g, "$1")
+      .replace(/;\s*$/, "")
+      .trim();
+
+    if (!text && braceNotes.length === 0 && bracketNotes.length === 0) continue;
+    const isEllipsis = /^[.…\s;]+$/.test(text);
+    const years = Array.from(text.matchAll(YEAR_RE), m => Number(m[1]));
+    const minYear = years.length ? Math.min(...years) : null;
+    const maxYear = years.length ? Math.max(...years) : null;
+    const yearLabel = minYear === null ? "" : minYear === maxYear ? String(minYear) : `${minYear}–${maxYear}`;
+    const wartime = years.some(y => y >= 1933 && y <= 1945);
+
+    let gapBefore: { from: number; to: number } | undefined;
+    if (prevMaxYear !== null && minYear !== null && prevMaxYear < 1933 && minYear > 1945) {
+      gapBefore = { from: prevMaxYear, to: minYear };
+    }
+    if (maxYear !== null) prevMaxYear = maxYear;
+
+    out.push({
+      n: out.length + 1,
+      text: isEllipsis ? "Undocumented interval (as marked by holding institution)" : text,
+      notes: [...bracketNotes, ...braceNotes],
+      yearLabel,
+      minYear,
+      maxYear,
+      wartime,
+      isEllipsis,
+      gapBefore,
+    });
+  }
+  return out;
+}
+
+/** Deduplicate identical place stops emitted from the same provenance clause while preserving order. */
+export function dedupePlaceLines(lines: PlaceLine[]): PlaceLine[] {
+  const seen = new Set<string>();
+  const out: PlaceLine[] = [];
+  for (const p of lines) {
+    const key = `${(p.id || p.name).toLowerCase()}|${p.date.toLowerCase()}|${p.words.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ...p, n: out.length + 1 });
+  }
+  return out;
+}

@@ -25,7 +25,7 @@ from typing import Any, Iterable, Iterator
 
 from okg.substrate.library.sources.base import SourceRun
 from okg.substrate.library.sources.content_hash_probe import ContentHashProbe
-from okg.substrate.library.sources.document_versions import FORMAT_TEXT_STORE, DocumentBlock, DocumentValue, DocumentVersion, DocumentVersionFacts
+from okg.substrate.library.sources.document_versions import DocumentBlock, DocumentValue, DocumentVersion, DocumentVersionFacts
 
 from . import museum_open_data as m
 
@@ -137,7 +137,7 @@ def page_facts(deployment: str, versions: Iterable[DocumentVersion], counts: col
     paging = collections.Counter() if paging is None else paging
     seen: set[tuple[str, str]] = set()
     for page in pages(versions, size):
-        helper = DocumentVersionFacts(deployment, format_version=FORMAT_TEXT_STORE)
+        helper = DocumentVersionFacts(deployment)
         for one in page:
             key = (one.entity, one.version)
             if key in seen:
@@ -147,7 +147,7 @@ def page_facts(deployment: str, versions: Iterable[DocumentVersion], counts: col
         paging["pages"] += 1
         paging["largest_page"] = max(paging["largest_page"], len(page))
         yield from helper.facts()
-    last = DocumentVersionFacts(deployment, format_version=FORMAT_TEXT_STORE)
+    last = DocumentVersionFacts(deployment)
     last.add(summary(counts))
     yield from last.facts()
 

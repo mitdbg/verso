@@ -11,8 +11,8 @@ import yaml
 from tests import _paths
 from tests.test_records import world, write
 
-from okg.substrate.concord.packs import extract, parse_pack  # noqa: E402
-from okg.substrate.library.sources.document_versions import FORMAT_TEXT_STORE, DocumentVersionFacts  # noqa: E402
+from provenance_packs import extract, parse_pack  # noqa: E402
+from okg.substrate.library.sources.document_versions import DocumentVersionFacts  # noqa: E402
 from provenance_sources import err_records as E, owner_index, records as rec, wikidata_source as S, wikidata_sources as W  # noqa: E402
 
 FP = "http://commons.wikimedia.org/wiki/Special:FilePath/"
@@ -201,7 +201,7 @@ def test_words_are_kept_as_written(tmp_path):
 
 def test_streamed_facts_equal_one_helper_holding_every_version(tmp_path):
     versions, _ = read(held(tmp_path))
-    helper = DocumentVersionFacts("provenance", format_version=FORMAT_TEXT_STORE)
+    helper = DocumentVersionFacts("provenance")
     for v in versions:
         helper.add(v)
     streamed = list(S.facts("provenance", iter(versions)))
@@ -240,10 +240,39 @@ def test_no_new_value_name_is_read_by_a_check_or_the_pack(tmp_path):
     versions, _ = read(held(tmp_path))
     names = {value.name for v in versions for value in v.values}
     pack = parse_pack(yaml.safe_load((_paths.ROOT / "packs" / "wartime_provenance.yaml").read_text(encoding="utf-8")))
-    assert not names & {t.name for t in pack.terms}
+    # ERR cards are promoted to typed pack items; all other wikidata_source values stay unextracted.
+    assert (names & {t.name for t in pack.terms}) == {"err_card"}
     assert not names & {"museum_painting", "french_notice", "stated_number", "property_card", "ledger_entry", "ownership_event", "read_counts"}
-    assert not extract(pack, versions, {}).items
+    extracted = extract(pack, versions, {}).items
+    assert {item.term for item in extracted} == {"err_card"}
     assert not list(owner_index.owner_versions(versions, lambda key: [], collections.Counter()))
+
+
+def test_build_err_network_extracts_collection_intake_transfer_and_ccp_edges():
+    cards = [
+        {
+            "card_id": "101",
+            "owners": ["Rothschild, Maurice de"],
+            "collections": ["Rothschild"],
+            "intake_place": "Jeu de Paume",
+            "transfers": [{"place": "Neuschwanstein", "date": "1941-05-01"}, {"place": "Alt Aussee", "date": "1944-08-01"}],
+            "munich_no": "4833",
+            "repatriations": [{"to": "France", "value": "Yes", "date": "1946-10-30"}],
+        },
+        {
+            "card_id": "102",
+            "collections": ["Rothschild"],
+            "intake_place": "Jeu de Paume",
+            "transfers": [{"place": "Neuschwanstein", "date": "1941-05-02"}],
+        },
+    ]
+    net = E.build_err_network(cards)
+    assert net["summary"]["cards"] == 2
+    edges = {(e["source"], e["target"], e["relation"]): e["weight"] for e in net["edges"]}
+    assert edges[("collection:rothschild", "intake:jeu de paume", "intake")] == 2
+    assert edges[("intake:jeu de paume", "transfer:neuschwanstein", "transferred_to")] == 2
+    assert edges[("transfer:alt aussee", "depot:munich central collecting point", "recorded_at_ccp")] == 1
+    assert edges[("depot:munich central collecting point", "repatriation:france", "repatriated_to")] == 1
 
 
 def test_a_listed_item_twice_or_an_unknown_field_stops_the_read():

@@ -46,9 +46,10 @@ class Toolbox(Protocol):
 
 
 def tool_spec(tool: Any) -> dict[str, Any]:
+    schema = getattr(tool, "inputSchema", None) or getattr(tool, "input_schema", None)
     return {"type": "function", "function": {
         "name": tool.name, "description": tool.description or "",
-        "parameters": tool.inputSchema or {"type": "object", "properties": {}}}}
+        "parameters": schema or {"type": "object", "properties": {}}}}
 
 
 def result_text(result: Any) -> str:
@@ -58,8 +59,11 @@ def result_text(result: Any) -> str:
             parts.append(block.text)
         else:
             parts.append(json.dumps(block.model_dump(mode="json"), ensure_ascii=False))
-    if not parts and getattr(result, "structuredContent", None) is not None:
-        parts.append(json.dumps(result.structuredContent, ensure_ascii=False))
+    structured = getattr(result, "structuredContent", None)
+    if structured is None:
+        structured = getattr(result, "structured_content", None)
+    if not parts and structured is not None:
+        parts.append(json.dumps(structured, ensure_ascii=False))
     return "\n".join(parts)
 
 
@@ -101,7 +105,8 @@ class _Link:
             async with contextlib.AsyncExitStack() as stack:
                 http = await stack.enter_async_context(
                     httpx.AsyncClient(headers=headers, timeout=httpx.Timeout(self._timeout + 30, connect=10.0)))
-                read, write, _sid = await stack.enter_async_context(streamable_http_client(self._url, http_client=http))
+                streams = await stack.enter_async_context(streamable_http_client(self._url, http_client=http))
+                read, write = streams[0], streams[1]
                 session = await stack.enter_async_context(ClientSession(read, write))
                 init = await asyncio.wait_for(session.initialize(), 30)
                 tools = (await asyncio.wait_for(session.list_tools(), 30)).tools
@@ -204,7 +209,7 @@ class McpToolbox:
                 return f"tool call timed out after {self._timeout:g} s", True
             except Exception as e:  # noqa: BLE001 - a transport or protocol failure is a tool result
                 return f"tool call failed: {type(e).__name__}: {e}", True
-            return result_text(res), bool(res.isError)
+            return result_text(res), bool(getattr(res, "isError", getattr(res, "is_error", False)))
         failure = ""
         for attempt in (1, 2):
             try:
@@ -227,7 +232,7 @@ class McpToolbox:
                 return f"tool call failed: {failure}", True
             finally:
                 await self._release(link)
-            return result_text(res), bool(res.isError)
+            return result_text(res), bool(getattr(res, "isError", getattr(res, "is_error", False)))
         return f"tool call failed: {failure}", True
 
 

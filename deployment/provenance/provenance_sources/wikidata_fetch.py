@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 ENDPOINT = "https://query.wikidata.org/sparql"
-AGENT = "okg-provenance-deployment/1.0 (+https://github.com/mitdbg/okg)"
+AGENT = "verso-provenance/1.0 (+https://github.com/mitdbg/verso)"
 PAUSE_SECONDS = 6
 TRIES = 4
 

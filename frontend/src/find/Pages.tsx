@@ -1,19 +1,21 @@
 /**
- * Art provenance's pages around Records: Start (the search box and the ways in), Places (every place), one place (where
- * its works came from and went, and the works there), and Sources (what is held). Places and Sources are lists like
- * Records and Review and are built from the same pieces (parts.tsx). They read the same service as Records, so a count
- * here is the count Records gives for the same question.
+ * Art provenance's pages around Records: Start (editorial research home with live
+ * typeahead, corpus KPIs, and source coverage), Places (every place), one place
+ * (where its works came from and went, and the works there), and Sources (what is held).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { provenance, type MatchQueuePage } from "../api";
 import { useLoad } from "../useLoad";
-import { countryName, fmt, works, type FilterAnswer, type ProvConfig, type WorksPlaceAnswer } from "../provenanceWorks";
+import { countryName, fmt, works, type AuthoritiesAnswer, type FilterAnswer, type KbStatsAnswer, type ProvConfig, type WorksPlaceAnswer } from "../provenanceWorks";
 import { dateWords, EMPTY_FIND, findQuery, findUrl, nameOf, recordsOf } from "./findModel";
 import { countOf, pageOf, sortClick } from "./listModel";
-import { Empty, FilterButton, Filters, Foot, ListHead, ListSkeleton, NamedChoices, Problem, SearchBox, SortHead, Tabs } from "./parts";
-import { countryCounts, licenceLine, linkedWorks, listPlaces, MAP_VIEW, parsePlaces, PLACES_PAGE, PLACES_PATH, placesUrl, placeUrl, providerLine, SOURCES_PATH, totals, typeTabs, typeOne, type PlaceSort, type PlacesState } from "./placesModel";
+import { DataSwitch, Empty, ExploreSwitch, FilterButton, Filters, Foot, ListHead, ListSkeleton, NamedChoices, Problem, SearchBox, SortHead, Tabs } from "./parts";
+import { countryCounts, FRAMEWORKS_PATH, licenceLine, linkedWorks, listPlaces, MAP_VIEW, NETWORK_PATH, parsePlaces, PLACES_PAGE, PLACES_PATH, placesUrl, placeUrl, providerLine, SOURCES_PATH, totals, typeTabs, typeOne, type PlaceSort, type PlacesState } from "./placesModel";
 import { fileUrl } from "./recordModel";
-import { REVIEW_PATH } from "./reviewModel";
-import { PvHeader, RECORDS_HINT, type Section } from "./PvHeader";
+import { EMPTY_REVIEW, REVIEW_PATH, reviewUrl } from "./reviewModel";
+import { GlobalTypeahead, PvHeader, RECORDS_HINT, type Section } from "./PvHeader";
+import { VisualSearchModal } from "./VisualSearchModal";
+import { NAV_EVENT, navigateTo } from "./router";
 import "./find.css";
 
 const NONE = findQuery(EMPTY_FIND);
@@ -21,36 +23,277 @@ const useConfig = () => useLoad<ProvConfig>("prov-config", s => works.config(s))
 const useTitle = (title: string) => useEffect(() => { document.title = `${title} · Verso`; }, [title]);
 
 /** A page that is read from top to bottom and scrolls as a whole: the start page and one place. */
-function Shell({ section, title, noSearch, children }: { section: Section; title: string; noSearch?: boolean; children: ReactNode }) {
+function Shell({ section, title, noSearch, tone = "light", flush = false, children }: { section: Section; title: string; noSearch?: boolean; tone?: "light" | "dark"; flush?: boolean; children: ReactNode }) {
   useTitle(title);
-  return <div className="pv"><PvHeader current={section} noSearch={noSearch} /><main className="pv-main pv-page" id="pv-main">{children}</main></div>;
+  return <div className="pv"><PvHeader current={section} noSearch={noSearch} tone={tone} /><main className={`pv-main pv-page${flush ? " pv-page-flush" : ""}`} id="pv-main">{children}</main></div>;
 }
 const Loading = () => <div className="pv-skel-block pv-read-page" aria-busy="true" aria-label="Loading"><i style={{ width: "30%" }} /><i style={{ width: "88%" }} /><i style={{ width: "80%" }} /><i style={{ width: "84%" }} /><i style={{ width: "60%" }} /></div>;
 const Failed = ({ what, retry }: { what: string; retry: () => void }) => <p className="pv-problem pv-problem-flush" role="alert">Couldn’t load {what}. <button type="button" className="pv-link" onClick={retry}>Retry</button></p>;
 const Bar = ({ share }: { share: number }) => <span className="pv-meter" aria-hidden="true"><i style={{ width: `${Math.max(0.5, Math.min(100, share * 100))}%` }} /></span>;
 
+const SAMPLE_QUERIES = [
+  { label: "MNR 188", q: "MNR 188" },
+  { label: "Munich 4833", q: "Munich 4833" },
+  { label: "Haberstock", q: "Haberstock" },
+  { label: "Alt Aussee", q: "Alt Aussee" },
+];
+
 export function StartPage() {
   const config = useConfig();
-  const differ = useLoad<FilterAnswer>("start-differ", s => works.filter({ ...NONE, differ: "1" }, { sort: "title", desc: false, offset: 0, limit: 1 }, s));
+  const differ = useLoad<FilterAnswer>("start-differ", s => works.filter({ ...NONE, differ: "1" }, { sort: "featured", desc: false, offset: 0, limit: 1 }, s));
+  const showcase = useLoad<MatchQueuePage>("start-showcase", s => provenance.matchQueue({ kind: "visual_candidate", decision: "all", q: "", offset: 0, limit: 6 }, s));
+  const gallery = useLoad<FilterAnswer>("start-gallery", s => works.filter({ ...NONE, pic: "1", src: "museum" }, { sort: "featured", desc: false, offset: 0, limit: 4 }, s));
+  const [plateIdx, setPlateIdx] = useState(0);
   const [typed, setTyped] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const t = config.data ? totals(config.data) : null;
-  return <Shell section="none" title="Search" noSearch>
-    <div className="pv-home">
-      <h1>Search the records</h1>
-      <SearchBox look="page" label="Search records" placeholder={`Search records: ${RECORDS_HINT}`} value={typed} onChange={setTyped} autoFocus
-        onEnter={() => location.assign(findUrl({ ...EMPTY_FIND, q: typed.trim() }))}>
-        <button type="submit" className="pv-btn is-primary">Search</button>
-      </SearchBox>
-      <p className="pv-meta">An inventory, card or lot number, a person, a title, or a museum’s reference.</p>
-      <nav className="pv-home-ways" aria-label="Browse">
-        <a href={findUrl(EMPTY_FIND)}><b>Records</b><span>{t ? `${fmt(t.works)} works, with filters for holder, location and date` : "Works, with filters for holder, location and date"}</span></a>
-        <a href={findUrl({ ...EMPTY_FIND, differs: "any" })}><b>Discrepancies</b><span>{differ.data ? `${fmt(differ.data.works_only)} works where a check found two records differ` : "Works where a check found two records differ"}</span></a>
-        <a href={REVIEW_PATH}><b>Review</b><span>What the checks found, with both records side by side</span></a>
-        <a href={PLACES_PATH}><b>Places</b><span>Depots, collecting points, museums and towns</span></a>
-        <a href={SOURCES_PATH}><b>Sources</b><span>{t ? `${fmt(t.sources)} sources, and the terms each is held on` : "What is held, and on what terms"}</span></a>
-        <a href={MAP_VIEW}><b>Map</b><span>The places of the records on a map</span></a>
-      </nav>
-      {config.error ? <Failed what="the totals" retry={config.retry} /> : t && <p className="pv-meta pv-home-about">{fmt(t.records)} records · {fmt(t.sources)} sources · {fmt(t.works)} works{t.date && ` · data release ${t.date}`}</p>}
+  const topSources = useMemo(() => {
+    if (!config.data) return [];
+    return [...config.data.sources].filter(s => s.records > 0).sort((a, b) => b.records - a.records).slice(0, 6);
+  }, [config.data]);
+  const maxSrc = topSources[0]?.records || 1;
+  const pairs = useMemo(() => (showcase.data?.items || []).filter(it => it.a.picture_file && it.b.picture_file), [showcase.data]);
+  const featuredPair = pairs.length > 0 ? pairs[plateIdx % pairs.length] : null;
+  const galleryWorks = useMemo(() => (gallery.data?.works.items || []).filter(w => !!w.picture).slice(0, 4), [gallery.data]);
+
+  return <Shell section="none" title="Art Provenance Archive" noSearch flush>
+    <section className="pv-stage">
+      <div className="pv-stage-inner">
+        <div className="pv-stage-copy">
+          <p className="pv-stage-kicker">Art provenance archive</p>
+          <h1>Search wartime art records and museum collections.</h1>
+          <p className="pv-stage-sub">Collecting point cards, museum catalogues, auction records, and restitution rulings in one index.</p>
+
+          <div
+            className="pv-hero-search"
+            onFocus={() => setFocused(true)}
+            onBlur={() => window.setTimeout(() => setFocused(false), 120)}
+          >
+            <SearchBox look="page" label="Search records" placeholder={`Search records: ${RECORDS_HINT}`} value={typed} onChange={setTyped} autoFocus
+              onEnter={() => { setFocused(false); navigateTo(findUrl({ ...EMPTY_FIND, q: typed.trim() })); }}>
+              <button
+                type="button"
+                className="pv-btn"
+                title="Search by photograph"
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => { setFocused(false); setPhotoOpen(true); }}
+              >
+                Photo
+              </button>
+              <button type="submit" className="pv-btn is-primary">Search</button>
+            </SearchBox>
+            {focused && <GlobalTypeahead value={typed} onSelect={() => setFocused(false)} anchor="page" />}
+            <VisualSearchModal open={photoOpen} onClose={() => setPhotoOpen(false)} />
+          </div>
+
+          <div className="pv-stage-examples">
+            <span>Try</span>
+            {SAMPLE_QUERIES.map(s => (
+              <a key={s.q} href={findUrl({ ...EMPTY_FIND, q: s.q })}>{s.label}</a>
+            ))}
+          </div>
+        </div>
+
+        <div className="pv-stage-exhibit" aria-label="Featured archival correspondence">
+          {featuredPair ? (
+            <>
+              <a
+                className="pv-diptych"
+                href={reviewUrl({ ...EMPTY_REVIEW, mode: "visual", id: featuredPair.link_id })}
+              >
+                <figure className="pv-diptych-frame is-a">
+                  <img
+                    src={provenance.imageUrl(featuredPair.a.picture_file!)}
+                    alt={featuredPair.a.title}
+                  />
+                  <figcaption>
+                    {featuredPair.a.source?.ref
+                      ? featuredPair.a.source.ref.replace(/^Munich photo,\s*number\s*/i, "Munich CCP · #")
+                      : "Munich CCP · Archival photo"}
+                  </figcaption>
+                </figure>
+                <figure className="pv-diptych-frame is-b">
+                  <img
+                    src={provenance.imageUrl(featuredPair.b.picture_file!)}
+                    alt={featuredPair.b.title}
+                  />
+                  <figcaption>{featuredPair.b.source?.name || "Catalogued work"}</figcaption>
+                </figure>
+              </a>
+              <div className="pv-diptych-label">
+                <div>
+                  <a className="pv-diptych-title" href={reviewUrl({ ...EMPTY_REVIEW, mode: "visual", id: featuredPair.link_id })}>
+                    {featuredPair.b.title || featuredPair.a.title}
+                  </a>
+                  <p className="pv-diptych-meta">
+                    {[featuredPair.b.artist || "Unattributed", `${featuredPair.a.title}`].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                {pairs.length > 1 && (
+                  <div className="pv-diptych-nav">
+                    <span>{(plateIdx % pairs.length) + 1} / {pairs.length}</span>
+                    <button
+                      type="button"
+                      aria-label="Previous featured correspondence"
+                      onClick={() => setPlateIdx(i => (i - 1 + pairs.length) % pairs.length)}
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next featured correspondence"
+                      onClick={() => setPlateIdx(i => (i + 1) % pairs.length)}
+                    >
+                      ›
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="pv-diptych-skel" aria-hidden="true" />
+          )}
+        </div>
+      </div>
+    </section>
+
+    {/* 2. Warm Limestone Architectural Corpus Ledger */}
+    {config.error ? (
+      <div className="pv-home-wrap"><Failed what="the corpus totals" retry={config.retry} /></div>
+    ) : t && (
+      <section className="pv-ledger-band" aria-label="Corpus summary">
+        <div className="pv-home-wrap">
+          <div className="pv-ledger pv-ledger-open">
+            <a className="pv-ledger-cell" href={findUrl(EMPTY_FIND)}>
+              <span className="pv-ledger-label">Works</span>
+              <strong>{fmt(t.works)}</strong>
+            </a>
+            <a className="pv-ledger-cell" href={SOURCES_PATH}>
+              <span className="pv-ledger-label">Records</span>
+              <strong>{fmt(t.records)}</strong>
+            </a>
+            <a className="pv-ledger-cell" href={SOURCES_PATH}>
+              <span className="pv-ledger-label">Sources</span>
+              <strong>{fmt(t.sources)}</strong>
+            </a>
+            <a className="pv-ledger-cell is-accent" href={REVIEW_PATH}>
+              <span className="pv-ledger-label">Discrepancies</span>
+              <strong>{differ.data ? fmt(differ.data.works_only) : "…"}</strong>
+            </a>
+          </div>
+        </div>
+      </section>
+    )}
+
+    {/* 3. From the Collections — Illuminated Museum Gallery Wall */}
+    {(gallery.loading || galleryWorks.length > 0) && (
+      <section className="pv-gallery-band" aria-labelledby="home-gallery-heading">
+        <div className="pv-home-wrap">
+          <div className="pv-section-head">
+            <h2 id="home-gallery-heading">Selected works</h2>
+            <a className="pv-section-link" href={findUrl(EMPTY_FIND)}>Browse all →</a>
+          </div>
+          {galleryWorks.length === 0 ? (
+            <div className="pv-wall" aria-busy="true">
+              {[0, 1, 2, 3].map(i => (
+                <div key={i} className="pv-wall-item">
+                  <div className="pv-wall-mat" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="pv-wall">
+              {galleryWorks.map(w => {
+                const artist = nameOf(w);
+                return (
+                  <a key={w.id} className="pv-wall-item" href={fileUrl(w.id)}>
+                    <figure className="pv-wall-mat">
+                      <img src={provenance.imageUrl(w.picture!)} alt={w.title} loading="lazy" />
+                    </figure>
+                    <div className="pv-wall-caption">
+                      <span className="pv-wall-kicker">{w.place || "Museum Collection"}</span>
+                      <strong>{w.title || "Untitled"}</strong>
+                      <span>{artist.name || "Unattributed"}</span>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+    )}
+
+    {/* 4. Workspaces Directory & Coverage Footer */}
+    <div className="pv-home-rest">
+      <div className="pv-home-wrap">
+        <section className="pv-home-section">
+          <div className="pv-section-head">
+            <h2>Sections</h2>
+          </div>
+          <nav className="pv-dir-grid" aria-label="Browse">
+            <a className="pv-dir-item" href={findUrl(EMPTY_FIND)}>
+              <div className="pv-dir-top">
+                <span className="pv-dir-kicker">01 · Explore</span>
+                <span className="pv-dir-arrow" aria-hidden="true">→</span>
+              </div>
+              <b>Catalogue &amp; Map</b>
+              <p>{t ? `Search ${fmt(t.works)} works by artist, title, archive number, place, or year.` : "Search works by artist, title, archive number, place, or year."}</p>
+            </a>
+            <a className="pv-dir-item" href={REVIEW_PATH}>
+              <div className="pv-dir-top">
+                <span className="pv-dir-kicker is-warn">02 · Triage</span>
+                <span className="pv-dir-arrow" aria-hidden="true">→</span>
+              </div>
+              <b>Review Queue</b>
+              <p>Check flagged discrepancies, image matches, candidate links, and card OCR.</p>
+            </a>
+            <a className="pv-dir-item" href="/provenance/ask">
+              <div className="pv-dir-top">
+                <span className="pv-dir-kicker">03 · Ask</span>
+                <span className="pv-dir-arrow" aria-hidden="true">→</span>
+              </div>
+              <b>Search Assistant</b>
+              <p>Ask questions about records, people, and routes with links back to each source.</p>
+            </a>
+            <a className="pv-dir-item" href={SOURCES_PATH}>
+              <div className="pv-dir-top">
+                <span className="pv-dir-kicker">04 · Data</span>
+                <span className="pv-dir-arrow" aria-hidden="true">→</span>
+              </div>
+              <b>Sources &amp; Reference</b>
+              <p>Browse contributing archives, licences, Getty and GND IDs, and legal texts.</p>
+            </a>
+          </nav>
+        </section>
+
+        <div className="pv-home-lower">
+          {topSources.length > 0 && (
+            <section className="pv-home-coverage">
+              <div className="pv-section-head">
+                <h2>Top sources</h2>
+                <a className="pv-section-link" href={SOURCES_PATH}>All {fmt(t?.sources ?? topSources.length)} sources →</a>
+              </div>
+              <div className="pv-source-bars">
+                {topSources.map(s => (
+                  <a key={s.kind} className="pv-source-bar-row" href={findUrl({ ...EMPTY_FIND, src: s.kind })}>
+                    <span className="pv-source-bar-name">{s.label}</span>
+                    <Bar share={s.records / maxSrc} />
+                    <span className="pv-source-bar-num">{fmt(s.records)}</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <footer className="pv-colophon-block">
+            <h2>About these records</h2>
+            <p>Verso displays source wording as recorded. It does not fill missing dates, merge uncertain matches, or make legal findings.</p>
+            {t?.date && <p className="pv-colophon-meta">Data release · {t.date}</p>}
+          </footer>
+        </div>
+      </div>
     </div>
   </Shell>;
 }
@@ -60,21 +303,20 @@ export function PlacesPage() {
   useTitle(state.q ? `${state.q} · Places` : "Places");
   const stateRef = useRef(state);
   const go = useCallback((next: Partial<PlacesState>, push = true) => {
-    // Any change but a move through the pages starts the list at its first page.
     const target = { ...stateRef.current, ...next, page: "page" in next ? next.page ?? 1 : 1 };
     stateRef.current = target;
     if (push) history.pushState(null, "", placesUrl(target)); else history.replaceState(null, "", placesUrl(target));
     setState(target);
   }, []);
   useEffect(() => {
-    const pop = () => { stateRef.current = parsePlaces(location.search); setState(stateRef.current); };
-    addEventListener("popstate", pop);
-    return () => removeEventListener("popstate", pop);
+    const sync = () => { stateRef.current = parsePlaces(location.search); setState(stateRef.current); };
+    addEventListener("popstate", sync);
+    addEventListener(NAV_EVENT, sync);
+    return () => { removeEventListener("popstate", sync); removeEventListener(NAV_EVENT, sync); };
   }, []);
   const all = useLoad<FilterAnswer>("places-all", s => works.filter(NONE, { sort: "title", desc: false, offset: 0, limit: 1 }, s));
   const places = all.data?.places;
   const rows = useMemo(() => listPlaces(places || [], state), [places, state]);
-  // A tab counts the places it would list under the search and the country; a country, those under the search and the tab.
   const anyType = useMemo(() => listPlaces(places || [], { ...state, type: "" }), [places, state]);
   const tabs = useMemo(() => typeTabs(places || [], anyType, state.type), [places, anyType, state.type]);
   const countries = useMemo(() => countryCounts(listPlaces(places || [], { ...state, country: "" })), [places, state]);
@@ -88,8 +330,8 @@ export function PlacesPage() {
   return <div className="pv">
     <PvHeader current="places" search={{ q: state.q, what: "places", hint: "name or country", onLive: (q, push) => go({ q }, push) }} />
     <main className="pv-main" id="pv-main">
-      <ListHead title="Places" line={all.error ? "Couldn’t load the places." : !places ? "Loading…" : countOf(rows.length, places.length, "place", "places", state.q)}>
-        <a className="pv-btn" href={MAP_VIEW}>Map</a>
+      <ListHead title="Explore" line={all.error ? "Couldn’t load the places." : !places ? "Loading…" : `${countOf(rows.length, places.length, "place", "places", state.q)} across depots, museums, and towns`}>
+        <ExploreSwitch current="places" />
       </ListHead>
       <Tabs label="Type" tabs={tabs.map(t => ({ key: t.kind, label: t.label, count: t.count }))} current={state.type} all={places ? anyType.length : undefined}
         hrefOf={k => placesUrl({ ...state, type: k, page: 1 })} onPick={k => go({ type: k })} />
@@ -139,6 +381,7 @@ export function PlacePage({ id }: { id: string }) {
   const now = config.data?.now;
   const flows = useLoad<WorksPlaceAnswer>(now ? `place-flows|${id}` : null, s => works.place(id, now!, s));
   const list = useLoad<FilterAnswer>(`place-works|${id}`, s => works.filter({ ...NONE, place: id }, { sort: "title", desc: false, offset: 0, limit: 25 }, s));
+  const auths = useLoad<AuthoritiesAnswer>(`place-auth|${id}`, s => works.authorities({ place_id: id }, s));
   const place = flows.data?.place;
   const name = place?.name || list.data?.selected?.name || "Place";
   const total = list.data?.works.total;
@@ -149,11 +392,20 @@ export function PlacePage({ id }: { id: string }) {
         <div className="pv-bar pv-bar-flush">
           <div className="pv-bar-title">
             {place && <span className="pv-tag">{typeOne(place.kind)}</span>}{place?.country && <> <span className="pv-tag">{countryName(place.country)}</span></>}
+            {auths.data?.items?.map(a => (
+              <span key={`${a.scheme}:${a.external_id}`}>
+                {" "}
+                <a className="pv-tag pv-auth-tag" href={a.canonical_uri} target="_blank" rel="noreferrer" title={a.explanation || a.preferred_label}>
+                  {a.scheme.toUpperCase()} {a.external_id} ↗
+                </a>
+              </span>
+            ))}
             <h1 className="pv-file-title">{name}</h1>
             <p className="pv-sub">{[total !== undefined ? `${fmt(total)} ${total === 1 ? "work" : "works"}` : "", flows.data?.note || place?.note || ""].filter(Boolean).join(" · ")}</p>
           </div>
           <a className="pv-btn is-primary" href={findUrl({ ...EMPTY_FIND, at: id })}>Open in Records</a>
           <a className="pv-btn" href={`${MAP_VIEW}&at=${encodeURIComponent(id)}`}>Map</a>
+          <a className="pv-btn" href={`${NETWORK_PATH}?hub=${encodeURIComponent(id)}`}>Movement network</a>
         </div>
         {flows.error && !flows.missing ? <Failed what="this place" retry={flows.retry} /> : !flows.data ? <Loading /> : <div className="pv-two">
           <Flow title="Came from" total={flows.data.before.n} places={flows.data.before.places} own={id} />
@@ -181,13 +433,36 @@ export function PlacePage({ id }: { id: string }) {
 export function SourcesPage() {
   useTitle("Sources");
   const config = useConfig();
+  const stats = useLoad<KbStatsAnswer>("kb-stats", s => works.kbStats(s));
   const cfg = config.data;
   const t = cfg ? totals(cfg) : null;
   const rows = useMemo(() => cfg ? [...cfg.sources].filter(s => s.records > 0).sort((a, b) => (linkedWorks(b) ? 1 : 0) - (linkedWorks(a) ? 1 : 0) || b.records - a.records) : [], [cfg]);
   return <div className="pv">
     <PvHeader current="sources" />
     <main className="pv-main" id="pv-main">
-      <ListHead title="Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} sources · ${fmt(t.records)} records · ${fmt(t.works)} works${t.date ? ` · data release ${t.date}` : ""}`} />
+      <ListHead title="Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} sources · ${fmt(t.records)} records · ${fmt(t.works)} works${stats.data?.akmon_nodes ? ` · ${fmt(stats.data.akmon_nodes)} nodes, ${fmt(stats.data.akmon_edges ?? 0)} edges` : t.date ? ` · release ${t.date}` : ""}`}>
+        <DataSwitch current="sources" />
+      </ListHead>
+      {stats.data && stats.data.record_links_total > 0 && (
+        <section className="pv-ledger pv-ledger-flush" aria-label="Knowledge base link structure">
+          <div className="pv-ledger-cell">
+            <span className="pv-ledger-label">Cross-source linked works</span>
+            <strong>{fmt(stats.data.cross_source_works)}</strong>
+          </div>
+          <div className="pv-ledger-cell">
+            <span className="pv-ledger-label">Typed cross-source links</span>
+            <strong>{fmt(stats.data.record_links_total)}</strong>
+          </div>
+          <a className="pv-ledger-cell" href={`${NETWORK_PATH}?mode=actors`}>
+            <span className="pv-ledger-label">Actor &amp; ERR claims ↗</span>
+            <strong>{fmt(stats.data.event_claims)}</strong>
+          </a>
+          <a className="pv-ledger-cell" href={FRAMEWORKS_PATH}>
+            <span className="pv-ledger-label">Getty / GND authorities ↗</span>
+            <strong>{fmt(stats.data.authorities_total)}</strong>
+          </a>
+        </section>
+      )}
       <div className="pv-body">
         <div className="pv-table">
           {config.error ? <Problem what="the sources" retry={config.retry} /> : !cfg ? <ListSkeleton /> : <>

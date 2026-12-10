@@ -8,16 +8,21 @@ export const REVIEW_PATH = "/provenance/review";
 export const isReviewPath = (pathname: string) => pathname.replace(/\/+$/, "") === REVIEW_PATH;
 export const REVIEW_PAGE = 50;
 
-export interface ReviewState { /** A check, by the short name the service lists findings under; "" for all. */ check: string; q: string; page: number; /** The finding open beside the list. */ id: string }
+export type ReviewMode = "findings" | "visual" | "candidates" | "ocr";
+export interface ReviewState { /** Review tab: Concord findings, visual leads, candidate leads, or OCR verification. */ mode?: ReviewMode; /** A check, by the short name the service lists findings under; "" for all. */ check: string; q: string; page: number; /** The finding or link open beside the list. */ id: string }
 export const EMPTY_REVIEW: ReviewState = { check: "", q: "", page: 1, id: "" };
 export function parseReview(search: string): ReviewState {
   const p = new URLSearchParams(search);
   const text = (k: string) => (p.get(k) || "").trim();
-  return { check: /^[a-z-]{1,40}$/.test(text("check")) ? text("check") : "", q: text("q"), id: text("id"),
+  const rawMode = text("mode");
+  const base: ReviewState = { check: /^[a-z-]{1,40}$/.test(text("check")) ? text("check") : "", q: text("q"), id: text("id"),
     page: /^\d{1,5}$/.test(text("page")) && Number(text("page")) > 0 ? Number(text("page")) : 1 };
+  if (rawMode === "visual" || rawMode === "candidates" || rawMode === "ocr") base.mode = rawMode;
+  return base;
 }
 export function reviewUrl(s: ReviewState): string {
   const p = new URLSearchParams();
+  if (s.mode && s.mode !== "findings") p.set("mode", s.mode);
   if (s.check) p.set("check", s.check);
   if (s.q) p.set("q", s.q);
   if (s.page > 1) p.set("page", String(s.page));
@@ -42,21 +47,28 @@ export function tabsFor(tabs: ReturnType<typeof checkTabs>, byCheck: Record<stri
 /** A check's name, from the key a finding carries. */
 export const checkName = (key: string, checks: Pick<CheckInfo, "key" | "name">[] | undefined) => checks?.find(c => c.key === key)?.name || key;
 /** How much a check could decide: "421 of 978 compared". */
-export const decidedLine = (c: Pick<CheckInfo, "asked" | "decided">) => `${c.decided.toLocaleString("en-US")} of ${c.asked.toLocaleString("en-US")} compared`;
+export const decidedLine = (c: Pick<CheckInfo, "asked" | "decided">) => `${(c?.decided ?? 0).toLocaleString("en-US")} of ${(c?.asked ?? 0).toLocaleString("en-US")} compared`;
 
 /**
  * The record a finding is about, as the record pages name it. The findings name a Wikidata item by its Q number, a
  * French notice by its MNR number, and a museum's record as "<museum>-<its id>".
  */
 export function recordIdOf(artifact: string): string {
+  if (/^(?:notice|card|museum|wikidata|ledger|photo|commission_ruling|lostart_report|knoedler|cma_open|cleveland_open|aic_open|smk_open|met_open|err_card|dhm_ccp|mae209sup|pinakothek):/.test(artifact)) return artifact;
   if (/^Q\d+$/.test(artifact)) return `wikidata:${artifact}`;
   if (/^MNR/i.test(artifact)) return `notice:${artifact}`;
   const m = /^([a-z]+)-(.+)$/.exec(artifact);
   return m ? `museum:${m[1]}:${m[2]}` : "";
 }
-/** Every record a finding shows, for Compare: its subject first, then each card it read; each once. */
+/** Every record a finding shows, for Compare: its subject first, then each side's record and cards; each once. */
 export function recordsOf(f: Pick<Finding, "artifact" | "sides">): string[] {
-  const ids = [recordIdOf(f.artifact), ...f.sides.flatMap(s => s.cards.map(c => `card:${c.naid}`))].filter(Boolean);
+  const ids = [
+    recordIdOf(f.artifact),
+    ...(f.sides || []).flatMap(s => [
+      (s as unknown as { record?: string }).record || "",
+      ...(s.cards || []).map(c => `card:${c.naid}`),
+    ]),
+  ].filter(Boolean);
   return [...new Set(ids)];
 }
 /** The years a history leaves open inside the years checked, as written ranges. */

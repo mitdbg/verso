@@ -33,7 +33,7 @@ export interface WorkPicture { file: string; record: string; title: string; arti
 export interface WorkSummary { id: string; title: string; artist: string | null; records: string[]; card_title: string | null; card_artist: string | null; picture: WorkPicture | null; places: number; first: number | null; last: number | null; now: string | null; through: string | null }
 export interface FilterPlace extends MapPlaceInfo { works: number; sources: Record<string, number>; qid?: string | null; note?: string | null }
 export interface FilterWork { /** Under a filter by place: the place that matched, the record that places the work there and its own words. */ placed?: { place_id: string; place: string; record: string; field: string; layer: string; words: string | null; date_words: string | null; undated: boolean; /** With years chosen: whether the step's years are the record's own or the year rule's ("by" a later date of the record, or the years its "place" worked), and the rule's years. */ years_from?: "record" | "rule"; rule?: "by" | "place" | null; rule_from?: number | null; rule_to?: number | null } | null; /** For a search by words: one record's own words around the match (matched words between \u0002 and \u0003), and what part of the record they are. */ matched?: { record: string; where: string; kind_label?: string; snippet: string } | null; /** For a search: the record states the number searched exactly; and, set by the list, the heading its part of the list opens with. */ exact?: boolean; heading?: string; /** Under a filter by difference: up to three checked differences, each in the finding's own sentence, and how many more. */ differs?: { check: string; text: string }[]; differs_more?: number; id: string; title: string; artist: string | null; /** The name the National Archives' catalogue files a card under, for a work known from a card alone: not always the artist. */ catalogue_name: string | null; picture: string | null; first: number | null; last: number | null; held_now: boolean; place: string | null; place_id: string | null; source: string[]; records: string[]; /** The numbers the entry's records state about the object, as written; the last may be "+N" more. */ refs?: { kind: string; label: string; value: string }[]; /** False for a record that belongs to no work (an auction lot, a sale): then its kind and the words for it. */ work?: boolean; kind?: string | null; kind_label?: string | null }
-export interface FilterAnswer { now: number; first_year: number; located: number; no_place: number; /** With years chosen: works a record places at a matching place with no date, which no years can include. */ no_year: number; /** With years chosen and not in the result: works with a dated step at a matching place whose years the year rule counts at another place of the work, or at none. */ overtaken: number; /** Of works.total: the works, and the records that belong to no work. */ works_only: number; loose_records: number; /** Of loose_records: the records listed, by kind of record. */ records_by_kind?: Record<string, number>; places: FilterPlace[]; place_count: number; selected: { id: string; name: string } | null; facets: { how: Record<string, number>; source: Record<string, number>; kind: Record<string, number>; /** Per kind of difference, and "any": empty when the server has no checked differences. */ differs?: Record<string, number>; /** "yes": the entries with an image, were only those asked for. */ picture?: Record<string, number> }; /** The places a record says hold works now, with the works each holds under the filter, the held filter left out. */ holders: { id: string; name: string; works: number; /** The record's "now" line names a town, not a museum. */ town?: boolean }[]; /** The holder chosen, by name, and the works a record says it holds now with no other filter. */ held?: { id: string; name: string; works: number } | null; /** With years chosen: the works in the result that are in those years only by the year rule. */ by_rule?: number; /** With a search: the entries that state the number searched exactly (listed first). */ exact?: number; works: { total: number; offset: number; limit: number; items: FilterWork[] } }
+export interface FilterAnswer { now: number; first_year: number; located: number; no_place: number; /** With years chosen: works a record places at a matching place with no date, which no years can include. */ no_year: number; /** With years chosen and not in the result: works with a dated step at a matching place whose years the year rule counts at another place of the work, or at none. */ overtaken: number; /** Of works.total: the works, and the records that belong to no work. */ works_only: number; loose_records: number; /** Of loose_records: the records listed, by kind of record. */ records_by_kind?: Record<string, number>; places: FilterPlace[]; place_count: number; selected: { id: string; name: string } | null; facets: { how: Record<string, number>; source: Record<string, number>; kind: Record<string, number>; /** Per kind of difference, and "any": empty when the server has no checked differences. */ differs?: Record<string, number>; /** "yes": the entries with an image, were only those asked for. */ picture?: Record<string, number> }; /** The places a record says hold works now, with the works each holds under the filter, the held filter left out. */ holders: { id: string; name: string; works: number; /** The record's "now" line names a town, not a museum. */ town?: boolean }[]; /** The holder chosen, by name, and the works a record says it holds now with no other filter. */ held?: { id: string; name: string; works: number } | null; /** With years chosen: the works in the result that are in those years only by the year rule. */ by_rule?: number; /** With a search: the entries that state the number searched exactly (listed first). */ exact?: number; /** True when results came from typo-tolerant trigram matching. */ fuzzy?: boolean; works: { total: number; offset: number; limit: number; items: FilterWork[] } }
 export interface PlaceCount extends MapPlaceInfo { n: number; included: string[]; drawn?: boolean; w?: number; far?: boolean }
 export interface Opened { year: number; how?: "opened" | "founded" | "building"; source: string | null }
 export interface WorksPlaceAnswer { place: MapPlaceInfo & { opened: Opened | null; qid?: string | null; note?: string | null }; note: string | null; year: number; /** Works a record places here, with or without a year; and works a record names here only on paper or in a list. */ named: number; named_only: number; before: { n: number; from: Record<string, number>; places: PlaceCount[] }; next: { n: number; places: PlaceCount[] } }
@@ -64,8 +64,207 @@ export interface ViewAnswer { timeline: { width: number; bins: ViewBin[]; dated:
 export interface SourceInfo { kind: string; label: string; /** Whether records of this kind can form a work; an auction sale or lot cannot. */ work?: boolean; records: number; works: number; works_placed: number; first: number | null; last: number | null; institutions: { name: string; records: number }[]; rights: { name: string; records: number }[]; link: string | null; /** The records' own licence and credit, and the export's note on the kind. */ licences?: { name: string; records: number }[]; credits?: { name: string; records: number }[]; note?: string | null }
 export interface ProvConfig { generation: string; exported_at: string; now: number; first_year: number; works: number; located: number; no_place: number; /** Records of a kind that describes an object that no work joins: the Works list leaves them out. */ unjoined?: number; kinds: string[]; sources: SourceInfo[]; top_places: { id: string; name: string; works: number }[]; top_artists: string[]; top_people: string[] }
 export interface PersonRow { name: string; records: number }
-export interface LookupAnswer { query: string; places: { id: string; name: string; kind: string; country: string }[]; people: PersonRow[]; works: FilterWork[] }
+export interface LookupNumberHit { id: string; title: string; artist: string | null; kind_label: string; number_label: string; verbatim: string; picture: string | null }
+export interface LookupActorHit { id: string; label: string; kind: string; claims: number }
+export interface LookupAnswer {
+  query?: string;
+  numbers?: LookupNumberHit[];
+  actors?: LookupActorHit[];
+  places: { id: string; name: string; kind: string; country: string }[];
+  people?: PersonRow[];
+  works: FilterWork[];
+}
+export interface VisualSearchItem {
+  rank: number;
+  record_id: string;
+  kind: string;
+  kind_label?: string;
+  title: string;
+  artist: string;
+  picture_file: string;
+  is_crop: boolean;
+  geometric_verified: boolean;
+  inliers: number | null;
+  match_band: string;
+  note: string;
+}
+export interface VisualSearchAnswer {
+  total_indexed: number;
+  elapsed_ms: number;
+  encode_ms: number;
+  items: VisualSearchItem[];
+}
+export interface VisualSearchStatus {
+  available: boolean;
+  reason: string | null;
+  indexed_vectors: number | null;
+  model: string | null;
+  geometry_enabled: boolean;
+}
 export interface ProvRecord { id: string; kind: string; kind_label: string; title: string; artist: string | null; source: { name: string; ref: string; url: string | null; series?: string; licence?: string; note?: string; credit?: string }; fields: { label: string; value: string; lang?: string }[]; images: { url?: string; file?: string; rights?: string; source?: string; caption: string }[]; numbers: { kind: string; verbatim: string; how: string }[]; image_note: string | null; meta: { generation: string; kind_notes?: Record<string, string> } }
+export interface LeadItem {
+  id: string;
+  title: string;
+  artist: string;
+  kind: string;
+  kind_label: string;
+  source_name: string;
+  ref: string;
+  cross_source: boolean;
+  tier: "shared_identifier" | "artist_title" | "artist_title_size" | string;
+  reasons: string[];
+  status: string;
+}
+export interface LeadsAnswer {
+  work_id: string;
+  disclaimer: string;
+  total: number;
+  leads: LeadItem[];
+}
+export interface OcrReviewEntry {
+  record_id: string;
+  status: "verified" | "corrected" | "flagged";
+  fields: Record<string, string>;
+  note: string;
+  adapter: string;
+  reviewer: string;
+  updated_at: string;
+}
+export interface OcrReviewAnswer {
+  enabled: boolean;
+  review: OcrReviewEntry | null;
+}
+export interface OcrQueueItem {
+  id: string;
+  kind: string;
+  kind_label: string;
+  title: string;
+  artist: string;
+  source_name: string;
+  ref: string;
+  url: string;
+  adapter: string;
+  ocr_fields: Record<string, string>;
+  images: { file?: string; url?: string; caption?: string; rights?: string }[];
+  review: OcrReviewEntry | null;
+}
+export interface OcrQueueAnswer {
+  enabled: boolean;
+  total: number;
+  offset: number;
+  limit: number;
+  summary: { total_ocr: number; unreviewed: number; verified: number; corrected: number; flagged: number };
+  items: OcrQueueItem[];
+}
+
+export interface NetworkNode { id: string; name: string; kind: string; country: string; lat: number; lon: number; records: number; in_weight: number; out_weight: number }
+export interface NetworkEdge { source: string; target: string; weight: number; sample_records: string[] }
+export interface NetworkAnswer { nodes: NetworkNode[]; edges: NetworkEdge[]; summary: { nodes: number; edges: number; records: number } }
+
+export interface ActorNetworkNode {
+  id: string;
+  label: string;
+  entity_kind: string;
+  kinds: string[];
+  record_count: number;
+  event_count: number;
+  roles: string[];
+  sources: string[];
+}
+export interface ActorNetworkEdge {
+  source: string;
+  target: string;
+  relation: string;
+  label: string;
+  record_count: number;
+  sample_records: string[];
+}
+export interface ActorEventClaim {
+  event_id: string;
+  record_id: string;
+  record_title: string;
+  source_family: string;
+  kind: string;
+  stance: string;
+  duress: string;
+  attributed_to: string;
+  date_words: string | null;
+  role: string;
+  written: string;
+  subject: string;
+  unit: string;
+  excerpt: string;
+}
+export interface ActorNetworkAnswer {
+  actors: ActorNetworkNode[];
+  edges: ActorNetworkEdge[];
+  focus_actor: ActorNetworkNode | null;
+  focus_events: ActorEventClaim[];
+  summary: { actors: number; edges: number; records: number; events: number; disclaimer: string };
+}
+
+export interface LegalPassage {
+  anchor: string;
+  section_label: string;
+  heading: string;
+  text: string;
+}
+export interface LegalDocument {
+  id: string;
+  instrument_key: string;
+  edition: string;
+  language: string;
+  title: string;
+  issuer: string;
+  jurisdiction: string;
+  document_kind: string;
+  legal_effect: string;
+  legal_effect_label: string;
+  published_on: string;
+  effective_from: string | null;
+  effective_to: string | null;
+  source_uri: string;
+  rights: string;
+  supersedes_id: string | null;
+  passages: LegalPassage[];
+}
+export interface FrameworksAnswer {
+  total: number;
+  documents: LegalDocument[];
+  disclaimer: string;
+}
+export interface AuthorityItem {
+  scheme: string;
+  external_id: string;
+  entity_class: string;
+  preferred_label: string;
+  canonical_uri: string;
+  rights?: string;
+  basis?: string;
+  explanation?: string;
+  link_count?: number;
+}
+export interface AuthoritiesAnswer {
+  items: AuthorityItem[];
+  total?: number;
+  status?: string;
+}
+export interface KbStatsAnswer {
+  akmon_store?: string | null;
+  akmon_generation_id?: string | null;
+  akmon_nodes?: number;
+  akmon_edges?: number;
+  visible_works: number;
+  multi_record_works: number;
+  cross_source_works: number;
+  works_with_places: number;
+  record_links_total: number;
+  record_links_by_type: Record<string, number>;
+  authorities_total: number;
+  authorities_by_scheme: Record<string, number>;
+  actors: number;
+  event_claims: number;
+}
 
 /** What a filter asks of the service, as it travels. */
 export interface WorksQuery { /** "1": only entries with an image. */ pic?: string; q: string; from: string; to: string; how: string; src: string; kind: string; place: string; differ?: string; /** One kind of difference (a check's key). */ differs?: string; /** A holder (a place id): only works a record says it holds now. */ held?: string; /** An auction sale (its record id, "sale:D-51"): only its lots. */ sale?: string; /** "1": only the records of a kind that describes an object that no work joins. */ loose?: string }
@@ -106,8 +305,62 @@ export const works = {
   people: (q: string, offset: number, signal?: AbortSignal) => fetchJson<{ total: number; items: PersonRow[] }>(`/api/atlas/provenance/works/people?${qs({ q, offset, limit: 25 })}`, signal),
   lookup: (q: string, signal?: AbortSignal) => fetchJson<LookupAnswer>(`/api/atlas/provenance/works/lookup?q=${encodeURIComponent(q)}`, signal),
   list: (q: string, person: string, offset: number, limit: number, signal?: AbortSignal) => fetchJson<{ total: number; items: unknown[] }>(`/api/atlas/provenance/works/list?${qs({ q, person, offset, limit })}`, signal),
+  network: (opts: { y0?: number; y1?: number; layer?: string; kind?: string; focus?: string; limit?: number }, signal?: AbortSignal) =>
+    fetchJson<NetworkAnswer>(`/api/atlas/provenance/network?${qs(opts)}`, signal),
+  actorNetwork: (opts: { source?: string; role?: string; event_kind?: string; q?: string; focus?: string; limit?: number }, signal?: AbortSignal) =>
+    fetchJson<ActorNetworkAnswer>(`/api/atlas/provenance/network/actors?${qs(opts)}`, signal),
+  frameworks: (opts: { q?: string; jurisdiction?: string } = {}, signal?: AbortSignal) =>
+    fetchJson<FrameworksAnswer>(`/api/atlas/provenance/frameworks?${qs(opts)}`, signal),
+  authorities: (opts: { q?: string; scheme?: string; entity_class?: string; place_id?: string; actor_id?: string; limit?: number } = {}, signal?: AbortSignal) =>
+    fetchJson<AuthoritiesAnswer>(`/api/atlas/provenance/authorities?${qs(opts)}`, signal),
+  kbStats: (signal?: AbortSignal) =>
+    fetchJson<KbStatsAnswer>("/api/atlas/provenance/kb-stats", signal),
+  visualSearchStatus: (signal?: AbortSignal) =>
+    fetchJson<VisualSearchStatus>("/api/atlas/provenance/visual-search/status", signal),
+  visualSearch: async (file: File, limit = 18): Promise<VisualSearchAnswer> => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`/api/atlas/provenance/visual-search?limit=${limit}&verify=true`, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: fd,
+    });
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try {
+        const j = await res.json();
+        if (j?.detail) detail = String(j.detail);
+      } catch {
+        // fallback to status
+      }
+      throw new Error(detail);
+    }
+    return res.json();
+  },
+  leads: (id: string, limit = 12, signal?: AbortSignal) =>
+    fetchJson<LeadsAnswer>(`/api/atlas/provenance/works/work/${id.split("/").map(encodeURIComponent).join("/")}/leads?limit=${limit}`, signal),
+  ocrReview: (recordId: string, signal?: AbortSignal) =>
+    fetchJson<OcrReviewAnswer>(`/api/atlas/provenance/ocr-reviews?record_id=${encodeURIComponent(recordId)}`, signal),
+  ocrQueue: (opts: { status?: string; q?: string; offset?: number; limit?: number }, signal?: AbortSignal) =>
+    fetchJson<OcrQueueAnswer>(`/api/atlas/provenance/ocr-queue?${qs(opts)}`, signal),
+  saveOcrReview: async (payload: { record_id: string; status: "verified" | "corrected" | "flagged"; fields: Record<string, string>; note?: string; adapter?: string }): Promise<OcrReviewEntry> => {
+    const res = await fetch("/api/atlas/provenance/ocr-reviews", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const msg = await res.text().catch(() => "");
+      throw new Error(msg || `HTTP ${res.status}`);
+    }
+    const body = (await res.json()) as { review: OcrReviewEntry };
+    return body.review;
+  },
 };
 export const csvHref = (f: WorksQuery, table: "works" | "places", sort: string, desc: boolean) => `/api/atlas/provenance/works/filter.csv?${filterQs(f)}&${qs({ table, sort, desc })}`;
+export const dossierHref = (id: string, format: "jsonld" | "markdown" = "jsonld") =>
+  `/api/atlas/provenance/works/work/${id.split("/").map(encodeURIComponent).join("/")}/dossier?format=${format}`;
+export const ocrExportHref = "/api/atlas/provenance/ocr-reviews/export.jsonl";
 
 /** A record's work on the map: the record pages link here. */
 export const workUrl = (record: string) => `/provenance/work/${record.split("/").map(encodeURIComponent).join("/")}`;

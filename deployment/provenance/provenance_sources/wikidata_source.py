@@ -30,7 +30,6 @@ from typing import Any, Iterator, Mapping, Optional, Union
 from okg.substrate.library.sources.base import EdgeFact, NodeFact, SourceRun
 from okg.substrate.library.sources.content_hash_probe import ContentHashProbe
 from okg.substrate.library.sources.document_versions import (
-    FORMAT_TEXT_STORE,
     DocumentBlock,
     DocumentValue,
     DocumentVersion,
@@ -158,7 +157,7 @@ def facts(deployment: str, stream: Iterator[DocumentVersion]) -> Iterator[Union[
     """The facts of each version as it comes. Every (entity, family) has one version, so a version's
     facts do not depend on any other: the same as one helper holding them all, which a test checks."""
     for version in stream:
-        helper = DocumentVersionFacts(deployment, format_version=FORMAT_TEXT_STORE)
+        helper = DocumentVersionFacts(deployment)
         helper.add(version)
         yield from helper.facts()
 

@@ -10,7 +10,7 @@ import yaml
 from tests import _paths
 from tests.test_records import world
 
-from okg.substrate.concord.packs import extract, parse_pack  # noqa: E402
+from provenance_packs import extract, parse_pack  # noqa: E402
 from provenance_checks.loss_list_match import loss_list_match  # noqa: E402
 from provenance_sources import dutch_portal, loss_match as lm, rbs_entries as rbs, records as rec  # noqa: E402
 

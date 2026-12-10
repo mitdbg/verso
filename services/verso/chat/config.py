@@ -225,7 +225,18 @@ class ChatConfig:
             long_cached_input=_float(f"{p}_PRICE_LONG_CACHED_INPUT_USD_PER_MTOK", listed.long_cached_input),
             long_cache_write=_float(f"{p}_PRICE_LONG_CACHE_WRITE_USD_PER_MTOK", listed.long_cache_write),
             long_output=_float(f"{p}_PRICE_LONG_OUTPUT_USD_PER_MTOK", listed.long_output))
-        base = replace(cls.provenance_defaults(), token_prices=prices, operators_only=not _off(f"{p}_OPERATORS_ONLY"))
+        provider = _choice(f"{p}_PROVIDER", "openai", ("openai", "openrouter"))
+        if provider == "openrouter":
+            base = replace(
+                cls.provenance_defaults(),
+                provider="openrouter",
+                model="anthropic/claude-sonnet-4.5",
+                key_vars=("OPENROUTER_KEY_FILE", "OPENROUTER_API_KEY"),
+                token_prices=None,
+                operators_only=not _off(f"{p}_OPERATORS_ONLY"),
+            )
+        else:
+            base = replace(cls.provenance_defaults(), token_prices=prices, operators_only=not _off(f"{p}_OPERATORS_ONLY"))
         return cls.from_env(p, base=base, mcp_url_var="ATLAS_PROVENANCE_MCP_URL",
                             generation_var="ATLAS_PROVENANCE_GENERATION")
 

@@ -1,32 +1,46 @@
 name: provenance
 description: >
-  Paintings lost or moved in the Second World War, and what later records say
-  about them (PACT provenance-deployment). Publishes US National Archives
-  property cards, Wikidata items that state a wartime number, museum paintings
-  with their ownership events, and dealer ledger entries as document versions,
-  and checks them against each other with the Concord pack wartime_provenance.
-  Every approved check is deterministic and makes no model call.
+  Verso art provenance knowledge base built on Akmon. Stores archival property
+  cards, French notices, ERR cards, open museum collections, Getty Goupil and
+  Knoedler stock books, Belgian Looted Art reports, INHA AGORHA CC BY 4.0
+  notices, MKG Hamburg decorative arts, Getty/GND authorities, dated legal
+  frameworks, source-attributed actor claims, and typed cross-source links in
+  Chronos-versioned Akmon generations.
 
 schema_dir: schemas
 source_registry: source_registry.yaml
 
-# The database is the deployment's own PostgreSQL server (provenance-pg on the host).
 postgres:
   dsn: ${OKG_DSN}
 
-# Publishing 1.5 million more documents runs single statements past the 900 s default
-# (lane m2 run r9 review: r8 took 507 s for 535,908 nodes). The publish is one transaction.
+contract:
+  environment:
+    required:
+      - OKG_DSN
+
+readiness:
+  profile: standard
+
 publisher:
   hard_statement_timeout_seconds: 7200
 
+embeddings:
+  enabled: false
+  reason: deterministic provenance graph first; multi-vector visual matching is a separate subsystem.
+
 modules:
   - document_versions
-  - concord
-  - compliance
-  - packs:wartime_provenance
 
-module_providers:
-  packs: pack_modules
+modules_config:
+  wartime_provenance:
+    rules: graph
+    packs: [wartime_provenance]
+    compiler: concord-general
+    store: provenance
+    options:
+      check_plugins: provenance_checks.plugins:PLUGINS
+      packages: [provenance_checks]
+      model: stand_in
 
 release:
   channel: dev
@@ -36,19 +50,9 @@ nomos:
   rollout:
     status: deferred
     reason: >-
-      A research deployment on one host, used to prepare a demonstration. It has
-      no outside users and holds public records only.
+      Research deployment holding open-licensed public provenance records and
+      metadata-only archival citations.
     owner:
       name: provenance
-      contact: provenance@okg.example
+      contact: provenance@mitdbg.example
     review_by: "2027-03-01"
-
-concord:
-  rules: graph
-  packs: [wartime_provenance]
-  compiler: concord-general
-  store: provenance
-  options:
-    check_plugins: provenance_checks.plugins:PLUGINS
-    packages: [provenance_checks]
-    model: stand_in
