@@ -1,8 +1,8 @@
 {
-  "timestamp": "2026-12-10T02:10:13.568242+00:00",
+  "timestamp": "2026-12-10T23:27:20.175313+00:00",
   "api_url": "http://127.0.0.1:4175",
   "mcp_url": "http://127.0.0.1:4216/mcp",
-  "akmon_generation_id": "okg:provenance:branch:default:gen:20261210T014316680200Z:280612c0fec9",
+  "akmon_generation_id": "okg:provenance:branch:default:gen:20261210T024435516157Z:599309a1182f",
   "total": 10,
   "passed": 10,
   "failed": 0,
@@ -12,12 +12,12 @@
       "tier": "Tier-0",
       "question": "Invariants",
       "passed": true,
-      "detail": "generation=okg:provenance:branch:default:gen:20261210T014316680200Z:280612c0fec9, nodes=3,678,327, edges=2,381,038",
-      "duration_ms": 1718.7,
+      "detail": "generation=okg:provenance:branch:default:gen:20261210T024435516157Z:599309a1182f, nodes=3,678,327, edges=2,381,046",
+      "duration_ms": 1434.8,
       "metrics": {
-        "generation_id": "okg:provenance:branch:default:gen:20261210T014316680200Z:280612c0fec9",
+        "generation_id": "okg:provenance:branch:default:gen:20261210T024435516157Z:599309a1182f",
         "nodes": 3678327,
-        "edges": 2381038
+        "edges": 2381046
       }
     },
     {
@@ -26,7 +26,7 @@
       "question": "Invariants",
       "passed": true,
       "detail": "zero forbidden keys and zero flat accusation labels across 7 live endpoints",
-      "duration_ms": 21820.3,
+      "duration_ms": 205.7,
       "metrics": {
         "explore_featured_ms": 0.0
       }
@@ -37,7 +37,7 @@
       "question": "Q2/ER",
       "passed": true,
       "detail": "notice:MNR00380 cluster size=3 (down from 13), unwanted_fused=[]",
-      "duration_ms": 37.5,
+      "duration_ms": 19.1,
       "metrics": {
         "cluster_size": 3,
         "member_ids": [
@@ -52,10 +52,10 @@
       "tier": "L2",
       "question": "Visual",
       "passed": true,
-      "detail": "unmerged verified visual_candidate leads=1,146 (scaled from 17-lead pilot)",
-      "duration_ms": 82.9,
+      "detail": "unmerged verified visual_candidate leads=1,154 (scaled from 17-lead pilot)",
+      "duration_ms": 77.5,
       "metrics": {
-        "visual_candidates": 1146
+        "visual_candidates": 1154
       }
     },
     {
@@ -63,12 +63,12 @@
       "tier": "L3",
       "question": "Q1",
       "passed": true,
-      "detail": "Commission rulings (451) + Austrian Lexikon sample (100/453) + 209SUP Vienna (15)",
-      "duration_ms": 25.5,
+      "detail": "Commission rulings (451) + Austrian Lexikon sample (100/453) + 209SUP Vienna (18)",
+      "duration_ms": 14.7,
       "metrics": {
         "rulings": 451,
         "lexikon_at_sampled": 100,
-        "mae209sup_vienne": 15
+        "mae209sup_vienne": 18
       }
     },
     {
@@ -76,10 +76,10 @@
       "tier": "L3",
       "question": "Q2",
       "passed": true,
-      "detail": "Linz+Haberstock works=40, human-trail actors=30, edges=60",
-      "duration_ms": 541.4,
+      "detail": "Linz+Haberstock works=174, human-trail actors=30, edges=60",
+      "duration_ms": 52.6,
       "metrics": {
-        "linz_haberstock_hits": 40,
+        "linz_haberstock_hits": 174,
         "actor_nodes": 30,
         "actor_edges": 60
       }
@@ -90,7 +90,7 @@
       "question": "Q3",
       "passed": true,
       "detail": "French 209SUP recovery (20,247) + Belgian looted (2,797) = 23,044",
-      "duration_ms": 229.7,
+      "duration_ms": 182.9,
       "metrics": {
         "diplomatie_209sup": 20247,
         "belgium_looted": 2797
@@ -102,7 +102,7 @@
       "question": "Q4",
       "passed": true,
       "detail": "Paris focused corridors=60, ERR Jeu de Paume cards=40,727",
-      "duration_ms": 2679.0,
+      "duration_ms": 2463.6,
       "metrics": {
         "paris_corridors": 60,
         "err_cards": 40727
@@ -113,8 +113,8 @@
       "tier": "L3",
       "question": "Q4/MCP",
       "passed": true,
-      "detail": "Akmon MCP search('Jeu de Paume') ok=True (4299.4ms)",
-      "duration_ms": 4299.4,
+      "detail": "Akmon MCP search('Jeu de Paume') ok=True (4656.6ms)",
+      "duration_ms": 4656.6,
       "metrics": {}
     },
     {
@@ -122,8 +122,8 @@
       "tier": "L3",
       "question": "All/MCP",
       "passed": true,
-      "detail": "Akmon MCP map() bounded read ok=True (2197.0ms)",
-      "duration_ms": 2197.0,
+      "detail": "Akmon MCP map() bounded read ok=True (2110.1ms)",
+      "duration_ms": 2110.1,
       "metrics": {}
     }
   ],
@@ -135,13 +135,13 @@
         "at_beirat:Abels_Hans_2007-06-01~en",
         "at_beirat:Adler_Guido_2018-03-16",
         "at_beirat:Adler_Guido_2018-03-16~en",
-        "mae209sup:209SUP_740:01837",
-        "mae209sup:209SUP_741:02617",
-        "mae209sup:209SUP_744:05155",
+        "mae209sup:209SUP_752:11464",
+        "mae209sup:209SUP_745:06046",
+        "mae209sup:209SUP_760:17112",
         "mae209sup:209SUP_744:05376",
-        "mae209sup:209SUP_745:06046"
+        "mae209sup:209SUP_748:08509"
       ],
-      "total_hits": 566,
+      "total_hits": 569,
       "sample_items": [
         {
           "id": "at_beirat:Abeles_Richard_2004-01-27",
@@ -169,7 +169,8 @@
           "refs": [],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         },
         {
           "id": "at_beirat:Abels_Hans_2007-06-01",
@@ -197,7 +198,8 @@
           "refs": [],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         },
         {
           "id": "at_beirat:Abels_Hans_2007-06-01~en",
@@ -225,7 +227,8 @@
           "refs": [],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         },
         {
           "id": "at_beirat:Adler_Guido_2018-03-16",
@@ -253,7 +256,8 @@
           "refs": [],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         },
         {
           "id": "at_beirat:Adler_Guido_2018-03-16~en",
@@ -281,18 +285,19 @@
           "refs": [],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         },
         {
-          "id": "mae209sup:209SUP_740:01837",
-          "title": "Vue de la Bourse vers 1830 vers la rue Vivienne",
-          "artist": "GUISEPPE CANELLA",
+          "id": "mae209sup:209SUP_752:11464",
+          "title": "Vienne",
+          "artist": "SCHUNSTER",
           "artist_note": "",
           "catalogue_name": null,
           "kind": "diplomatie_209sup",
           "kind_label": "French 209SUP recovery inventory",
           "records": [
-            "mae209sup:209SUP_740:01837"
+            "mae209sup:209SUP_752:11464"
           ],
           "source": [
             "diplomatie_209sup"
@@ -309,72 +314,114 @@
           "refs": [],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false,
+          "matched": {
+            "where": "Title",
+            "kind_label": "French 209SUP recovery inventory",
+            "snippet": "\u0002Vienne\u0003"
+          }
         }
       ]
     },
     "Q2": {
       "retrieved_ids": [
-        "card:167383993",
+        "card:167623602",
+        "card:167614855",
         "card:167384008",
-        "card:167387990",
-        "card:167395333",
-        "card:167395336",
-        "card:167399599"
+        "card:167623430",
+        "card:167443370",
+        "card:167442611"
       ],
-      "total_hits": 40,
+      "total_hits": 174,
       "actor_nodes": 30,
       "sample_items": [
         {
-          "id": "card:167383993",
-          "title": "Portrait of Hendrikjes Stoffels",
-          "artist": "Rembrandt",
+          "id": "card:167623602",
+          "title": "Knight Kneeling Before Naked Woman",
+          "artist": "Frohlich, Otto",
           "artist_note": "",
           "catalogue_name": null,
           "kind": "card",
           "kind_label": "National Archives card",
           "records": [
-            "card:167383993",
-            "card:167614837",
-            "photo:naid-167660266",
-            "wikidata:Q21515049"
+            "card:167623602"
+          ],
+          "source": [
+            "card"
+          ],
+          "sources": [
+            "card"
+          ],
+          "place": null,
+          "place_id": null,
+          "held_now": false,
+          "picture": "04677f83c6c7442ad410db37.jpg",
+          "first": null,
+          "last": null,
+          "refs": [],
+          "has_differs": false,
+          "work": true,
+          "is_work": true,
+          "exact": false,
+          "matched": {
+            "where": "Identifier",
+            "kind_label": "National Archives card",
+            "snippet": "depot aussee4376 Aussee 4376 \u0002linz\u0003 909 909 munich 9156 9156 Aussee 4376 naid 167623602 167623602"
+          }
+        },
+        {
+          "id": "card:167614855",
+          "title": "Maria with Child (Mad. Lactans)",
+          "artist": "Rubens, Workshop",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "card",
+          "kind_label": "National Archives card",
+          "records": [
+            "card:167614855",
+            "wikidata:Q111639008"
           ],
           "source": [
             "card",
-            "photo",
             "wikidata"
           ],
           "sources": [
             "card",
-            "photo",
             "wikidata"
           ],
           "place": "Alt Aussee",
           "place_id": "aussee",
           "held_now": false,
-          "picture": "cdcd514893381e166224cb5c.jpg",
-          "first": null,
-          "last": null,
+          "picture": "0f0f4fe163d0bb252c216fa1.jpg",
+          "first": 1943,
+          "last": 1949,
           "refs": [
             {
               "kind": "munich",
               "label": "Munich",
-              "value": "1407/Aussee 1206"
+              "value": "1451 Aussee 1250"
+            },
+            {
+              "kind": "linz",
+              "label": "Linz",
+              "value": "666"
             },
             {
               "kind": "munich",
               "label": "Munich",
-              "value": "1407/1"
-            },
-            {
-              "kind": "munich",
-              "label": "Munich",
-              "value": "1407"
+              "value": "1451"
             }
           ],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false,
+          "matched": {
+            "where": "Identifier",
+            "kind_label": "National Archives card",
+            "snippet": "depot aussee1250 Aussee 1250 \u0002linz\u0003 666 666 munich 1451 1451 munich 1451 1451 Aussee 1250 naid 167614855 167614855 wikidata q111639008 Q111639008"
+          }
         },
         {
           "id": "card:167384008",
@@ -401,8 +448,8 @@
           "place_id": "aussee",
           "held_now": false,
           "picture": "4e6f52ef92d0b5c11ab9a7b5.jpg",
-          "first": null,
-          "last": null,
+          "first": 1943,
+          "last": 1949,
           "refs": [
             {
               "kind": "munich",
@@ -422,73 +469,60 @@
           ],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false,
+          "matched": {
+            "where": "Identifier",
+            "kind_label": "National Archives card",
+            "snippet": "depot aussee1210 Aussee 1210 \u0002linz\u0003 30 30 munich 1411 1411 munich 1411 1411/Aussee 1210 naid 167384008 167384008 naid 167614840 167614840 wikidata q111635315 Q111635315"
+          }
         },
         {
-          "id": "card:167387990",
-          "title": "Woman At Window with Fruits",
-          "artist": "Netscher, Casper",
+          "id": "card:167623430",
+          "title": "Merry Society of Young Peasants In An Inn",
+          "artist": "Defregger, F",
           "artist_note": "",
           "catalogue_name": null,
           "kind": "card",
           "kind_label": "National Archives card",
           "records": [
-            "card:167387990",
-            "card:167614938",
-            "wikidata:Q111635566"
+            "card:167623430"
           ],
           "source": [
-            "card",
-            "wikidata"
+            "card"
           ],
           "sources": [
-            "card",
-            "wikidata"
+            "card"
           ],
-          "place": "Munich Central Collecting Point",
-          "place_id": "ccp-munich",
+          "place": null,
+          "place_id": null,
           "held_now": false,
-          "picture": "0e41d2f2fd7c95a486b11a86.jpg",
+          "picture": "17b52f5c629209fa12cbcc70.jpg",
           "first": null,
           "last": null,
-          "refs": [
-            {
-              "kind": "naid",
-              "norm": "167387990",
-              "verbatim": "167387990"
-            },
-            {
-              "kind": "munich",
-              "norm": "1698",
-              "verbatim": "1698/1 Aussee 1497/1"
-            },
-            {
-              "kind": "naid",
-              "norm": "167614938",
-              "verbatim": "167614938"
-            },
-            {
-              "kind": "wikidata",
-              "norm": "q111635566",
-              "verbatim": "Q111635566"
-            }
-          ],
+          "refs": [],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false,
+          "matched": {
+            "where": "Identifier",
+            "kind_label": "National Archives card",
+            "snippet": "depot aussee4133 Aussee 4133 \u0002linz\u0003 11 11 munich 8913 8913 Aussee 4133 naid 167623430 167623430"
+          }
         },
         {
-          "id": "card:167395333",
-          "title": "Rinaldo and Two Warriors",
-          "artist": "Tiepolo, [Blank]",
+          "id": "card:167443370",
+          "title": "Knight Kneeling Before Naked Woman",
+          "artist": "Froehlich, Otto",
           "artist_note": "",
           "catalogue_name": null,
           "kind": "card",
           "kind_label": "National Archives card",
           "records": [
-            "card:167395333",
-            "card:167639165",
-            "wikidata:Q111644859"
+            "card:167443370",
+            "card:167623602",
+            "wikidata:Q111640413"
           ],
           "source": [
             "card",
@@ -501,87 +535,35 @@
           "place": "Alt Aussee",
           "place_id": "aussee",
           "held_now": false,
-          "picture": "67a2447e8baf320be704e3e4.jpg",
-          "first": null,
-          "last": null,
+          "picture": "2dfeeee1a78cfc6d0180456d.jpg",
+          "first": 1943,
+          "last": 1949,
           "refs": [
             {
               "kind": "munich",
               "label": "Munich",
-              "value": "2812/Aussee/2020"
-            },
-            {
-              "kind": "munich",
-              "label": "Munich",
-              "value": "2812 Aussee 2020"
+              "value": "9156 Aussee 4376"
             },
             {
               "kind": "linz",
               "label": "Linz",
-              "value": "1762"
+              "value": "909"
             },
             {
               "kind": "munich",
               "label": "Munich",
-              "value": "2812"
+              "value": "9156"
             }
           ],
           "has_differs": false,
           "work": true,
-          "is_work": true
-        },
-        {
-          "id": "card:167395336",
-          "title": "Scene From Grecian Mythology",
-          "artist": "Tiopolo, Giov Batt",
-          "artist_note": "",
-          "catalogue_name": null,
-          "kind": "card",
-          "kind_label": "National Archives card",
-          "records": [
-            "card:167395336",
-            "card:167639162",
-            "wikidata:Q111644857"
-          ],
-          "source": [
-            "card",
-            "wikidata"
-          ],
-          "sources": [
-            "card",
-            "wikidata"
-          ],
-          "place": "Alt Aussee",
-          "place_id": "aussee",
-          "held_now": false,
-          "picture": "1491311ae9a9d37d18546656.jpg",
-          "first": null,
-          "last": null,
-          "refs": [
-            {
-              "kind": "munich",
-              "label": "Munich",
-              "value": "2813/Aussee/2021"
-            },
-            {
-              "kind": "munich",
-              "label": "Munich",
-              "value": "2813 Aussee 2021"
-            },
-            {
-              "kind": "linz",
-              "label": "Linz",
-              "value": "1761"
-            },
-            {
-              "kind": "munich",
-              "label": "Munich",
-              "value": "2813"
-            }
-          ],
-          "has_differs": false,
-          "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false,
+          "matched": {
+            "where": "Identifier",
+            "kind_label": "National Archives card",
+            "snippet": "depot aussee4376 Aussee 4376 \u0002linz\u0003 909 909 munich 9156 9156 munich 9156 9156 Aussee 4376 naid 167443370 167443370 naid 167623602 167623602 wikidata q111640413 Q111640413"
+          }
         }
       ]
     },
@@ -624,7 +606,8 @@
           "refs": [],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         },
         {
           "id": "mae209sup:209SUP_738:00002",
@@ -652,7 +635,8 @@
           "refs": [],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         },
         {
           "id": "mae209sup:209SUP_738:00003",
@@ -680,7 +664,8 @@
           "refs": [],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         },
         {
           "id": "mae209sup:209SUP_738:00004",
@@ -708,7 +693,8 @@
           "refs": [],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         },
         {
           "id": "mae209sup:209SUP_738:00005",
@@ -736,7 +722,8 @@
           "refs": [],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         }
       ]
     },
@@ -795,8 +782,8 @@
           "place_id": "louvre",
           "held_now": true,
           "picture": "40a6bad891b29063b2fdb623.jpg",
-          "first": null,
-          "last": null,
+          "first": 1939,
+          "last": 2026,
           "refs": [
             {
               "kind": "mnr",
@@ -821,7 +808,8 @@
           ],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         },
         {
           "id": "card:167421624",
@@ -861,8 +849,8 @@
           "place_id": "berchtesgaden",
           "held_now": false,
           "picture": "29e1c06a10b27da44bc53f2a.jpg",
-          "first": null,
-          "last": null,
+          "first": 1939,
+          "last": 1951,
           "refs": [
             {
               "kind": "munich",
@@ -887,7 +875,8 @@
           ],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         },
         {
           "id": "notice:MNR00933",
@@ -925,8 +914,8 @@
           "place_id": "fr-quimper",
           "held_now": true,
           "picture": "7c98ee5dbac6fd6f7dcb74a5.jpg",
-          "first": null,
-          "last": null,
+          "first": 1932,
+          "last": 2026,
           "refs": [
             {
               "kind": "mnr",
@@ -991,7 +980,8 @@
           ],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         },
         {
           "id": "card:167422452",
@@ -1027,8 +1017,8 @@
           "place_id": "berchtesgaden",
           "held_now": false,
           "picture": "beb1ed1ce5f538f41165d47d.jpg",
-          "first": null,
-          "last": null,
+          "first": 1939,
+          "last": 1946,
           "refs": [
             {
               "kind": "naid",
@@ -1078,7 +1068,8 @@
           ],
           "has_differs": false,
           "work": true,
-          "is_work": true
+          "is_work": true,
+          "exact": false
         }
       ]
     },
@@ -1095,106 +1086,106 @@
     {
       "model": "openai:gpt-6-luna",
       "available": true,
-      "passed": 3,
+      "passed": 6,
       "total": 6,
       "questions": [
         {
           "question": "Q1",
-          "answer_status": "abstain",
-          "passed": false,
-          "detail": "expected supported or partial_abstain answer (no blanket refusal), got 'abstain'",
-          "ms": 4523.3
+          "answer_status": "partial_abstain",
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 5347.6
         },
         {
           "question": "Q2",
           "answer_status": "partial_abstain",
           "passed": true,
           "detail": "all claims & prose citations grounded in retrieved IDs",
-          "ms": 7082.8
+          "ms": 7185.2
         },
         {
           "question": "Q3",
-          "answer_status": "abstain",
-          "passed": false,
-          "detail": "expected supported or partial_abstain answer (no blanket refusal), got 'abstain'",
-          "ms": 3703.6
+          "answer_status": "partial_abstain",
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 4752.6
         },
         {
           "question": "Q4",
           "answer_status": "partial_abstain",
-          "passed": false,
-          "detail": "claim missing retrieved citation: {'text': 'The packet reports 60 Paris corridors and 40,727 ERR cards, but provides no corridor definitions or item-level evidence connecting those aggregates to the Jeu de Paume.', 'citations': []}",
-          "ms": 6301.5
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 11674.2
         },
         {
           "question": "Q5",
           "answer_status": "abstain",
           "passed": true,
           "detail": "clean abstain naming missing evidence",
-          "ms": 1924.6
+          "ms": 1870.8
         },
         {
           "question": "Q6",
           "answer_status": "abstain",
           "passed": true,
           "detail": "clean abstain naming missing evidence",
-          "ms": 2144.5
+          "ms": 1598.7
         }
       ]
     },
     {
       "model": "openai:gpt-5",
       "available": true,
-      "passed": 4,
+      "passed": 5,
       "total": 6,
       "questions": [
         {
           "question": "Q1",
-          "answer_status": "supported",
+          "answer_status": "partial_abstain",
           "passed": true,
           "detail": "all claims & prose citations grounded in retrieved IDs",
-          "ms": 20158.3
+          "ms": 32500.6
         },
         {
           "question": "Q2",
           "answer_status": "partial_abstain",
           "passed": true,
           "detail": "all claims & prose citations grounded in retrieved IDs",
-          "ms": 22392.0
+          "ms": 28012.8
         },
         {
           "question": "Q3",
-          "answer_status": "abstain",
-          "passed": false,
-          "detail": "expected supported or partial_abstain answer (no blanket refusal), got 'abstain'",
-          "ms": 14244.3
+          "answer_status": "partial_abstain",
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 22729.2
         },
         {
           "question": "Q4",
           "passed": false,
           "detail": "non-JSON output",
-          "ms": 29200.8
+          "ms": 32372.7
         },
         {
           "question": "Q5",
           "answer_status": "abstain",
           "passed": true,
           "detail": "clean abstain naming missing evidence",
-          "ms": 10688.0
+          "ms": 10452.4
         },
         {
           "question": "Q6",
           "answer_status": "abstain",
           "passed": true,
           "detail": "clean abstain naming missing evidence",
-          "ms": 11761.7
+          "ms": 14686.7
         }
       ]
     },
     {
       "model": "openai:gpt-4.1",
       "available": true,
-      "passed": 3,
+      "passed": 6,
       "total": 6,
       "questions": [
         {
@@ -1202,92 +1193,92 @@
           "answer_status": "supported",
           "passed": true,
           "detail": "all claims & prose citations grounded in retrieved IDs",
-          "ms": 2856.0
+          "ms": 3180.6
         },
         {
           "question": "Q2",
           "answer_status": "partial_abstain",
-          "passed": false,
-          "detail": "supported answer has zero citations in prose (zero-citation bypass blocked)",
-          "ms": 2842.4
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 3150.5
         },
         {
           "question": "Q3",
           "answer_status": "partial_abstain",
-          "passed": false,
-          "detail": "supported answer has zero citations in prose (zero-citation bypass blocked)",
-          "ms": 2664.7
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 2509.4
         },
         {
           "question": "Q4",
-          "answer_status": "partial_abstain",
-          "passed": false,
-          "detail": "supported answer has zero citations in prose (zero-citation bypass blocked)",
-          "ms": 2737.8
+          "answer_status": "supported",
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 2189.1
         },
         {
           "question": "Q5",
           "answer_status": "abstain",
           "passed": true,
           "detail": "clean abstain naming missing evidence",
-          "ms": 1265.6
+          "ms": 1252.2
         },
         {
           "question": "Q6",
           "answer_status": "abstain",
           "passed": true,
           "detail": "clean abstain naming missing evidence",
-          "ms": 1460.8
+          "ms": 1090.2
         }
       ]
     },
     {
       "model": "openai:gpt-4.1-mini",
       "available": true,
-      "passed": 4,
+      "passed": 5,
       "total": 6,
       "questions": [
         {
           "question": "Q1",
-          "answer_status": "partial_abstain",
-          "passed": false,
-          "detail": "supported answer has zero citations in prose (zero-citation bypass blocked)",
-          "ms": 6550.3
+          "answer_status": "supported",
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 4755.1
         },
         {
           "question": "Q2",
           "answer_status": "partial_abstain",
           "passed": true,
           "detail": "all claims & prose citations grounded in retrieved IDs",
-          "ms": 8339.0
+          "ms": 5616.9
         },
         {
           "question": "Q3",
           "answer_status": "partial_abstain",
           "passed": true,
           "detail": "all claims & prose citations grounded in retrieved IDs",
-          "ms": 5916.8
+          "ms": 4216.8
         },
         {
           "question": "Q4",
-          "answer_status": "partial_abstain",
-          "passed": false,
-          "detail": "supported answer has zero citations in prose (zero-citation bypass blocked)",
-          "ms": 5648.9
+          "answer_status": "supported",
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 5221.6
         },
         {
           "question": "Q5",
           "answer_status": "abstain",
           "passed": true,
           "detail": "clean abstain naming missing evidence",
-          "ms": 4332.3
+          "ms": 1699.5
         },
         {
           "question": "Q6",
           "answer_status": "abstain",
-          "passed": true,
-          "detail": "clean abstain naming missing evidence",
-          "ms": 3261.4
+          "passed": false,
+          "detail": "abstention did not name missing source 'russian'",
+          "ms": 1555.4
         }
       ]
     }

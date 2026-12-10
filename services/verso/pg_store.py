@@ -85,9 +85,9 @@ def _highlight_snippet(text: str, terms: list[str], *, max_len: int = 175) -> st
     if hit_pos < 0:
         return ""
 
-    # Slice a readable window around hit_pos
-    start = max(0, hit_pos - 45)
-    end = min(len(clean), start + max_len)
+    # Slice a readable window around hit_pos so the matched term lands on line 1 even under 2-line clamps
+    start = max(0, hit_pos - 24)
+    end = min(len(clean), start + min(max_len, 130))
     if start > 0:
         sp = clean.find(" ", start, min(len(clean), start + 18))
         if sp > 0:
