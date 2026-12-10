@@ -444,7 +444,7 @@ class PgRecordStore:
 
             # Automatic trigram typo fallback when strict lexical search finds < 3 results
             if total < 3 and offset == 0 and len(fold_q) >= 4 and len(terms) <= 3 and has_snippet_col:
-                f_clauses = ["(verso_serve.fold_text(left(r.title, 200)) % %s OR verso_serve.fold_text(left(r.artist, 200)) % %s)"]
+                f_clauses = ["(verso_serve.fold_text(left(r.title, 200)) %% %s OR verso_serve.fold_text(left(r.artist, 200)) %% %s)"]
                 f_params: list[Any] = [fold_q, fold_q]
                 if kind:
                     f_clauses.append("r.kind = %s")
@@ -898,7 +898,7 @@ class PgWorkFinder:
             clauses.append("w.is_work = TRUE")
         if fuzzy_fold:
             clauses.append(
-                "(verso_serve.fold_text(left(w.title, 200)) % %s OR verso_serve.fold_text(left(w.artist, 200)) % %s)"
+                "(verso_serve.fold_text(left(w.title, 200)) %% %s OR verso_serve.fold_text(left(w.artist, 200)) %% %s)"
             )
             params.extend([fuzzy_fold, fuzzy_fold])
         elif tsq:
@@ -1554,8 +1554,8 @@ class PgWorkIndex:
                     """
                     SELECT w.id, w.title, w.artist, w.primary_place_name AS place, w.picture_file AS picture, w.kind_label
                     FROM verso_serve.works w
-                    WHERE verso_serve.fold_text(left(w.title, 200)) % %s
-                       OR verso_serve.fold_text(left(w.artist, 200)) % %s
+                    WHERE verso_serve.fold_text(left(w.title, 200)) %% %s
+                       OR verso_serve.fold_text(left(w.artist, 200)) %% %s
                     ORDER BY greatest(
                         similarity(verso_serve.fold_text(left(w.title, 200)), %s),
                         similarity(verso_serve.fold_text(left(w.artist, 200)), %s)
