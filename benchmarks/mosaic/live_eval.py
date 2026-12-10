@@ -414,12 +414,13 @@ def evaluate_openrouter_model(
                 "messages": [{"role": "user", "content": prompt}],
             }
             if provider == "openai":
-                payload["max_completion_tokens"] = 1200
+                payload["max_completion_tokens"] = 4096
+                payload["response_format"] = {"type": "json_object"}
                 if not model_id.startswith(("gpt-5", "gpt-6", "o1", "o3", "o4")):
                     payload["temperature"] = 0.0
             else:
                 payload["temperature"] = 0.0
-                payload["max_tokens"] = 1200
+                payload["max_tokens"] = 1600
             headers = {
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
