@@ -294,7 +294,7 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
         <div>
           <h1 className="pv-triage-h1">OCR Verification</h1>
           <p className="pv-sub">
-            Inspect transcribed archival property cards alongside primary scans.
+            Check extracted card fields against the original scan.
             {summary && (
               <>
                 {" "}
@@ -571,7 +571,7 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
                     </div>
                   ))}
                   <div className="pv-ocr-edit-row">
-                    <label htmlFor="ocrq-note">Curatorial Note</label>
+                    <label htmlFor="ocrq-note">Note</label>
                     <input
                       id="ocrq-note"
                       placeholder="Handwriting, stamps, or legibility notes"

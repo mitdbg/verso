@@ -138,7 +138,7 @@ function DualPlateLightbox({
         {mode === "side" ? (
           <>
             <button type="button" className="pv-btn pv-btn-sm" disabled={zoom <= 1} onClick={() => setZoom(z => { const n = Math.max(1, +(z / 1.35).toFixed(2)); if (n === 1) setPan({ x: 0, y: 0 }); return n; })}>−</button>
-            <span className="pv-mono-id" style={{ color: "#e6e0d4" }}>{Math.round(zoom * 100)}%</span>
+            <span className="pv-mono-id" style={{ color: "#e4e4e7" }}>{Math.round(zoom * 100)}%</span>
             <button type="button" className="pv-btn pv-btn-sm" disabled={zoom >= 5} onClick={() => setZoom(z => Math.min(5, +(z * 1.35).toFixed(2)))}>+</button>
             <button type="button" className="pv-btn pv-btn-sm" disabled={zoom === 1 && pan.x === 0 && pan.y === 0} onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}>Fit</button>
           </>
@@ -462,8 +462,8 @@ export function MatchQueueView({
             </div>
           ) : total === 0 ? (
             <Empty
-              title="No correspondences in this view"
-              text={q ? `No pair matches “${q}”.` : "Switch status filters above to inspect other determinations."}
+              title="No matches in this view"
+              text={q ? `No pair matches “${q}”.` : "Switch status filters above to view other decisions."}
               actions={[{ label: "Show all", onClick: () => { setDecisionFilter("all"); onPage(1); } }]}
             />
           ) : (
@@ -523,9 +523,9 @@ export function MatchQueueView({
           )}
         </div>
 
-        <aside className="pv-split-detail" aria-label="Curatorial inspection">
+        <aside className="pv-split-detail" aria-label="Match review">
           {!active ? (
-            <p className="pv-empty-line">Select a pair from the index to inspect both plates side by side.</p>
+            <p className="pv-empty-line">Select a pair to review.</p>
           ) : (
             <div className="pv-study">
               <div className="pv-study-nav">
@@ -565,11 +565,11 @@ export function MatchQueueView({
               <div className="pv-study-bar">
                 {hasPlates && (
                   <button type="button" className="pv-btn is-primary" onClick={() => setLoupeOpen(true)}>
-                    Inspect plates <kbd style={{ marginLeft: 4, borderColor: "rgba(255,255,255,0.4)", color: "#fff" }}>L</kbd>
+                    Compare images <kbd style={{ marginLeft: 4, borderColor: "rgba(255,255,255,0.4)", color: "#fff" }}>L</kbd>
                   </button>
                 )}
                 <a className="pv-btn" href={compareUrl({ ids: [active.a.id, active.b.id], view: "fields", differ: false })}>
-                  Full field comparison
+                  Compare fields
                 </a>
                 <button
                   type="button"
@@ -594,16 +594,16 @@ export function MatchQueueView({
                 <Plate side={active.b} plateLabel="Plate B" onInspect={hasPlates ? () => setLoupeOpen(true) : undefined} />
               </div>
 
-              <section className="pv-verdict" aria-label="Curatorial determination">
+              <section className="pv-verdict" aria-label="Review decision">
                 <div className="pv-verdict-head">
-                  <h3>Curatorial determination</h3>
-                  <p>Recorded in Akmon provenance history; works are never merged automatically.</p>
+                  <h3>Review decision</h3>
+                  <p>Saved to the review log. Works are not merged automatically.</p>
                 </div>
                 <div className="pv-verdict-inputs">
                   <input
                     type="text"
                     className="pv-mq-input"
-                    placeholder="Curatorial note (e.g., frame crop and brushwork match Munich photo #7620)"
+                    placeholder="Note (optional)"
                     value={note}
                     onChange={e => setNote(e.target.value)}
                     maxLength={1000}
@@ -611,7 +611,7 @@ export function MatchQueueView({
                   <input
                     type="text"
                     className="pv-mq-input is-reviewer"
-                    placeholder="Curator / initials"
+                    placeholder="Reviewer"
                     value={reviewer}
                     onChange={e => setReviewer(e.target.value)}
                     maxLength={120}
@@ -624,7 +624,7 @@ export function MatchQueueView({
                     disabled={saving}
                     onClick={() => void submitDecision("verified")}
                   >
-                    Verify correspondence <kbd style={{ marginLeft: 4, borderColor: "rgba(255,255,255,0.4)", color: "#fff" }}>V</kbd>
+                    Confirm match <kbd style={{ marginLeft: 4, borderColor: "rgba(255,255,255,0.4)", color: "#fff" }}>V</kbd>
                   </button>
                   <button
                     type="button"
@@ -632,7 +632,7 @@ export function MatchQueueView({
                     disabled={saving}
                     onClick={() => void submitDecision("disputed")}
                   >
-                    Flag disputed <kbd style={{ marginLeft: 4 }}>D</kbd>
+                    Dispute <kbd style={{ marginLeft: 4 }}>D</kbd>
                   </button>
                   <button
                     type="button"

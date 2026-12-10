@@ -113,7 +113,7 @@ export default function DossierMiniMap({ stops }: { stops: WorkStop[] }) {
           type: "line",
           source: "pv-dossier-route",
           paint: {
-            "line-color": "#936c33",
+            "line-color": "#1e3a5f",
             "line-width": 2.2,
             "line-opacity": 0.8,
             "line-dasharray": [2.5, 1.5],
@@ -131,8 +131,8 @@ export default function DossierMiniMap({ stops }: { stops: WorkStop[] }) {
         source: "pv-dossier-stops",
         paint: {
           "circle-radius": 11,
-          "circle-color": "#1c1917",
-          "circle-stroke-color": "#fdfcf9",
+          "circle-color": "#111113",
+          "circle-stroke-color": "#ffffff",
           "circle-stroke-width": 2,
         },
       });

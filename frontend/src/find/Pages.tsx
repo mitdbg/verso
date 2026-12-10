@@ -55,14 +55,13 @@ export function StartPage() {
   const featuredPair = pairs.length > 0 ? pairs[plateIdx % pairs.length] : null;
   const galleryWorks = useMemo(() => (gallery.data?.works.items || []).filter(w => !!w.picture).slice(0, 4), [gallery.data]);
 
-  return <Shell section="none" title="Art Provenance Archive" noSearch tone="dark" flush>
-    {/* 1. Museum Exhibition Stage — Deep Obsidian with Live Archival Diptych */}
+  return <Shell section="none" title="Art Provenance Archive" noSearch flush>
     <section className="pv-stage">
       <div className="pv-stage-inner">
         <div className="pv-stage-copy">
-          <p className="pv-stage-kicker">Verso · Art Provenance Archive</p>
-          <h1>Trace artworks across wartime archives, museum collections, and restitution records.</h1>
-          <p className="pv-stage-sub">Search inventory numbers, collecting point cards, museum ownership histories, commission rulings, and auction catalogs — with primary wording and archival photographs preserved side by side.</p>
+          <p className="pv-stage-kicker">Art provenance archive</p>
+          <h1>Search wartime art records and museum collections.</h1>
+          <p className="pv-stage-sub">Collecting point cards, museum catalogues, auction records, and restitution rulings in one index.</p>
 
           <div
             className="pv-hero-search"
@@ -155,19 +154,19 @@ export function StartPage() {
         <div className="pv-home-wrap">
           <div className="pv-ledger pv-ledger-open">
             <a className="pv-ledger-cell" href={findUrl(EMPTY_FIND)}>
-              <span className="pv-ledger-label">Linked works</span>
+              <span className="pv-ledger-label">Works</span>
               <strong>{fmt(t.works)}</strong>
             </a>
             <a className="pv-ledger-cell" href={SOURCES_PATH}>
-              <span className="pv-ledger-label">Indexed records</span>
+              <span className="pv-ledger-label">Records</span>
               <strong>{fmt(t.records)}</strong>
             </a>
             <a className="pv-ledger-cell" href={SOURCES_PATH}>
-              <span className="pv-ledger-label">Archival sources</span>
+              <span className="pv-ledger-label">Sources</span>
               <strong>{fmt(t.sources)}</strong>
             </a>
             <a className="pv-ledger-cell is-accent" href={REVIEW_PATH}>
-              <span className="pv-ledger-label">Flagged discrepancies</span>
+              <span className="pv-ledger-label">Discrepancies</span>
               <strong>{differ.data ? fmt(differ.data.works_only) : "…"}</strong>
             </a>
           </div>
@@ -180,8 +179,8 @@ export function StartPage() {
       <section className="pv-gallery-band" aria-labelledby="home-gallery-heading">
         <div className="pv-home-wrap">
           <div className="pv-section-head">
-            <h2 id="home-gallery-heading">From the Collections</h2>
-            <a className="pv-section-link" href={findUrl(EMPTY_FIND)}>Explore all works →</a>
+            <h2 id="home-gallery-heading">Selected works</h2>
+            <a className="pv-section-link" href={findUrl(EMPTY_FIND)}>Browse all →</a>
           </div>
           {galleryWorks.length === 0 ? (
             <div className="pv-wall" aria-busy="true">
@@ -219,7 +218,7 @@ export function StartPage() {
       <div className="pv-home-wrap">
         <section className="pv-home-section">
           <div className="pv-section-head">
-            <h2>Workspaces</h2>
+            <h2>Sections</h2>
           </div>
           <nav className="pv-dir-grid" aria-label="Browse">
             <a className="pv-dir-item" href={findUrl(EMPTY_FIND)}>
@@ -227,32 +226,32 @@ export function StartPage() {
                 <span className="pv-dir-kicker">01 · Explore</span>
                 <span className="pv-dir-arrow" aria-hidden="true">→</span>
               </div>
-              <b>Catalogue, Map &amp; Trails</b>
-              <p>{t ? `Browse ${fmt(t.works)} catalogued works across archival lists, geographic maps, place gazetteers, and wartime corridors.` : "Browse works across archival lists, geographic maps, places, and movement corridors."}</p>
+              <b>Catalogue &amp; Map</b>
+              <p>{t ? `Search ${fmt(t.works)} works by artist, title, archive number, place, or year.` : "Search works by artist, title, archive number, place, or year."}</p>
             </a>
             <a className="pv-dir-item" href={REVIEW_PATH}>
               <div className="pv-dir-top">
                 <span className="pv-dir-kicker is-warn">02 · Triage</span>
                 <span className="pv-dir-arrow" aria-hidden="true">→</span>
               </div>
-              <b>Curatorial Review Desk</b>
-              <p>Inspect provenance discrepancies, side-by-side photographic correspondences, candidate records, and archival card transcriptions.</p>
+              <b>Review Queue</b>
+              <p>Check flagged discrepancies, image matches, candidate links, and card OCR.</p>
             </a>
             <a className="pv-dir-item" href="/provenance/ask">
               <div className="pv-dir-top">
                 <span className="pv-dir-kicker">03 · Ask</span>
                 <span className="pv-dir-arrow" aria-hidden="true">→</span>
               </div>
-              <b>Provenance Inquiry</b>
-              <p>Pose research questions in plain language, answered directly from catalogued records with verifiable dossier citations.</p>
+              <b>Search Assistant</b>
+              <p>Ask questions about records, people, and routes with links back to each source.</p>
             </a>
             <a className="pv-dir-item" href={SOURCES_PATH}>
               <div className="pv-dir-top">
                 <span className="pv-dir-kicker">04 · Data</span>
                 <span className="pv-dir-arrow" aria-hidden="true">→</span>
               </div>
-              <b>Sources, Authorities &amp; Law</b>
-              <p>Examine contributing archives, institutional licences, Getty and GND authority records, and restitution frameworks.</p>
+              <b>Sources &amp; Reference</b>
+              <p>Browse contributing archives, licences, Getty and GND IDs, and legal texts.</p>
             </a>
           </nav>
         </section>
@@ -261,7 +260,7 @@ export function StartPage() {
           {topSources.length > 0 && (
             <section className="pv-home-coverage">
               <div className="pv-section-head">
-                <h2>Archival &amp; museum coverage</h2>
+                <h2>Top sources</h2>
                 <a className="pv-section-link" href={SOURCES_PATH}>All {fmt(t?.sources ?? topSources.length)} sources →</a>
               </div>
               <div className="pv-source-bars">
@@ -277,8 +276,8 @@ export function StartPage() {
           )}
 
           <footer className="pv-colophon-block">
-            <h2>Epistemic standard</h2>
-            <p>Verso never fills undocumented gaps, re-dates records, or declares a work looted. Automated discrepancies, structured transcriptions, and cross-source correspondences remain unmerged leads for verification against primary scans or catalogue entries.</p>
+            <h2>About these records</h2>
+            <p>Verso displays source wording as recorded. It does not fill missing dates, merge uncertain matches, or make legal findings.</p>
             {t?.date && <p className="pv-colophon-meta">Data release · {t.date}</p>}
           </footer>
         </div>
@@ -429,7 +428,7 @@ export function SourcesPage() {
   return <div className="pv">
     <PvHeader current="sources" />
     <main className="pv-main" id="pv-main">
-      <ListHead title="Data & Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} contributing sources · ${fmt(t.records)} indexed records · ${fmt(t.works)} linked works${stats.data?.akmon_nodes ? ` · ${fmt(stats.data.akmon_nodes)} graph nodes, ${fmt(stats.data.akmon_edges ?? 0)} edges` : t.date ? ` · release ${t.date}` : ""}`}>
+      <ListHead title="Sources" line={config.error ? "Couldn’t load the sources." : !t ? "Loading…" : `${fmt(t.sources)} sources · ${fmt(t.records)} records · ${fmt(t.works)} works${stats.data?.akmon_nodes ? ` · ${fmt(stats.data.akmon_nodes)} nodes, ${fmt(stats.data.akmon_edges ?? 0)} edges` : t.date ? ` · release ${t.date}` : ""}`}>
         <DataSwitch current="sources" />
       </ListHead>
       {stats.data && stats.data.record_links_total > 0 && (

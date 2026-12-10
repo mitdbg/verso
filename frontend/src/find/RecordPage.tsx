@@ -123,7 +123,7 @@ function ScanLightbox({
       <div className="pv-lightbox-bar" onClick={e => e.stopPropagation()}>
         <span className="pv-lightbox-cap">{caption}</span>
         <button type="button" className="pv-btn pv-btn-sm" onClick={() => setZoom(z => Math.max(0.5, z / 1.35))}>−</button>
-        <span className="pv-mono-id" style={{ color: "#e6e0d4" }}>{Math.round(zoom * 100)}%</span>
+        <span className="pv-mono-id" style={{ color: "#e4e4e7" }}>{Math.round(zoom * 100)}%</span>
         <button type="button" className="pv-btn pv-btn-sm" onClick={() => setZoom(z => Math.min(5, z * 1.35))}>+</button>
         <button type="button" className="pv-btn pv-btn-sm" onClick={() => setAngle(a => (a + 90) % 360)}>Rotate 90°</button>
         <button type="button" className="pv-btn pv-btn-sm" onClick={() => { setZoom(1); setAngle(0); }}>Reset</button>
@@ -155,7 +155,7 @@ function RecordImages({
 }) {
   if (!r.images.length) return r.image_note ? <p className="pv-meta">{r.image_note}</p> : null;
   const readings = new Map(r.reading.map(x => [x.image, x.text]));
-  const inspectWord = ARTWORK_KINDS.has(r.kind) ? "Inspect plate" : "Inspect scan";
+  const inspectWord = ARTWORK_KINDS.has(r.kind) ? "View full image" : "View scan";
   return (
     <>
       <div className="pv-scans">
@@ -368,11 +368,11 @@ function StructuredOcrPanel({ r }: { r: FileRecord }) {
                 </div>
               ))}
           </dl>
-          {review.note && <p className="pv-meta" style={{ marginTop: 6 }}>Curatorial note: {review.note}</p>}
+          {review.note && <p className="pv-meta" style={{ marginTop: 6 }}>Note: {review.note}</p>}
           <p className="pv-meta" style={{ marginTop: 6 }}>
             <a href={ocrExportHref} download>Export JSONL</a>
             {" · "}
-            <a href={OCR_QUEUE_PATH}>Open OCR Verification Desk</a>
+            <a href={OCR_QUEUE_PATH}>Open OCR Queue</a>
           </p>
         </>
       )}
@@ -410,7 +410,7 @@ function StructuredOcrPanel({ r }: { r: FileRecord }) {
             </div>
           ))}
           <div className="pv-ocr-edit-row">
-            <label htmlFor={`ocr-${r.id}-note`}>Curatorial Note</label>
+            <label htmlFor={`ocr-${r.id}-note`}>Note</label>
             <input
               id={`ocr-${r.id}-note`}
               placeholder="Handwriting, stamps, or legibility notes"
