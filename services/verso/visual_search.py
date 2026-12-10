@@ -123,13 +123,18 @@ class VisualSearchEngine:
             from transformers import AutoImageProcessor, AutoModel
 
             torch.set_num_threads(min(4, max(1, os.cpu_count() or 2)))
-            local_only = bool(self.hf_home and (self.hf_home / "hub").is_dir())
-            try:
-                self._processor = AutoImageProcessor.from_pretrained(MODEL_NAME, local_files_only=local_only)
-                self._model = AutoModel.from_pretrained(MODEL_NAME, local_files_only=local_only)
-            except Exception:
-                self._processor = AutoImageProcessor.from_pretrained(MODEL_NAME)
-                self._model = AutoModel.from_pretrained(MODEL_NAME)
+            model_ref = os.environ.get("VERSO_VISUAL_MODEL_DIR", "").strip()
+            if model_ref and Path(model_ref).is_dir():
+                self._processor = AutoImageProcessor.from_pretrained(model_ref, local_files_only=True)
+                self._model = AutoModel.from_pretrained(model_ref, local_files_only=True)
+            else:
+                local_only = bool(self.hf_home and (self.hf_home / "hub").is_dir())
+                try:
+                    self._processor = AutoImageProcessor.from_pretrained(MODEL_NAME, local_files_only=local_only)
+                    self._model = AutoModel.from_pretrained(MODEL_NAME, local_files_only=local_only)
+                except Exception:
+                    self._processor = AutoImageProcessor.from_pretrained(MODEL_NAME)
+                    self._model = AutoModel.from_pretrained(MODEL_NAME)
             self._model.eval()
 
             g16 = np.load(self.index_dir / "global_f16.npy")
