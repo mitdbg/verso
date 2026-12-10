@@ -21,6 +21,7 @@ for p in (REPO_ROOT, REPO_ROOT / "deployment" / "provenance", REPO_ROOT / "akmon
 
 from deployment.provenance import akmon_entity_resolution_fix as er
 from deployment.provenance import akmon_human_trail as ht
+from deployment.provenance.provenance_sources import extended_open_sources as eos
 from deployment.provenance.provenance_sources import mosaic_gap_sources as mgs
 
 
@@ -180,3 +181,56 @@ def test_human_trail_extractor_tier0_compliance() -> None:
     blob = json.dumps(ext).lower()
     assert "perpetrator" not in blob
     assert "proves looting" not in blob
+
+
+def test_extended_open_sources_rijksmuseum_and_smithsonian() -> None:
+    import xml.etree.ElementTree as ET
+
+    lido_xml = """
+    <lido:lido xmlns:lido="http://www.lido-schema.org">
+      <lido:lidoRecID>NL-AsdRM/lido/12345</lido:lidoRecID>
+      <lido:objectPublishedID>http://hdl.handle.net/10934/RM0001.COLLECT.12345</lido:objectPublishedID>
+      <lido:descriptiveMetadata xml:lang="en">
+        <lido:objectClassificationWrap>
+          <lido:objectWorkTypeWrap><lido:objectWorkType><lido:term>painting</lido:term></lido:objectWorkType></lido:objectWorkTypeWrap>
+        </lido:objectClassificationWrap>
+        <lido:objectIdentificationWrap>
+          <lido:titleWrap><lido:titleSet><lido:appellationValue xml:lang="en">Still Life</lido:appellationValue></lido:titleSet></lido:titleWrap>
+          <lido:repositoryWrap><lido:repositorySet><lido:workID>SK-A-4999</lido:workID></lido:repositorySet></lido:repositoryWrap>
+        </lido:objectIdentificationWrap>
+        <lido:eventWrap>
+          <lido:eventSet><lido:event>
+            <lido:eventType><lido:term>Production</lido:term></lido:eventType>
+            <lido:eventActor><lido:actorInRole><lido:actor><lido:nameActorSet><lido:appellationValue>Willem Claesz Heda</lido:appellationValue></lido:nameActorSet></lido:actor></lido:actorInRole></lido:eventActor>
+            <lido:eventDate><lido:displayDate>1634</lido:displayDate></lido:eventDate>
+          </lido:event></lido:eventSet>
+          <lido:eventSet><lido:event>
+            <lido:eventType><lido:term>Acquisition</lido:term></lido:eventType>
+            <lido:eventDate><lido:displayDate>1948</lido:displayDate></lido:eventDate>
+            <lido:eventDescriptionSet><lido:descriptiveNoteValue>On loan from SNK (NK 1842, ex-Goudstikker)</lido:descriptiveNoteValue></lido:eventDescriptionSet>
+          </lido:event></lido:eventSet>
+        </lido:eventWrap>
+      </lido:descriptiveMetadata>
+    </lido:lido>
+    """
+    rec = eos.parse_rijksmuseum_lido_element(ET.fromstring(lido_xml))
+    assert rec is not None
+    assert rec["record_id"] == "rijks:SK-A-4999"
+    assert rec["artist"] == "Willem Claesz Heda"
+    assert any(n["kind"] == "nk" and n["norm"] == "1842" for n in rec["numbers"])
+
+    # Smithsonian: CC0 + dealer keyword passes; non-CC0 rejected; unrelated resume rejected
+    si_ok = eos.parse_smithsonian_edan_line(
+        {
+            "id": "aaa_knoedler_01",
+            "title": "Knoedler Gallery correspondence, 1938-1945",
+            "content": {
+                "metadata_usage": {"access": "CC0"},
+                "freetext": {"setName": [{"content": "Jacques Seligmann & Co. records"}]},
+            },
+        },
+        unit="aaa",
+    )
+    assert si_ok is not None and si_ok["record_id"] == "smithsonian:aaa:aaa_knoedler_01"
+    assert eos.parse_smithsonian_edan_line({"id": "x", "title": "Resume", "content": {"metadata_usage": {"access": "CC0"}}}, unit="aaa") is None
+    assert eos.parse_smithsonian_edan_line({"id": "y", "title": "Knoedler", "content": {"metadata_usage": {"access": "Restricted"}}}, unit="aaa") is None
