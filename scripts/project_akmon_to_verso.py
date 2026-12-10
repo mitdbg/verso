@@ -545,7 +545,7 @@ def project_from_akmon_generation(
                         SELECT node_id, attrs FROM okg.graph_nodes
                         WHERE subtype = 'provenance_record'
                           AND (
-                              attrs->>'kind' IN ('met_open', 'cleveland_open', 'aic_open', 'smk_open', 'diplomatie_209sup', 'pinakothek_bstgs')
+                              attrs->>'kind' IN ('met_open', 'cleveland_open', 'aic_open', 'smk_open', 'diplomatie_209sup', 'pinakothek_bstgs', 'rijksmuseum_lido', 'smithsonian_archive', 'arco_iccd')
                               OR coalesce(attrs->>'ocr_adapter', '') <> ''
                           )
                         """
@@ -564,7 +564,7 @@ def project_from_akmon_generation(
                         num_batch: list[tuple[str, str, str, str, str]] = []
                         work_batch: list[tuple[Any, ...]] = []
                         open_num_ids: list[str] = []
-                        open_kinds = frozenset({"met_open", "cleveland_open", "aic_open", "smk_open", "diplomatie_209sup", "pinakothek_bstgs"})
+                        open_kinds = frozenset({"met_open", "cleveland_open", "aic_open", "smk_open", "diplomatie_209sup", "pinakothek_bstgs", "rijksmuseum_lido", "smithsonian_archive", "arco_iccd"})
                         for row in new_open_rows:
                             a = _parse_json(row["attrs"], {})
                             body = _parse_json(a.get("body_json"), {})

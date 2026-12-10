@@ -377,12 +377,13 @@ class OpenAIModel(OpenRouterModel):
                                 "max_completion_tokens": limit, "stream": True,
                                 "stream_options": {"include_usage": True}}
         effort = self.reasoning_effort
-        if tools and self.tools_need_no_reasoning:
+        supports_reasoning = self.model.startswith(("gpt-5", "gpt-6", "o1", "o3", "o4"))
+        if tools and self.tools_need_no_reasoning and (effort is not None or supports_reasoning):
             effort = "none"
         elif effort in EFFORTS:
             effort = effort_for(effort, limit)
             effort = "low" if effort == "minimal" else effort
-        if effort:
+        if effort and (supports_reasoning or self.reasoning_effort is not None):
             body["reasoning_effort"] = effort
         if tools:
             body["tools"] = tools

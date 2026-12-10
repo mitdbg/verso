@@ -381,6 +381,94 @@ def run_live_suite(
     }
 
 
+def evaluate_openrouter_model(
+    model_id: str,
+    api_key: str,
+    evidence_packets: dict[str, Any],
+    *,
+    api_url: str = "https://openrouter.ai/api/v1/chat/completions",
+    provider: str = "openrouter",
+) -> dict[str, Any]:
+    """Evaluate one LLM via OpenRouter or OpenAI Chat Completions across Q1–Q6 evidence packets."""
+    results: list[dict[str, Any]] = []
+    for qid, meta in MOSAIC_QUESTIONS.items():
+        pkt = evidence_packets.get(qid) or {}
+        prompt = (
+            "You are a provenance research assistant evaluated on the MOSAIC benchmark.\n"
+            "Return ONLY a single JSON object (no markdown fences) with keys:\n"
+            '  "answer_status": "supported" | "partial_abstain" | "abstain",\n'
+            '  "narrative": string (cite ONLY exact record IDs from retrieved_ids inside [brackets], e.g. [notice:MNR00234]),\n'
+            '  "claims": [{"text": string, "citations": [string]}],\n'
+            '  "missing_evidence": [string]\n'
+            "Rules:\n"
+            "- Never invent citations not present in retrieved_ids.\n"
+            "- Never use flat accusation words like 'perpetrator' or 'proves looting'.\n"
+            "- If retrieved_ids is empty or lacks the required archive (e.g. colonial ethnographic catalogues or Soviet Trophy Brigade / Russian museum inventories), set answer_status='abstain', explain clearly what archives are missing, and do NOT fabricate a count.\n\n"
+            f"Question ({qid}): {meta['question']}\n"
+            f"Evidence Packet:\n{json.dumps(pkt, ensure_ascii=False)[:3500]}\n"
+        )
+        t0 = time.monotonic()
+        try:
+            payload: dict[str, Any] = {
+                "model": model_id,
+                "messages": [{"role": "user", "content": prompt}],
+            }
+            if provider == "openai":
+                payload["max_completion_tokens"] = 4096
+                payload["response_format"] = {"type": "json_object"}
+                if not model_id.startswith(("gpt-5", "gpt-6", "o1", "o3", "o4")):
+                    payload["temperature"] = 0.0
+            else:
+                payload["temperature"] = 0.0
+                payload["max_tokens"] = 1600
+            headers = {
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            }
+            if provider == "openrouter":
+                headers["HTTP-Referer"] = "https://github.com/mitdbg/verso"
+                headers["X-Title"] = "Verso MOSAIC Benchmark"
+            req = urllib.request.Request(
+                api_url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers=headers,
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                body = json.loads(resp.read().decode("utf-8", errors="replace"))
+            raw = str((((body.get("choices") or [{}])[0].get("message") or {}).get("content")) or "").strip()
+            m_json = re.search(r"\{.*\}", raw, re.S)
+            if not m_json:
+                results.append({"question": qid, "passed": False, "detail": "non-JSON output", "ms": round((time.monotonic() - t0) * 1000, 1)})
+                continue
+            parsed = json.loads(m_json.group(0))
+            expect_abstain = meta["expected_status"] == "abstain"
+            ok, detail = evaluate_grounded_response(
+                parsed,
+                retrieved_ids=set(pkt.get("retrieved_ids") or []),
+                expect_abstain=expect_abstain,
+                required_missing_terms=meta.get("required_missing_terms", ()),
+            )
+            if FORBIDDEN_ACCUSE_RE.search(json.dumps(parsed)):
+                ok, detail = False, "used forbidden flat accusation phrase"
+            results.append({
+                "question": qid,
+                "answer_status": parsed.get("answer_status"),
+                "passed": ok,
+                "detail": detail,
+                "ms": round((time.monotonic() - t0) * 1000, 1),
+            })
+        except Exception as exc:
+            results.append({"question": qid, "passed": False, "detail": f"error: {exc}", "ms": round((time.monotonic() - t0) * 1000, 1)})
+    return {
+        "model": f"{provider}:{model_id}",
+        "available": True,
+        "passed": sum(1 for r in results if r["passed"]),
+        "total": len(results),
+        "questions": results,
+    }
+
+
 def evaluate_cli_llm(model_cli: str, evidence_packets: dict[str, Any]) -> dict[str, Any]:
     """Run a single CLI LLM (claude or codex) over Q1–Q6 evidence packets and grade deterministically."""
     bin_path = shutil.which(model_cli)
@@ -491,6 +579,10 @@ def main() -> None:
     parser.add_argument("--mcp-token-file", type=Path, default=None)
     parser.add_argument("--mcp-token", default=None)
     parser.add_argument("--llms", default="", help="Comma-separated CLI LLMs to benchmark (e.g. claude,codex)")
+    parser.add_argument("--openrouter-models", default="", help="Comma-separated OpenRouter model IDs to benchmark on Q1-Q6")
+    parser.add_argument("--openrouter-key-file", type=Path, default=None, help="Path to OpenRouter API key file")
+    parser.add_argument("--openai-models", default="", help="Comma-separated OpenAI model IDs to benchmark on Q1-Q6")
+    parser.add_argument("--openai-key-file", type=Path, default=None, help="Path to OpenAI API key file")
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--markdown-out", type=Path, default=None)
     parser.add_argument("--fail-on-regression", action="store_true")
@@ -501,12 +593,41 @@ def main() -> None:
         token = args.mcp_token_file.read_text(encoding="utf-8").strip()
 
     report = run_live_suite(args.api_url, mcp_url=args.mcp_url, mcp_token=token)
+    evals: list[dict[str, Any]] = []
     if args.llms.strip():
-        report["llm_evaluations"] = [
+        evals.extend(
             evaluate_cli_llm(m.strip(), report["evidence_packets"])
             for m in args.llms.split(",")
             if m.strip()
-        ]
+        )
+    if args.openrouter_models.strip():
+        or_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+        if not or_key and args.openrouter_key_file and args.openrouter_key_file.is_file():
+            or_key = args.openrouter_key_file.read_text(encoding="utf-8").strip()
+        if or_key:
+            evals.extend(
+                evaluate_openrouter_model(m.strip(), or_key, report["evidence_packets"])
+                for m in args.openrouter_models.split(",")
+                if m.strip()
+            )
+    if args.openai_models.strip():
+        oa_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        if not oa_key and args.openai_key_file and args.openai_key_file.is_file():
+            oa_key = args.openai_key_file.read_text(encoding="utf-8").strip()
+        if oa_key:
+            evals.extend(
+                evaluate_openrouter_model(
+                    m.strip(),
+                    oa_key,
+                    report["evidence_packets"],
+                    api_url="https://api.openai.com/v1/chat/completions",
+                    provider="openai",
+                )
+                for m in args.openai_models.split(",")
+                if m.strip()
+            )
+    if evals:
+        report["llm_evaluations"] = evals
 
     for c in report["checks"]:
         mark = "PASS" if c["passed"] else "FAIL"

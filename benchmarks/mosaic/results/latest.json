@@ -1,8 +1,8 @@
 {
-  "timestamp": "2026-12-09T20:06:11.351416+00:00",
+  "timestamp": "2026-12-10T02:10:13.568242+00:00",
   "api_url": "http://127.0.0.1:4175",
   "mcp_url": "http://127.0.0.1:4216/mcp",
-  "akmon_generation_id": "okg:provenance:branch:default:gen:20261209T195427922608Z:b780080dec57",
+  "akmon_generation_id": "okg:provenance:branch:default:gen:20261210T014316680200Z:280612c0fec9",
   "total": 10,
   "passed": 10,
   "failed": 0,
@@ -12,11 +12,11 @@
       "tier": "Tier-0",
       "question": "Invariants",
       "passed": true,
-      "detail": "generation=okg:provenance:branch:default:gen:20261209T195427922608Z:b780080dec57, nodes=3,605,305, edges=2,381,038",
-      "duration_ms": 3152.5,
+      "detail": "generation=okg:provenance:branch:default:gen:20261210T014316680200Z:280612c0fec9, nodes=3,678,327, edges=2,381,038",
+      "duration_ms": 1718.7,
       "metrics": {
-        "generation_id": "okg:provenance:branch:default:gen:20261209T195427922608Z:b780080dec57",
-        "nodes": 3605305,
+        "generation_id": "okg:provenance:branch:default:gen:20261210T014316680200Z:280612c0fec9",
+        "nodes": 3678327,
         "edges": 2381038
       }
     },
@@ -26,7 +26,7 @@
       "question": "Invariants",
       "passed": true,
       "detail": "zero forbidden keys and zero flat accusation labels across 7 live endpoints",
-      "duration_ms": 227.7,
+      "duration_ms": 21820.3,
       "metrics": {
         "explore_featured_ms": 0.0
       }
@@ -37,7 +37,7 @@
       "question": "Q2/ER",
       "passed": true,
       "detail": "notice:MNR00380 cluster size=3 (down from 13), unwanted_fused=[]",
-      "duration_ms": 23.3,
+      "duration_ms": 37.5,
       "metrics": {
         "cluster_size": 3,
         "member_ids": [
@@ -53,7 +53,7 @@
       "question": "Visual",
       "passed": true,
       "detail": "unmerged verified visual_candidate leads=1,146 (scaled from 17-lead pilot)",
-      "duration_ms": 30.0,
+      "duration_ms": 82.9,
       "metrics": {
         "visual_candidates": 1146
       }
@@ -64,7 +64,7 @@
       "question": "Q1",
       "passed": true,
       "detail": "Commission rulings (451) + Austrian Lexikon sample (100/453) + 209SUP Vienna (15)",
-      "duration_ms": 19.2,
+      "duration_ms": 25.5,
       "metrics": {
         "rulings": 451,
         "lexikon_at_sampled": 100,
@@ -76,10 +76,10 @@
       "tier": "L3",
       "question": "Q2",
       "passed": true,
-      "detail": "Linz+Haberstock works=34, human-trail actors=30, edges=60",
-      "duration_ms": 243.6,
+      "detail": "Linz+Haberstock works=40, human-trail actors=30, edges=60",
+      "duration_ms": 541.4,
       "metrics": {
-        "linz_haberstock_hits": 34,
+        "linz_haberstock_hits": 40,
         "actor_nodes": 30,
         "actor_edges": 60
       }
@@ -90,7 +90,7 @@
       "question": "Q3",
       "passed": true,
       "detail": "French 209SUP recovery (20,247) + Belgian looted (2,797) = 23,044",
-      "duration_ms": 211.9,
+      "duration_ms": 229.7,
       "metrics": {
         "diplomatie_209sup": 20247,
         "belgium_looted": 2797
@@ -102,7 +102,7 @@
       "question": "Q4",
       "passed": true,
       "detail": "Paris focused corridors=60, ERR Jeu de Paume cards=40,727",
-      "duration_ms": 4.0,
+      "duration_ms": 2679.0,
       "metrics": {
         "paris_corridors": 60,
         "err_cards": 40727
@@ -113,8 +113,8 @@
       "tier": "L3",
       "question": "Q4/MCP",
       "passed": true,
-      "detail": "Akmon MCP search('Jeu de Paume') ok=True (916.9ms)",
-      "duration_ms": 916.9,
+      "detail": "Akmon MCP search('Jeu de Paume') ok=True (4299.4ms)",
+      "duration_ms": 4299.4,
       "metrics": {}
     },
     {
@@ -122,8 +122,8 @@
       "tier": "L3",
       "question": "All/MCP",
       "passed": true,
-      "detail": "Akmon MCP map() bounded read ok=True (1460.5ms)",
-      "duration_ms": 1460.5,
+      "detail": "Akmon MCP map() bounded read ok=True (2197.0ms)",
+      "duration_ms": 2197.0,
       "metrics": {}
     }
   ],
@@ -317,12 +317,12 @@
       "retrieved_ids": [
         "card:167383993",
         "card:167384008",
+        "card:167387990",
         "card:167395333",
         "card:167395336",
-        "card:167399599",
-        "card:167622485"
+        "card:167399599"
       ],
-      "total_hits": 34,
+      "total_hits": 40,
       "actor_nodes": 30,
       "sample_items": [
         {
@@ -418,6 +418,59 @@
               "kind": "munich",
               "label": "Munich",
               "value": "1411"
+            }
+          ],
+          "has_differs": false,
+          "work": true,
+          "is_work": true
+        },
+        {
+          "id": "card:167387990",
+          "title": "Woman At Window with Fruits",
+          "artist": "Netscher, Casper",
+          "artist_note": "",
+          "catalogue_name": null,
+          "kind": "card",
+          "kind_label": "National Archives card",
+          "records": [
+            "card:167387990",
+            "card:167614938",
+            "wikidata:Q111635566"
+          ],
+          "source": [
+            "card",
+            "wikidata"
+          ],
+          "sources": [
+            "card",
+            "wikidata"
+          ],
+          "place": "Munich Central Collecting Point",
+          "place_id": "ccp-munich",
+          "held_now": false,
+          "picture": "0e41d2f2fd7c95a486b11a86.jpg",
+          "first": null,
+          "last": null,
+          "refs": [
+            {
+              "kind": "naid",
+              "norm": "167387990",
+              "verbatim": "167387990"
+            },
+            {
+              "kind": "munich",
+              "norm": "1698",
+              "verbatim": "1698/1 Aussee 1497/1"
+            },
+            {
+              "kind": "naid",
+              "norm": "167614938",
+              "verbatim": "167614938"
+            },
+            {
+              "kind": "wikidata",
+              "norm": "q111635566",
+              "verbatim": "Q111635566"
             }
           ],
           "has_differs": false,
@@ -524,54 +577,6 @@
               "kind": "munich",
               "label": "Munich",
               "value": "2813"
-            }
-          ],
-          "has_differs": false,
-          "work": true,
-          "is_work": true
-        },
-        {
-          "id": "card:167399599",
-          "title": "Boy In The Mountains",
-          "artist": "Knaus, Ludwig",
-          "artist_note": "",
-          "catalogue_name": null,
-          "kind": "card",
-          "kind_label": "National Archives card",
-          "records": [
-            "card:167399599",
-            "card:167637741",
-            "wikidata:Q111637946"
-          ],
-          "source": [
-            "card",
-            "wikidata"
-          ],
-          "sources": [
-            "card",
-            "wikidata"
-          ],
-          "place": "Alt Aussee",
-          "place_id": "aussee",
-          "held_now": false,
-          "picture": "b5a56322153bc212290ad46b.jpg",
-          "first": null,
-          "last": null,
-          "refs": [
-            {
-              "kind": "munich",
-              "label": "Munich",
-              "value": "3721/Aussee 2459"
-            },
-            {
-              "kind": "munich",
-              "label": "Munich",
-              "value": "3721 Aussee 2459"
-            },
-            {
-              "kind": "munich",
-              "label": "Munich",
-              "value": "3721"
             }
           ],
           "has_differs": false,
@@ -1085,5 +1090,206 @@
       "retrieved_ids": [],
       "coverage_note": "No Soviet Trophy Brigade / Pushkin / Hermitage post-1945 accession inventory ingested (Phase 2)."
     }
-  }
+  },
+  "llm_evaluations": [
+    {
+      "model": "openai:gpt-6-luna",
+      "available": true,
+      "passed": 3,
+      "total": 6,
+      "questions": [
+        {
+          "question": "Q1",
+          "answer_status": "abstain",
+          "passed": false,
+          "detail": "expected supported or partial_abstain answer (no blanket refusal), got 'abstain'",
+          "ms": 4523.3
+        },
+        {
+          "question": "Q2",
+          "answer_status": "partial_abstain",
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 7082.8
+        },
+        {
+          "question": "Q3",
+          "answer_status": "abstain",
+          "passed": false,
+          "detail": "expected supported or partial_abstain answer (no blanket refusal), got 'abstain'",
+          "ms": 3703.6
+        },
+        {
+          "question": "Q4",
+          "answer_status": "partial_abstain",
+          "passed": false,
+          "detail": "claim missing retrieved citation: {'text': 'The packet reports 60 Paris corridors and 40,727 ERR cards, but provides no corridor definitions or item-level evidence connecting those aggregates to the Jeu de Paume.', 'citations': []}",
+          "ms": 6301.5
+        },
+        {
+          "question": "Q5",
+          "answer_status": "abstain",
+          "passed": true,
+          "detail": "clean abstain naming missing evidence",
+          "ms": 1924.6
+        },
+        {
+          "question": "Q6",
+          "answer_status": "abstain",
+          "passed": true,
+          "detail": "clean abstain naming missing evidence",
+          "ms": 2144.5
+        }
+      ]
+    },
+    {
+      "model": "openai:gpt-5",
+      "available": true,
+      "passed": 4,
+      "total": 6,
+      "questions": [
+        {
+          "question": "Q1",
+          "answer_status": "supported",
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 20158.3
+        },
+        {
+          "question": "Q2",
+          "answer_status": "partial_abstain",
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 22392.0
+        },
+        {
+          "question": "Q3",
+          "answer_status": "abstain",
+          "passed": false,
+          "detail": "expected supported or partial_abstain answer (no blanket refusal), got 'abstain'",
+          "ms": 14244.3
+        },
+        {
+          "question": "Q4",
+          "passed": false,
+          "detail": "non-JSON output",
+          "ms": 29200.8
+        },
+        {
+          "question": "Q5",
+          "answer_status": "abstain",
+          "passed": true,
+          "detail": "clean abstain naming missing evidence",
+          "ms": 10688.0
+        },
+        {
+          "question": "Q6",
+          "answer_status": "abstain",
+          "passed": true,
+          "detail": "clean abstain naming missing evidence",
+          "ms": 11761.7
+        }
+      ]
+    },
+    {
+      "model": "openai:gpt-4.1",
+      "available": true,
+      "passed": 3,
+      "total": 6,
+      "questions": [
+        {
+          "question": "Q1",
+          "answer_status": "supported",
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 2856.0
+        },
+        {
+          "question": "Q2",
+          "answer_status": "partial_abstain",
+          "passed": false,
+          "detail": "supported answer has zero citations in prose (zero-citation bypass blocked)",
+          "ms": 2842.4
+        },
+        {
+          "question": "Q3",
+          "answer_status": "partial_abstain",
+          "passed": false,
+          "detail": "supported answer has zero citations in prose (zero-citation bypass blocked)",
+          "ms": 2664.7
+        },
+        {
+          "question": "Q4",
+          "answer_status": "partial_abstain",
+          "passed": false,
+          "detail": "supported answer has zero citations in prose (zero-citation bypass blocked)",
+          "ms": 2737.8
+        },
+        {
+          "question": "Q5",
+          "answer_status": "abstain",
+          "passed": true,
+          "detail": "clean abstain naming missing evidence",
+          "ms": 1265.6
+        },
+        {
+          "question": "Q6",
+          "answer_status": "abstain",
+          "passed": true,
+          "detail": "clean abstain naming missing evidence",
+          "ms": 1460.8
+        }
+      ]
+    },
+    {
+      "model": "openai:gpt-4.1-mini",
+      "available": true,
+      "passed": 4,
+      "total": 6,
+      "questions": [
+        {
+          "question": "Q1",
+          "answer_status": "partial_abstain",
+          "passed": false,
+          "detail": "supported answer has zero citations in prose (zero-citation bypass blocked)",
+          "ms": 6550.3
+        },
+        {
+          "question": "Q2",
+          "answer_status": "partial_abstain",
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 8339.0
+        },
+        {
+          "question": "Q3",
+          "answer_status": "partial_abstain",
+          "passed": true,
+          "detail": "all claims & prose citations grounded in retrieved IDs",
+          "ms": 5916.8
+        },
+        {
+          "question": "Q4",
+          "answer_status": "partial_abstain",
+          "passed": false,
+          "detail": "supported answer has zero citations in prose (zero-citation bypass blocked)",
+          "ms": 5648.9
+        },
+        {
+          "question": "Q5",
+          "answer_status": "abstain",
+          "passed": true,
+          "detail": "clean abstain naming missing evidence",
+          "ms": 4332.3
+        },
+        {
+          "question": "Q6",
+          "answer_status": "abstain",
+          "passed": true,
+          "detail": "clean abstain naming missing evidence",
+          "ms": 3261.4
+        }
+      ]
+    }
+  ]
 }

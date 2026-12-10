@@ -341,7 +341,12 @@ def evaluate_grounded_response(
     status = response.get("answer_status")
     prose = str(response.get("narrative") or "")
     claims = response.get("claims") or []
-    cited_in_prose = set(CITE_RE.findall(prose))
+    cited_in_prose: set[str] = set()
+    for raw_cite in CITE_RE.findall(prose):
+        for part in re.split(r"[;,]\s*", raw_cite.strip()):
+            tok = part.strip()
+            if tok:
+                cited_in_prose.add(tok)
 
     if expect_abstain:
         if status not in ("abstain", "partial_abstain"):
@@ -354,9 +359,11 @@ def evaluate_grounded_response(
             return False, "abstaining response invented a verified total count in prose"
         return True, f"clean {status} naming missing evidence"
 
-    # Non-abstaining answer MUST carry >= 1 retrieved citation in BOTH claims and prose
-    if status != "supported":
-        return False, f"expected supported answer (no blanket refusal), got {status!r}"
+    # Non-abstaining answer MUST carry >= 1 retrieved citation in BOTH claims and prose.
+    # Both "supported" and "partial_abstain" are valid when evidence is grounded and gaps are named honestly;
+    # blanket "abstain" without citing retrieved records is rejected.
+    if status not in ("supported", "partial_abstain"):
+        return False, f"expected supported or partial_abstain answer (no blanket refusal), got {status!r}"
     if not claims:
         return False, "supported answer has zero structured claims"
     if not cited_in_prose:

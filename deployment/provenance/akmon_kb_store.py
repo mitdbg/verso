@@ -59,6 +59,11 @@ from provenance_sources.mosaic_gap_sources import (
     LexikonAuthoritySource,
     PinakothekBstgsSource,
 )
+from provenance_sources.extended_open_sources import (
+    ArcoIccdArtSource,
+    RijksmuseumLidoSource,
+    SmithsonianArchivesSource,
+)
 
 DEFAULT_BATCH_SIZE = 20_000
 
@@ -693,6 +698,9 @@ def main() -> None:
                 "diplomatie_209sup": lambda: Diplomatie209SupSource(deployment="provenance", raw_root=args.raw_root),
                 "lexikon_provenienzforschung": lambda: LexikonAuthoritySource(deployment="provenance", raw_root=args.raw_root),
                 "pinakothek_bstgs": lambda: PinakothekBstgsSource(deployment="provenance", raw_root=args.raw_root),
+                "rijksmuseum_lido": lambda: RijksmuseumLidoSource(deployment="provenance", raw_root=args.raw_root),
+                "smithsonian_archives": lambda: SmithsonianArchivesSource(deployment="provenance", raw_root=args.raw_root),
+                "arco_iccd": lambda: ArcoIccdArtSource(deployment="provenance", raw_root=args.raw_root),
             }
             for key in wanted:
                 if key not in adapter_map:
