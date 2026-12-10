@@ -122,7 +122,7 @@ export function CaseDrawer() {
 
         {items.length === 0 ? (
           <div className="pv-drawer-empty">
-            <p>Pin works from Records or any Dossier to assemble a working research case, annotate leads, and compare records side by side.</p>
+            <p>Save works from Explore or any record page to keep notes and compare them later.</p>
           </div>
         ) : (
           <>

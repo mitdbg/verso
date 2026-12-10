@@ -416,7 +416,7 @@ export function NetworkPage() {
                 >
                   <defs>
                     <marker id="pv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#43403b" fillOpacity="0.65" />
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3f3f46" fillOpacity="0.65" />
                     </marker>
                   </defs>
                   {diagram.columns.map(col => (
@@ -434,7 +434,7 @@ export function NetworkPage() {
                         key={`${e.source}-${e.target}`}
                         d={d}
                         fill="none"
-                        stroke={state.hub ? "#8c6d3f" : "#43403b"}
+                        stroke={state.hub ? "#1e3a5f" : "#3f3f46"}
                         strokeOpacity={state.hub ? 0.68 : 0.3}
                         strokeWidth={e.strokeWidth}
                         markerEnd="url(#pv-arrow)"
@@ -458,7 +458,7 @@ export function NetworkPage() {
                           cx={n.x}
                           cy={n.y}
                           r={active ? 8.5 : 6}
-                          fill={active ? "#8c6d3f" : "#141413"}
+                          fill={active ? "#1e3a5f" : "#111113"}
                           stroke="#ffffff"
                           strokeWidth="2"
                         />

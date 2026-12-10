@@ -238,14 +238,14 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
   const activeCheckLabel = activeCheckObj ? fullLabel(activeCheckObj.slug, activeCheckObj.name) : "All Provenance Checks";
 
   const stageTitle = mode === "visual"
-    ? "Visual Correspondences"
+    ? "Image Matches"
     : mode === "candidates"
-      ? "Candidate Correspondences"
+      ? "Record Matches"
       : activeCheckLabel;
   const stageLine = mode === "visual"
-    ? "Archival photographs paired with catalogued works for side-by-side curatorial inspection."
+    ? "Archival photos matched to catalogued works. Review before linking."
     : mode === "candidates"
-      ? "Cross-source records sharing artist and title tokens for curatorial review."
+      ? "Records in different archives that may describe the same work."
       : summary.error ? "Couldn’t load totals." : !summary.data || !page ? "Loading…"
         : `${countOf(total, summary.data.findings, "record", "records", answeredQ.current)}${!answeredQ.current && !state.check ? ` across ${fmt(checks.length)} checks` : ""}`;
 
@@ -275,16 +275,16 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
       />
 
       <main className="pv-main pv-triage-shell" id="pv-main">
-        <aside className="pv-triage-nav" aria-label="Curatorial queues">
+        <aside className="pv-triage-nav" aria-label="Review queues">
           <div className="pv-triage-group">
-            <p className="pv-triage-label">Correspondences</p>
+            <p className="pv-triage-label">Matches</p>
             <a
               href={reviewUrl({ ...EMPTY_REVIEW, mode: "visual" })}
               className={`pv-triage-item${mode === "visual" ? " is-on" : ""}`}
               aria-current={mode === "visual" ? "page" : undefined}
               onClick={e => { e.preventDefault(); go({ mode: "visual", check: "", q: "", id: "", page: 1 }); }}
             >
-              <span>Visual Correspondences</span>
+              <span>Image Matches</span>
               <b>{fmt(visCount)}</b>
             </a>
             <a
@@ -293,7 +293,7 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
               aria-current={mode === "candidates" ? "page" : undefined}
               onClick={e => { e.preventDefault(); go({ mode: "candidates", check: "", q: "", id: "", page: 1 }); }}
             >
-              <span>Candidate Records</span>
+              <span>Record Matches</span>
               <b>{fmt(candCount)}</b>
             </a>
           </div>
@@ -347,9 +347,9 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
                 onChange={e => onPickQueue(e.target.value)}
                 aria-label="Select curatorial queue"
               >
-                <optgroup label="Correspondences">
-                  <option value="visual">Visual Correspondences ({fmt(visCount)})</option>
-                  <option value="candidates">Candidate Records ({fmt(candCount)})</option>
+                <optgroup label="Matches">
+                  <option value="visual">Image Matches ({fmt(visCount)})</option>
+                  <option value="candidates">Record Matches ({fmt(candCount)})</option>
                 </optgroup>
                 <optgroup label="Provenance Checks">
                   <option value="check:">All Checks ({fmt(page?.matched ?? summary.data?.findings ?? 0)})</option>

@@ -54,9 +54,9 @@ export function FrameworksPage() {
         <div className="pv-read-page">
           <div className="pv-bar pv-bar-flush">
             <div className="pv-bar-title">
-              <h1>Legal Frameworks &amp; Authorities</h1>
+              <h1>Frameworks &amp; Authorities</h1>
               <p className="pv-sub">
-                Dated international principles, restitution commission procedures, and reconciled Getty ULAN / TGN / AAT &amp; DNB GND identifiers.
+                Restitution declarations, commission procedures, and Getty / GND authority IDs.
               </p>
             </div>
             <DataSwitch current="frameworks" />
@@ -73,10 +73,10 @@ export function FrameworksPage() {
           {tab === "frameworks" ? (
             <>
               <div className="pv-lead" role="note">
-                <b>Reference context only</b>
+                <b>Reference only</b>
                 <span>
                   {fw.data?.disclaimer ||
-                    "Legal and procedural reference instruments only. Frameworks are never automatically attached to artwork dossiers unless an archival record or ruling explicitly cites them."}
+                    "Listed for reference. Frameworks are only linked to a work when a record or ruling cites them."}
                 </span>
               </div>
 
