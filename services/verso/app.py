@@ -1429,12 +1429,12 @@ def create_app(
                             candidates[key].insert(0, str(sr["record_id"]))
                 if claim_ids:
                     for cr in conn.execute(
-                        "SELECT event_id, record_id FROM verso_serve.event_claims WHERE event_id = ANY(%s)",
+                        "SELECT id, evidence_id FROM verso_serve.event_claims WHERE id = ANY(%s)",
                         (claim_ids,),
                     ).fetchall():
-                        key = f"evclaim:{cr['event_id']}"
-                        if cr["record_id"] and key in candidates:
-                            candidates[key].insert(0, str(cr["record_id"]))
+                        key = f"evclaim:{cr['id']}"
+                        if cr["evidence_id"] and key in candidates:
+                            candidates[key].insert(0, str(cr["evidence_id"]))
 
         held = record_store.titles({c for group in candidates.values() for c in group})
         out: dict[str, dict[str, Any]] = {}

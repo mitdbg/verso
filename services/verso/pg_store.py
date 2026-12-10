@@ -1456,11 +1456,11 @@ class PgWorkIndex:
             if enriched:
                 actor_rows = conn.execute(
                     """
-                    SELECT a.id, a.label, a.kind, count(DISTINCT ep.event_id) AS claims
+                    SELECT a.id, a.label, a.entity_kind AS kind, count(DISTINCT ep.event_id) AS claims
                     FROM verso_serve.actors a
                     LEFT JOIN verso_serve.event_parties ep ON ep.actor_id = a.id
                     WHERE verso_serve.fold_text(a.label) LIKE %s
-                    GROUP BY a.id, a.label, a.kind
+                    GROUP BY a.id, a.label, a.entity_kind
                     ORDER BY similarity(verso_serve.fold_text(a.label), %s) DESC, claims DESC, a.label
                     LIMIT 5
                     """,
@@ -1469,11 +1469,11 @@ class PgWorkIndex:
             else:
                 actor_rows = conn.execute(
                     """
-                    SELECT a.id, a.label, a.kind, count(DISTINCT ep.event_id) AS claims
+                    SELECT a.id, a.label, a.entity_kind AS kind, count(DISTINCT ep.event_id) AS claims
                     FROM verso_serve.actors a
                     LEFT JOIN verso_serve.event_parties ep ON ep.actor_id = a.id
                     WHERE a.label ILIKE %s
-                    GROUP BY a.id, a.label, a.kind
+                    GROUP BY a.id, a.label, a.entity_kind
                     ORDER BY claims DESC, a.label
                     LIMIT 5
                     """,

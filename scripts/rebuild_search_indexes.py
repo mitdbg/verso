@@ -72,121 +72,114 @@ def rebuild_works_search(dsn: str) -> None:
         print(f"[search-rebuild] _rec_work ready in {time.monotonic()-t0:.1f}s", flush=True)
 
         t1 = time.monotonic()
-        print("[search-rebuild] Aggregating numbers per work...", flush=True)
+        print("[search-rebuild] Staging _work_nums, _work_actors, _work_prov temp tables...", flush=True)
+        conn.execute("DROP TABLE IF EXISTS pg_temp._work_nums, pg_temp._work_actors, pg_temp._work_prov")
         conn.execute(
             """
-            WITH work_nums AS (
-                SELECT rw.wid AS id,
-                       left(string_agg(DISTINCT trim(concat_ws(' ',
-                           n.kind, n.norm, n.verbatim,
-                           CASE WHEN n.kind = 'mnr' THEN 'mnr' || lpad(n.norm, 5, '0') ELSE NULL END
-                       )), ' '), 600) AS nums_txt
-                FROM verso_serve.numbers n
-                JOIN _rec_work rw ON rw.rid = n.record_id
-                GROUP BY rw.wid
-            )
-            UPDATE verso_serve.works w
-            SET search_numbers = coalesce(wn.nums_txt, '')
-            FROM work_nums wn
-            WHERE w.id = wn.id
+            CREATE TEMP TABLE _work_nums AS
+            SELECT rw.wid AS id,
+                   left(string_agg(DISTINCT trim(concat_ws(' ',
+                       n.kind, n.norm, n.verbatim,
+                       CASE WHEN n.kind = 'mnr' THEN 'mnr' || lpad(n.norm, 5, '0') ELSE NULL END
+                   )), ' '), 600) AS nums_txt
+            FROM verso_serve.numbers n
+            JOIN _rec_work rw ON rw.rid = n.record_id
+            GROUP BY rw.wid
             """
         )
-        conn.commit()
-        print(f"[search-rebuild] Numbers aggregated in {time.monotonic()-t1:.1f}s", flush=True)
+        conn.execute("CREATE UNIQUE INDEX ON _work_nums (id)")
+        print(f"  _work_nums ready in {time.monotonic()-t1:.1f}s", flush=True)
 
         t2 = time.monotonic()
-        print("[search-rebuild] Aggregating actors/dealers per work...", flush=True)
         conn.execute(
             """
-            WITH work_actors AS (
-                SELECT rw.wid AS id,
-                       left(string_agg(DISTINCT a.label, ' ; '), 800) AS actors_txt
-                FROM verso_serve.event_claims ec
-                JOIN _rec_work rw ON rw.rid = ec.record_id
-                JOIN verso_serve.event_parties ep ON ep.event_id = ec.event_id
-                JOIN verso_serve.actors a ON a.id = ep.actor_id
-                WHERE a.label IS NOT NULL AND a.label <> ''
-                GROUP BY rw.wid
-            )
-            UPDATE verso_serve.works w
-            SET search_actors = coalesce(wa.actors_txt, '')
-            FROM work_actors wa
-            WHERE w.id = wa.id
+            CREATE TEMP TABLE _work_actors AS
+            SELECT rw.wid AS id,
+                   left(string_agg(DISTINCT a.label, ' ; '), 800) AS actors_txt
+            FROM verso_serve.event_parties ep
+            JOIN _rec_work rw ON rw.rid = ep.evidence_id
+            JOIN verso_serve.actors a ON a.id = ep.actor_id
+            WHERE a.label IS NOT NULL AND a.label <> ''
+            GROUP BY rw.wid
             """
         )
-        conn.commit()
-        print(f"[search-rebuild] Actors aggregated in {time.monotonic()-t2:.1f}s", flush=True)
+        conn.execute("CREATE UNIQUE INDEX ON _work_actors (id)")
+        print(f"  _work_actors ready in {time.monotonic()-t2:.1f}s", flush=True)
 
         t3 = time.monotonic()
-        print("[search-rebuild] Aggregating provenance & OCR excerpts per work...", flush=True)
         conn.execute(
             """
-            WITH rec_prov AS (
-                SELECT rw.wid,
-                       left(string_agg(
-                           f->>'label' || ': ' || left(f->>'value', 220),
-                           ' | '
-                       ), 1200) AS prov_txt
-                FROM _rec_work rw
-                JOIN verso_serve.records r ON r.id = rw.rid
-                CROSS JOIN LATERAL jsonb_array_elements(
-                    CASE WHEN jsonb_typeof(r.body->'fields') = 'array' THEN r.body->'fields' ELSE '[]'::jsonb END
-                ) AS f
-                WHERE lower(coalesce(f->>'label', '')) ~ '(provenance|owner|history|dealer|seller|buyer|claimant|circumstance|ocr|depot|collection|acquisition|restitut|spoliat|entry|notes|description|possessor|marks|credit)'
-                  AND length(coalesce(f->>'value', '')) > 1
-                GROUP BY rw.wid
-            )
-            UPDATE verso_serve.works w
-            SET search_provenance = coalesce(rp.prov_txt, '')
-            FROM rec_prov rp
-            WHERE w.id = rp.wid
+            CREATE TEMP TABLE _work_prov AS
+            SELECT rw.wid AS id,
+                   left(string_agg(
+                       f->>'label' || ': ' || left(f->>'value', 200),
+                       ' | '
+                   ), 1100) AS prov_txt
+            FROM _rec_work rw
+            JOIN verso_serve.records r ON r.id = rw.rid
+            CROSS JOIN LATERAL jsonb_array_elements(
+                CASE WHEN jsonb_typeof(r.body->'fields') = 'array' THEN r.body->'fields' ELSE '[]'::jsonb END
+            ) AS f
+            WHERE lower(coalesce(f->>'label', '')) ~ '(provenance|owner|history|dealer|seller|buyer|claimant|circumstance|ocr|depot|collection|acquisition|restitut|spoliat|entry|notes|description|possessor|marks|credit)'
+              AND length(coalesce(f->>'value', '')) > 1
+            GROUP BY rw.wid
             """
         )
-        conn.commit()
-        print(f"[search-rebuild] Provenance & OCR excerpts aggregated in {time.monotonic()-t3:.1f}s", flush=True)
+        conn.execute("CREATE UNIQUE INDEX ON _work_prov (id)")
+        print(f"  _work_prov ready in {time.monotonic()-t3:.1f}s", flush=True)
 
         t4 = time.monotonic()
-        print("[search-rebuild] Building folded search_text & weighted search_vec on verso_serve.works...", flush=True)
+        print("[search-rebuild] Single-pass UPDATE of verso_serve.works (numbers + actors + provenance + folded BM25/GIN)...", flush=True)
+        # Drop GIN search index during bulk update, then recreate cleanly (much faster & smaller!)
+        conn.execute("DROP INDEX IF EXISTS verso_serve.idx_vs_works_search")
+        conn.execute("DROP INDEX IF EXISTS verso_serve.idx_vs_works_bm25")
         conn.execute(
             """
-            UPDATE verso_serve.works
-            SET search_text = verso_serve.fold_text(
+            UPDATE verso_serve.works w
+            SET search_numbers = coalesce(wn.nums_txt, ''),
+                search_actors = coalesce(wa.actors_txt, ''),
+                search_provenance = coalesce(wp.prov_txt, ''),
+                search_text = verso_serve.fold_text(
                     concat_ws(' ',
-                        id,
-                        search_numbers,
-                        left(coalesce(title, ''), 300),
-                        left(coalesce(artist, ''), 200),
-                        left(coalesce(artist_note, ''), 120),
-                        left(coalesce(search_actors, ''), 600),
-                        left(coalesce(primary_place_name, ''), 120),
-                        left(coalesce(held_name, ''), 120),
-                        left(coalesce(search_provenance, ''), 1000)
+                        w.id,
+                        coalesce(wn.nums_txt, ''),
+                        left(coalesce(w.title, ''), 300),
+                        left(coalesce(w.artist, ''), 200),
+                        left(coalesce(w.artist_note, ''), 120),
+                        coalesce(wa.actors_txt, ''),
+                        left(coalesce(w.primary_place_name, ''), 120),
+                        left(coalesce(w.held_name, ''), 120),
+                        left(coalesce(wp.prov_txt, ''), 1000)
                     )
                 ),
                 search_vec =
                     setweight(to_tsvector('simple', verso_serve.fold_text(
-                        concat_ws(' ', id, search_numbers, left(coalesce(title, ''), 300))
+                        concat_ws(' ', w.id, coalesce(wn.nums_txt, ''), left(coalesce(w.title, ''), 300))
                     )), 'A') ||
                     setweight(to_tsvector('simple', verso_serve.fold_text(
-                        concat_ws(' ', left(coalesce(artist, ''), 200), left(coalesce(artist_note, ''), 120),
-                                  left(coalesce(search_actors, ''), 600), left(coalesce(primary_place_name, ''), 120),
-                                  left(coalesce(held_name, ''), 120))
+                        concat_ws(' ', left(coalesce(w.artist, ''), 200), left(coalesce(w.artist_note, ''), 120),
+                                  coalesce(wa.actors_txt, ''), left(coalesce(w.primary_place_name, ''), 120),
+                                  left(coalesce(w.held_name, ''), 120))
                     )), 'B') ||
                     setweight(to_tsvector('simple', verso_serve.fold_text(
-                        left(coalesce(search_provenance, ''), 1000)
+                        left(coalesce(wp.prov_txt, ''), 1000)
                     )), 'C')
+            FROM verso_serve.works w0
+            LEFT JOIN _work_nums wn ON wn.id = w0.id
+            LEFT JOIN _work_actors wa ON wa.id = w0.id
+            LEFT JOIN _work_prov wp ON wp.id = w0.id
+            WHERE w.id = w0.id
             """
         )
         conn.commit()
-        print(f"[search-rebuild] Works vectors built in {time.monotonic()-t4:.1f}s", flush=True)
+        print(f"[search-rebuild] Single-pass works UPDATE done in {time.monotonic()-t4:.1f}s", flush=True)
 
         t5 = time.monotonic()
-        print("[search-rebuild] Creating BM25 + folded trigram + GIN indexes on works/actors/places...", flush=True)
-        conn.execute("DROP INDEX IF EXISTS verso_serve.idx_vs_works_bm25")
+        print("[search-rebuild] Creating GIN + BM25 + folded trigram indexes on works/actors/places...", flush=True)
+        conn.execute("CREATE INDEX idx_vs_works_search ON verso_serve.works USING gin (search_vec)")
         conn.execute(
             "CREATE INDEX idx_vs_works_bm25 ON verso_serve.works USING bm25 (search_text) WITH (text_config = 'simple')"
         )
-        conn.execute("REINDEX INDEX verso_serve.idx_vs_works_search")
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_vs_works_title_fold_trgm ON verso_serve.works USING gin (verso_serve.fold_text(left(title, 200)) gin_trgm_ops)"
         )
@@ -243,14 +236,13 @@ def rebuild_records_search(dsn: str) -> None:
                     GROUP BY n.record_id
                 ),
                 rec_act AS (
-                    SELECT ec.record_id AS id,
+                    SELECT ep.evidence_id AS id,
                            left(string_agg(DISTINCT a.label, ' ; '), 400) AS act_txt
-                    FROM verso_serve.event_claims ec
-                    JOIN verso_serve.records r ON r.id = ec.record_id
-                    JOIN verso_serve.event_parties ep ON ep.event_id = ec.event_id
+                    FROM verso_serve.event_parties ep
+                    JOIN verso_serve.records r ON r.id = ep.evidence_id
                     JOIN verso_serve.actors a ON a.id = ep.actor_id
                     WHERE r.kind = %s AND a.label IS NOT NULL AND a.label <> ''
-                    GROUP BY ec.record_id
+                    GROUP BY ep.evidence_id
                 )
                 UPDATE verso_serve.records r
                 SET search_snippet = coalesce(rp.prov_txt, ''),
