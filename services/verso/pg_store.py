@@ -29,15 +29,153 @@ from . import workbench as W
 from . import workfile as WF_FILE
 from . import workfilter as WF
 
+import unicodedata
+
 _NET_CACHE_LOCK = threading.Lock()
+_EXTRA_FOLD = str.maketrans({"ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "ł": "l", "đ": "d", "ı": "i"})
+_HIGHLIGHT_START = "\u0002"
+_HIGHLIGHT_END = "\u0003"
+
+
+def _fold_text(s: str) -> str:
+    """Fold European diacritics and case to mirror ``verso_serve.fold_text(text)``."""
+    low = (s or "").lower().translate(_EXTRA_FOLD)
+    norm = unicodedata.normalize("NFKD", low)
+    return "".join(ch for ch in norm if not unicodedata.combining(ch))
+
+
+def _query_terms(q: str) -> list[str]:
+    """Folded alphanumeric tokens from user search text."""
+    return re.findall(r"[0-9a-z]+", _fold_text(q))[:10]
 
 
 def _parse_tsquery(q: str) -> str:
-    """Turn free text into a safe prefix-matching websearch/simple tsquery string."""
-    tokens = re.findall(r"[0-9A-Za-zÀ-ÖØ-öø-ÿ]+", q)
+    """Turn free text into a safe accent-folded simple tsquery string.
+
+    Short 1-2 character connector words (e.g. 'de', 'of', 'la', 'du') are matched
+    exactly so multi-word queries like 'Jeu de Paume' do not scan every 'de*' lexeme.
+    """
+    tokens = _query_terms(q)
     if not tokens:
         return ""
-    return " & ".join(f"{t}:*" for t in tokens[:10])
+    last_i = len(tokens) - 1
+    parts: list[str] = []
+    for i, t in enumerate(tokens):
+        if len(t) >= 3 or (i == last_i and len(tokens) == 1 and len(t) >= 2):
+            parts.append(f"{t}:*")
+        else:
+            parts.append(t)
+    return " & ".join(parts)
+
+
+def _highlight_snippet(text: str, terms: list[str], *, max_len: int = 175) -> str:
+    """Extract a clean window around the best query match and mark hits with \\u0002...\\u0003."""
+    clean = " ".join((text or "").split()).strip()
+    if not clean or not terms:
+        return ""
+    folded = _fold_text(clean)
+    # Build character mapping from folded string back to original (usually 1:1 except ß/æ/œ)
+    hit_pos = -1
+    for t in terms:
+        if len(t) < 2 and len(terms) > 1:
+            continue
+        idx = folded.find(t)
+        if idx >= 0 and (hit_pos < 0 or idx < hit_pos):
+            hit_pos = idx
+    if hit_pos < 0:
+        return ""
+
+    # Slice a readable window around hit_pos
+    start = max(0, hit_pos - 45)
+    end = min(len(clean), start + max_len)
+    if start > 0:
+        sp = clean.find(" ", start, min(len(clean), start + 18))
+        if sp > 0:
+            start = sp + 1
+    if end < len(clean):
+        sp = clean.rfind(" ", max(start + 20, end - 20), end)
+        if sp > start + 20:
+            end = sp
+    window = clean[start:end].strip()
+    if not window:
+        return ""
+
+    # Highlight every matching term (case + diacritic insensitive) inside the window
+    w_fold = _fold_text(window)
+    # Only apply index-aligned marking when lengths match (99.9% of strings); fallback to plain regex
+    spans: list[tuple[int, int]] = []
+    if len(w_fold) == len(window):
+        for t in sorted(set(terms), key=len, reverse=True):
+            if not t:
+                continue
+            pos = 0
+            while True:
+                i = w_fold.find(t, pos)
+                if i < 0:
+                    break
+                # Match whole word or word prefix
+                if i == 0 or not w_fold[i - 1].isalnum():
+                    end_i = i + len(t)
+                    while end_i < len(w_fold) and w_fold[end_i].isalnum():
+                        end_i += 1
+                    spans.append((i, end_i))
+                pos = i + len(t)
+    else:
+        pat = re.compile("|".join(re.escape(t) for t in sorted(set(terms), key=len, reverse=True) if t), re.I)
+        for m in pat.finditer(window):
+            spans.append((m.start(), m.end()))
+
+    if spans:
+        spans.sort()
+        merged: list[tuple[int, int]] = []
+        for s_i, e_i in spans:
+            if merged and s_i <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], e_i))
+            else:
+                merged.append((s_i, e_i))
+        parts: list[str] = []
+        cursor = 0
+        for s_i, e_i in merged:
+            parts.append(window[cursor:s_i])
+            parts.append(f"{_HIGHLIGHT_START}{window[s_i:e_i]}{_HIGHLIGHT_END}")
+            cursor = e_i
+        parts.append(window[cursor:])
+        marked_win = "".join(parts)
+    else:
+        marked_win = window
+
+    prefix = "…" if start > 0 else ""
+    suffix = "…" if end < len(clean) else ""
+    return f"{prefix}{marked_win}{suffix}"
+
+
+def _build_work_match(row: dict[str, Any], terms: list[str], *, exact: bool = False) -> dict[str, str] | None:
+    """Return ``{where, kind_label, snippet}`` showing why a work matched the search query."""
+    if not terms:
+        return None
+    klabel = str(row.get("kind_label") or row.get("primary_kind") or "Record")
+    if exact:
+        nums = str(row.get("search_numbers") or "")
+        snip = _highlight_snippet(nums, terms, max_len=120) or f"{_HIGHLIGHT_START}{row.get('id', '')}{_HIGHLIGHT_END}"
+        return {"where": "Identifier", "kind_label": klabel, "snippet": snip}
+    # Check richest non-obvious provenance fields first so researcher sees *why* a dealer/owner/note matched
+    candidates = [
+        ("Dealer / Actor", str(row.get("search_actors") or "")),
+        ("Identifier", str(row.get("search_numbers") or "")),
+        ("Provenance", str(row.get("search_provenance") or "")),
+        ("Artist", str(row.get("artist") or "")),
+        ("Place", " · ".join(filter(None, [str(row.get("primary_place_name") or ""), str(row.get("held_name") or "")]))),
+        ("Title", str(row.get("title") or "")),
+    ]
+    for where_lbl, txt in candidates:
+        if not txt:
+            continue
+        snip = _highlight_snippet(txt, terms, max_len=175)
+        if snip:
+            if where_lbl == "Provenance" and "ocr" in _fold_text(snip):
+                where_lbl = "Machine reading of the card"
+            return {"where": where_lbl, "kind_label": klabel, "snippet": snip}
+    return None
 
 
 class PgDatabase:
@@ -220,12 +358,25 @@ class PgRecordStore:
         return {**rec, "links": self._links(rec), "findings": self.findings_of(record_id), "meta": self.meta()}
 
     def search(self, q: str, *, kind: str = "", offset: int = 0, limit: int = 25) -> dict[str, Any]:
-        wanted = W.parse_query(q)
-        tsq = _parse_tsquery(wanted["value"] if wanted["value"] and wanted["kind"] else q)
+        q_clean = (q or "").strip()
+        wanted = W.parse_query(q_clean)
+        # Keep the full prefixed query (e.g. "MNR 234" -> "mnr:* & 234:*") instead of bare "234:*"
+        # so number queries do not dump thousands of unrelated bare-digit text hits.
+        tsq = _parse_tsquery(q_clean)
+        terms = _query_terms(q_clean)
+        fold_q = _fold_text(q_clean)
         numbers: list[dict[str, Any]] = []
         skip_ids: list[str] = []
+        fuzzy_used = False
 
         with self.pg.pool.connection() as conn:
+            has_snippet_col = bool(
+                conn.execute(
+                    "SELECT 1 FROM information_schema.columns WHERE table_schema='verso_serve' AND table_name='records' AND column_name='search_snippet'"
+                ).fetchone()
+            )
+            snip_sel = ", r.search_snippet" if has_snippet_col else ", ''::text AS search_snippet"
+
             if offset == 0 and wanted["value"]:
                 n_clauses = ["n.norm = %s", "n.how <> 'link'"]
                 n_params: list[Any] = [wanted["value"]]
@@ -238,7 +389,8 @@ class PgRecordStore:
                 n_params.append(W.NUMBER_LIMIT)
                 nrows = conn.execute(
                     f"""
-                    SELECT DISTINCT ON (r.id) r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb, n.kind AS nkind, n.verbatim, n.how
+                    SELECT DISTINCT ON (r.id) r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb,
+                           n.kind AS nkind, n.verbatim, n.how{snip_sel}
                     FROM verso_serve.numbers n
                     JOIN verso_serve.records r ON r.id = n.record_id
                     WHERE {' AND '.join(n_clauses)}
@@ -253,42 +405,92 @@ class PgRecordStore:
             clauses: list[str] = []
             params: list[Any] = []
             if tsq:
-                clauses.append("search_vec @@ to_tsquery('simple', %s)")
+                clauses.append("r.search_vec @@ to_tsquery('simple', %s)")
                 params.append(tsq)
             if kind:
-                clauses.append("kind = %s")
+                clauses.append("r.kind = %s")
                 params.append(kind)
             if skip_ids:
-                clauses.append("NOT (id = ANY(%s))")
+                clauses.append("NOT (r.id = ANY(%s))")
                 params.append(skip_ids)
 
             where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-            total_row = conn.execute(f"SELECT count(*) AS n FROM verso_serve.records {where}", params).fetchone()
-            total = int(total_row["n"]) if total_row else 0
-
-            order = (
-                "ORDER BY ts_rank(search_vec, to_tsquery('simple', %s)) DESC, id"
-                if tsq
-                else "ORDER BY title, id"
-            )
-            q_params = list(params) + ([tsq] if tsq else []) + [limit, offset]
-            rows = conn.execute(
-                f"SELECT id, kind, kind_label, title, artist, source, thumb FROM verso_serve.records {where} {order} LIMIT %s OFFSET %s",
-                q_params,
-            ).fetchall()
-
+            # Single-pass grouped count by kind replaces separate count(*) + GROUP BY kind queries
             counts_rows = conn.execute(
-                f"SELECT kind, count(*) AS n FROM verso_serve.records {where} GROUP BY kind",
+                f"SELECT r.kind, count(*) AS n FROM verso_serve.records r {where} GROUP BY r.kind",
                 params,
             ).fetchall()
             counts = {r["kind"]: int(r["n"]) for r in counts_rows}
+            total = sum(counts.values())
+
+            # Curated archival/museum dossiers gently outrank raw auction catalog lots on score ties
+            quality_boost = (
+                "(CASE WHEN r.has_image THEN 0.08 ELSE 0 END) + "
+                "(CASE WHEN r.kind IN ('notice','card','museum','err_card','dhm_linz','diplomatie_209sup','rijksmuseum_lido','ruling','commission_ruling') "
+                "THEN 0.06 ELSE 0 END)"
+            )
+            if tsq:
+                order = f"ORDER BY (ts_rank_cd(r.search_vec, to_tsquery('simple', %s), 32) + {quality_boost}) DESC, r.id"
+                q_params = list(params) + [tsq, limit, offset]
+            else:
+                order = "ORDER BY r.has_image DESC, r.title, r.id"
+                q_params = list(params) + [limit, offset]
+
+            rows = conn.execute(
+                f"SELECT r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb{snip_sel} "
+                f"FROM verso_serve.records r {where} {order} LIMIT %s OFFSET %s",
+                q_params,
+            ).fetchall()
+
+            # Automatic trigram typo fallback when strict lexical search finds < 3 results
+            if total < 3 and offset == 0 and len(fold_q) >= 4 and len(terms) <= 3 and has_snippet_col:
+                f_clauses = ["(verso_serve.fold_text(left(r.title, 200)) %% %s OR verso_serve.fold_text(left(r.artist, 200)) %% %s)"]
+                f_params: list[Any] = [fold_q, fold_q]
+                if kind:
+                    f_clauses.append("r.kind = %s")
+                    f_params.append(kind)
+                if skip_ids:
+                    f_clauses.append("NOT (r.id = ANY(%s))")
+                    f_params.append(skip_ids)
+                f_rows = conn.execute(
+                    f"""
+                    SELECT r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb{snip_sel}
+                    FROM verso_serve.records r
+                    WHERE {' AND '.join(f_clauses)}
+                    ORDER BY greatest(
+                        similarity(verso_serve.fold_text(left(r.title, 200)), %s),
+                        similarity(verso_serve.fold_text(left(r.artist, 200)), %s)
+                    ) DESC, r.has_image DESC, r.id
+                    LIMIT %s
+                    """,
+                    f_params + [fold_q, fold_q, limit],
+                ).fetchall()
+                if f_rows:
+                    existing = {r["id"] for r in rows}
+                    for fr in f_rows:
+                        if fr["id"] not in existing:
+                            rows.append(fr)
+                            counts[fr["kind"]] = counts.get(fr["kind"], 0) + 1
+                    total = sum(counts.values())
+                    fuzzy_used = True
+
+        text_items: list[dict[str, Any]] = []
+        for r in rows:
+            snip = _highlight_snippet(str(r.get("search_snippet") or ""), terms)
+            where_lbl = W.TEXT_WORDS.get(r["kind"], "Record")
+            if snip:
+                where_lbl = "Transcription" if "ocr" in _fold_text(snip) else "Provenance"
+            else:
+                snip = _highlight_snippet(f"{r.get('artist') or ''} — {r.get('title') or ''}", terms)
+            text_items.append(self.row(r, {"type": "text", "where": where_lbl, "snippet": snip}))
 
         return {
             "q": q,
             "kind": kind,
             "reads_as": W.number_name(wanted["kind"]) if wanted["kind"] else None,
+            "fuzzy": fuzzy_used,
             "numbers": numbers,
-            "text": [self.row(r, {"type": "text", "where": W.TEXT_WORDS.get(r["kind"], "Record"), "snippet": ""}) for r in rows],
+            "text": text_items,
             "text_total": total,
             "offset": offset,
             "limit": limit,
@@ -625,6 +827,7 @@ class PgWorkFinder:
         self._summary_cache: tuple[float, dict[str, Any]] | None = None
         self._timeline_cache: tuple[float, dict[str, Any]] | None = None
         self._has_works_bm25: bool | None = None
+        self._has_enriched_cols: bool | None = None
 
     def _works_bm25_ready(self, conn: Any) -> bool:
         if self._has_works_bm25 is None:
@@ -633,6 +836,14 @@ class PgWorkFinder:
             ).fetchone()
             self._has_works_bm25 = bool(row and row["ok"])
         return self._has_works_bm25
+
+    def _enriched_ready(self, conn: Any) -> bool:
+        if self._has_enriched_cols is None:
+            row = conn.execute(
+                "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='verso_serve' AND table_name='works' AND column_name='search_provenance') AS ok"
+            ).fetchone()
+            self._has_enriched_cols = bool(row and row["ok"])
+        return self._has_enriched_cols
 
     def mark_differ(self, *_args: Any, **_kwargs: Any) -> None:
         return
@@ -670,16 +881,37 @@ class PgWorkFinder:
             setattr(self, attr, (now, val))
         return val
 
-    def _where(self, f: WF.Filter, box: tuple[float, float, float, float] | None = None) -> tuple[str, list[Any], str]:
+    def _where(
+        self,
+        f: WF.Filter,
+        box: tuple[float, float, float, float] | None = None,
+        *,
+        exact_ids: list[str] | None = None,
+        fuzzy_fold: str = "",
+    ) -> tuple[str, list[Any], str]:
         clauses: list[str] = []
         params: list[Any] = []
-        tsq = _parse_tsquery(f.q) if f.q else ""
+        q_clean = (f.q or "").strip()
+        tsq = _parse_tsquery(q_clean) if q_clean else ""
 
         if not f.loose and not f.source:
             clauses.append("w.is_work = TRUE")
-        if tsq:
-            clauses.append("(w.search_vec @@ to_tsquery('simple', %s) OR w.id = %s OR w.title ILIKE %s)")
-            params.extend([tsq, f.q.strip(), f"%{f.q.strip()}%"])
+        if fuzzy_fold:
+            clauses.append(
+                "(verso_serve.fold_text(left(w.title, 200)) %% %s OR verso_serve.fold_text(left(w.artist, 200)) %% %s)"
+            )
+            params.extend([fuzzy_fold, fuzzy_fold])
+        elif tsq:
+            # Strictly indexed GIN lookup (+ exact number/id matches when found) — NEVER a full-scan ILIKE!
+            if exact_ids:
+                clauses.append("(w.id = ANY(%s) OR w.search_vec @@ to_tsquery('simple', %s))")
+                params.extend([exact_ids, tsq])
+            else:
+                clauses.append("(w.search_vec @@ to_tsquery('simple', %s) OR w.id = %s)")
+                params.extend([tsq, q_clean])
+        elif exact_ids:
+            clauses.append("w.id = ANY(%s)")
+            params.append(exact_ids)
         if f.source:
             clauses.append("w.source_kinds && %s::text[]")
             params.append(list(f.source))
@@ -722,6 +954,39 @@ class PgWorkFinder:
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         return where, params, tsq
 
+    def _exact_work_ids(self, conn: Any, q: str) -> list[str]:
+        """Resolve exact identifier / collecting-point number queries to work IDs in <5ms."""
+        q_clean = (q or "").strip()
+        if not q_clean:
+            return []
+        wanted = W.parse_query(q_clean)
+        ids: list[str] = []
+        # 1. Exact work or record ID (indexed via works_pkey + idx_vs_works_record_ids)
+        direct = conn.execute(
+            "SELECT id FROM verso_serve.works WHERE id = %s OR record_ids @> ARRAY[%s]::text[] LIMIT 25",
+            (q_clean, q_clean),
+        ).fetchall()
+        ids.extend(str(r["id"]) for r in direct)
+        # 2. Exact collecting-point / inventory number (two fast indexed queries — avoids works seq scan!)
+        if wanted["value"]:
+            n_clauses = ["norm = %s", "how <> 'link'"]
+            n_params: list[Any] = [wanted["value"]]
+            if wanted["kind"]:
+                n_clauses.append("kind = %s")
+                n_params.append(wanted["kind"])
+            rec_rows = conn.execute(
+                f"SELECT DISTINCT record_id FROM verso_serve.numbers WHERE {' AND '.join(n_clauses)} LIMIT 150",
+                n_params,
+            ).fetchall()
+            rec_ids = [str(r["record_id"]) for r in rec_rows]
+            if rec_ids:
+                wrows = conn.execute(
+                    "SELECT id FROM verso_serve.works WHERE record_ids && %s::text[] LIMIT 150",
+                    (rec_ids,),
+                ).fetchall()
+                ids.extend(str(r["id"]) for r in wrows)
+        return list(dict.fromkeys(ids))
+
     def answer(
         self,
         f: WF.Filter,
@@ -731,32 +996,28 @@ class PgWorkFinder:
         limit: int = 50,
         box: tuple[float, float, float, float] | None = None,
     ) -> dict[str, Any]:
-        where, params, tsq = self._where(f, box)
-        dir_sql = "DESC" if desc else "ASC"
-        featured_sql = (
-            "w.has_image DESC, "
-            "(coalesce(array_length(w.source_kinds, 1), 0)) DESC, "
-            "(coalesce(array_length(w.record_ids, 1), 0)) DESC, "
-            "w.has_differs DESC, "
-            "w.id"
-        )
-        order_map = {
-            "featured": featured_sql,
-            "title": f"lower(left(w.title, 200)) {dir_sql}, w.id",
-            "artist": f"lower(left(w.artist, 200)) {dir_sql}, lower(left(w.title, 200)), w.id",
-            "place": f"lower(left(w.primary_place_name, 200)) {dir_sql}, lower(left(w.title, 200)), w.id",
-            "rank": (
-                "ts_rank(w.search_vec, to_tsquery('simple', %s)) DESC, lower(left(w.title, 200)), w.id"
-                if tsq
-                else featured_sql
-            ),
-        }
-        order_sql = order_map.get(sort, featured_sql)
-        use_rank_param = sort == "rank" and bool(tsq)
-
+        q_clean = (f.q or "").strip()
+        terms = _query_terms(q_clean)
+        fold_q = _fold_text(q_clean)
         # Fast path: default unfiltered view uses precomputed facets/places/holders from config_cache
-        # and only runs the single indexed page query (~15ms instead of ~1.1s on 237k+ works).
+        # and only runs the single indexed page query (~15ms instead of ~1.1s on 594k+ works).
         if self._is_default_filter(f, box):
+            dir_sql = "DESC" if desc else "ASC"
+            featured_sql = (
+                "w.has_image DESC, "
+                "(coalesce(array_length(w.source_kinds, 1), 0)) DESC, "
+                "(coalesce(array_length(w.record_ids, 1), 0)) DESC, "
+                "w.has_differs DESC, "
+                "w.id"
+            )
+            order_map = {
+                "featured": featured_sql,
+                "title": f"lower(left(w.title, 200)) {dir_sql}, w.id",
+                "artist": f"lower(left(w.artist, 200)) {dir_sql}, lower(left(w.title, 200)), w.id",
+                "place": f"lower(left(w.primary_place_name, 200)) {dir_sql}, lower(left(w.title, 200)), w.id",
+                "rank": featured_sql,
+            }
+            order_sql = order_map.get(sort, featured_sql)
             cached = self._cached_config_json("default_filter_summary", "_summary_cache")
             if cached is not None:
                 with self.pg.pool.connection() as conn:
@@ -811,7 +1072,13 @@ class PgWorkFinder:
                     "facets": cached.get("facets", {"source": {}, "kind": {}, "picture": {"yes": 0}, "differs": {}, "how": {}}),
                 }
 
+        fuzzy_used = False
         with self.pg.pool.connection() as conn:
+            enriched = self._enriched_ready(conn)
+            exact_ids = self._exact_work_ids(conn, q_clean) if q_clean else []
+            exact_set = set(exact_ids)
+            where, params, tsq = self._where(f, box, exact_ids=exact_ids)
+
             agg = conn.execute(
                 f"""
                 SELECT
@@ -820,30 +1087,123 @@ class PgWorkFinder:
                     count(*) FILTER (WHERE array_length(w.place_ids, 1) > 0) AS located,
                     count(*) FILTER (WHERE w.place_ids IS NULL OR array_length(w.place_ids, 1) IS NULL) AS no_place,
                     count(*) FILTER (WHERE w.has_image) AS with_pic,
-                    count(*) FILTER (WHERE w.has_differs) AS with_differs
+                    count(*) FILTER (WHERE w.has_differs) AS with_differs,
+                    count(*) FILTER (WHERE w.id = ANY(%s)) AS exact_matched
                 FROM verso_serve.works w
                 {where}
                 """,
-                params,
+                [exact_ids] + params,
             ).fetchone()
             total = int(agg["total"]) if agg else 0
+
+            # Automatic folded trigram typo fallback when strict lexical search returns 0 results
+            if total == 0 and q_clean and enriched and len(fold_q) >= 4 and len(terms) <= 3:
+                where, params, tsq = self._where(f, box, fuzzy_fold=fold_q)
+                agg = conn.execute(
+                    f"""
+                    SELECT
+                        count(*) AS total,
+                        count(*) FILTER (WHERE w.is_work) AS works_only,
+                        count(*) FILTER (WHERE array_length(w.place_ids, 1) > 0) AS located,
+                        count(*) FILTER (WHERE w.place_ids IS NULL OR array_length(w.place_ids, 1) IS NULL) AS no_place,
+                        count(*) FILTER (WHERE w.has_image) AS with_pic,
+                        count(*) FILTER (WHERE w.has_differs) AS with_differs,
+                        0 AS exact_matched
+                    FROM verso_serve.works w
+                    {where}
+                    """,
+                    params,
+                ).fetchone()
+                total = int(agg["total"]) if agg else 0
+                if total > 0:
+                    fuzzy_used = True
+
             works_only = int(agg["works_only"]) if agg else 0
             located = int(agg["located"]) if agg else 0
             no_place = int(agg["no_place"]) if agg else 0
             with_pic = int(agg["with_pic"]) if agg else 0
             with_differs = int(agg["with_differs"]) if agg else 0
+            exact_count = int(agg["exact_matched"]) if agg else 0
 
-            use_bm25_rank = sort == "rank" and bool(f.q.strip()) and self._works_bm25_ready(conn)
-            if use_bm25_rank:
-                order_sql = "w.search_text <@> to_bm25query(%s, 'verso_serve.idx_vs_works_bm25') ASC, lower(left(w.title, 200)), w.id"
-                page_params = list(params) + [f.q.strip(), limit, offset]
+            dir_sql = "DESC" if desc else "ASC"
+            featured_sql = (
+                "w.has_image DESC, "
+                "(coalesce(array_length(w.source_kinds, 1), 0)) DESC, "
+                "(coalesce(array_length(w.record_ids, 1), 0)) DESC, "
+                "w.has_differs DESC, "
+                "w.id"
+            )
+            # Hybrid relevance: exact ID/number first -> direct artist/title match -> weighted ts_rank_cd
+            # (+ BM25 IDF sharpening on focused result sets) -> gentle dossier richness tiebreak
+            extra_cols = ", w.search_numbers, w.search_actors, w.search_provenance" if enriched else ""
+            eff_sort = "rank" if (q_clean and sort == "featured") else sort
+            if fuzzy_used:
+                order_sql = (
+                    "greatest(similarity(verso_serve.fold_text(left(w.title, 200)), %s), "
+                    "similarity(verso_serve.fold_text(left(w.artist, 200)), %s)) DESC, "
+                    "w.has_image DESC, coalesce(array_length(w.source_kinds, 1), 0) DESC, w.id"
+                )
+                page_params = list(params) + [fold_q, fold_q, limit, offset]
+            elif eff_sort == "rank" and (tsq or exact_ids):
+                richness = (
+                    "(CASE WHEN w.has_image THEN 0.14 ELSE 0 END) + "
+                    "least(0.24, coalesce(array_length(w.source_kinds, 1), 1) * 0.06) + "
+                    "(CASE WHEN w.has_differs THEN 0.04 ELSE 0 END)"
+                )
+                if exact_ids:
+                    exact_expr = "(CASE WHEN w.id = ANY(%s) THEN 1 ELSE 0 END) DESC, "
+                    ex_p: list[Any] = [exact_ids]
+                else:
+                    exact_expr = ""
+                    ex_p = []
+                # Direct primary-artist / exact-title boost so e.g. "Rembrandt" puts Rembrandt works above "after Rembrandt"
+                if enriched:
+                    direct_boost = (
+                        "(CASE WHEN verso_serve.fold_text(left(w.artist, 200)) = %s "
+                        "OR verso_serve.fold_text(left(w.artist, 200)) LIKE %s "
+                        "OR verso_serve.fold_text(left(w.title, 200)) = %s THEN 0.38 ELSE 0 END)"
+                    )
+                else:
+                    direct_boost = (
+                        "(CASE WHEN lower(left(w.artist, 200)) = %s "
+                        "OR lower(left(w.artist, 200)) LIKE %s "
+                        "OR lower(left(w.title, 200)) = %s THEN 0.38 ELSE 0 END)"
+                    )
+                boost_p = [fold_q, f"{fold_q}%", fold_q]
+                if tsq and total <= 2500 and self._works_bm25_ready(conn):
+                    # Combine weighted A/B/C ts_rank_cd + pg_textsearch BM25 (negative = better) + direct boost + richness
+                    order_sql = (
+                        f"{exact_expr}"
+                        f"(ts_rank_cd(w.search_vec, to_tsquery('simple', %s), 32) * 1.4 "
+                        f"- least(0.0, coalesce(w.search_text <@> to_bm25query(%s, 'verso_serve.idx_vs_works_bm25'), 0.0)) * 0.08 "
+                        f"+ {direct_boost} + {richness}) DESC, w.id"
+                    )
+                    page_params = list(params) + ex_p + [tsq, fold_q] + boost_p + [limit, offset]
+                elif tsq:
+                    order_sql = (
+                        f"{exact_expr}"
+                        f"(ts_rank_cd(w.search_vec, to_tsquery('simple', %s), 32) * 1.4 + {direct_boost} + {richness}) DESC, w.id"
+                    )
+                    page_params = list(params) + ex_p + [tsq] + boost_p + [limit, offset]
+                else:
+                    order_sql = f"{exact_expr}{featured_sql}"
+                    page_params = list(params) + ex_p + [limit, offset]
             else:
-                page_params = list(params) + ([tsq] if use_rank_param else []) + [limit, offset]
+                order_map = {
+                    "featured": featured_sql,
+                    "title": f"lower(left(w.title, 200)) {dir_sql}, w.id",
+                    "artist": f"lower(left(w.artist, 200)) {dir_sql}, lower(left(w.title, 200)), w.id",
+                    "place": f"lower(left(w.primary_place_name, 200)) {dir_sql}, lower(left(w.title, 200)), w.id",
+                }
+                order_sql = order_map.get(eff_sort, featured_sql)
+                page_params = list(params) + [limit, offset]
+
             rows = conn.execute(
                 f"""
                 SELECT w.id, w.is_work, w.title, w.artist, w.artist_note, w.primary_kind, w.kind_label,
                        w.record_ids, w.source_kinds, w.primary_place_id, w.primary_place_name,
-                       w.held_now, w.has_image, w.picture_file, w.has_differs, w.refs
+                       w.held_now, w.held_name, w.min_year, w.max_year, w.has_image, w.picture_file,
+                       w.has_differs, w.refs{extra_cols}
                 FROM verso_serve.works w
                 {where}
                 ORDER BY {order_sql}
@@ -852,62 +1212,57 @@ class PgWorkFinder:
                 page_params,
             ).fetchall()
 
-            # Source facets
-            src_facets = {
-                r["sk"]: int(r["n"])
-                for r in conn.execute(
-                    f"SELECT sk, count(*) AS n FROM verso_serve.works w, unnest(w.source_kinds) AS sk {where} GROUP BY sk",
-                    params,
-                ).fetchall()
-            }
-
-            # Place-kind facets
-            kind_facets = {
-                r["pk"]: int(r["n"])
-                for r in conn.execute(
-                    f"SELECT pk, count(*) AS n FROM verso_serve.works w, unnest(w.place_kinds) AS pk {where} GROUP BY pk",
-                    params,
-                ).fetchall()
-            }
-
-            # Differs facets
-            diff_facets: dict[str, int] = {"any": with_differs} if with_differs else {}
-            if with_differs:
-                for r in conn.execute(
-                    f"SELECT dc, count(*) AS n FROM verso_serve.works w, unnest(w.differs_checks) AS dc {where} GROUP BY dc",
-                    params,
-                ).fetchall():
-                    diff_facets[r["dc"]] = int(r["n"])
-
-            # Top places for map & dropdown
-            place_rows = conn.execute(
-                f"""
-                SELECT p.id, p.name, p.kind, p.country, p.lat, p.lon, count(*) AS works
-                FROM (
-                    SELECT pid
-                    FROM verso_serve.works w, unnest(w.place_ids) AS pid
+            # Single-CTE facet & map aggregation (avoids re-scanning works 5 separate times!)
+            facet_sql = f"""
+                WITH m AS MATERIALIZED (
+                    SELECT w.source_kinds, w.place_kinds, w.differs_checks, w.place_ids, w.held_id, w.held_name, w.has_differs
+                    FROM verso_serve.works w
                     {where}
-                ) sub
-                JOIN verso_serve.places p ON p.id = sub.pid
-                GROUP BY p.id
-                ORDER BY works DESC, p.name
-                LIMIT 250
-                """,
-                params,
-            ).fetchall()
+                )
+                SELECT 'src' AS grp, sk AS k, '' AS extra, count(*) AS n FROM m, unnest(m.source_kinds) AS sk GROUP BY sk
+                UNION ALL
+                SELECT 'pk' AS grp, pk AS k, '' AS extra, count(*) AS n FROM m, unnest(m.place_kinds) AS pk GROUP BY pk
+                UNION ALL
+                SELECT 'dc' AS grp, dc AS k, '' AS extra, count(*) AS n FROM m, unnest(m.differs_checks) AS dc WHERE m.has_differs GROUP BY dc
+                UNION ALL
+                SELECT 'pl' AS grp, pid AS k, '' AS extra, count(*) AS n FROM m, unnest(m.place_ids) AS pid GROUP BY pid
+                UNION ALL
+                SELECT 'hl' AS grp, m.held_id AS k, max(m.held_name) AS extra, count(*) AS n FROM m WHERE m.held_id <> '' GROUP BY m.held_id
+            """
+            src_facets: dict[str, int] = {}
+            kind_facets: dict[str, int] = {}
+            diff_facets: dict[str, int] = {"any": with_differs} if with_differs else {}
+            place_counts: dict[str, int] = {}
+            holder_list: list[dict[str, Any]] = []
+            for fr in conn.execute(facet_sql, params).fetchall():
+                grp, k, extra, n = fr["grp"], fr["k"], fr["extra"], int(fr["n"])
+                if grp == "src":
+                    src_facets[k] = n
+                elif grp == "pk":
+                    kind_facets[k] = n
+                elif grp == "dc":
+                    diff_facets[k] = n
+                elif grp == "pl":
+                    place_counts[k] = n
+                elif grp == "hl":
+                    holder_list.append({"id": k, "name": extra, "works": n, "town": False})
 
-            # Top holders for Holder filter
-            holder_rows = conn.execute(
-                f"""
-                SELECT w.held_id AS id, max(w.held_name) AS name, count(*) AS works
-                FROM verso_serve.works w
-                {where} {'AND' if where else 'WHERE'} w.held_id <> ''
-                GROUP BY w.held_id
-                ORDER BY works DESC, name
-                LIMIT 80
-                """,
-                params,
-            ).fetchall()
+            holder_list.sort(key=lambda h: (-h["works"], h["name"]))
+            holder_list = holder_list[:80]
+
+            top_pids = [pid for pid, _ in sorted(place_counts.items(), key=lambda kv: -kv[1])[:250]]
+            place_rows = (
+                conn.execute(
+                    "SELECT id, name, kind, country, lat, lon FROM verso_serve.places WHERE id = ANY(%s)",
+                    (top_pids,),
+                ).fetchall()
+                if top_pids
+                else []
+            )
+            place_rows = sorted(
+                ({**dict(p), "works": place_counts.get(p["id"], 0)} for p in place_rows),
+                key=lambda p: (-p["works"], p["name"]),
+            )
 
             selected = None
             if f.place:
@@ -928,7 +1283,9 @@ class PgWorkFinder:
         for r in rows:
             refs = r["refs"] if isinstance(r["refs"], list) else []
             src_list = list(r["source_kinds"] or [r["primary_kind"]])
-            items.append({
+            is_exact = r["id"] in exact_set
+            matched = _build_work_match(r, terms, exact=is_exact) if q_clean else None
+            item: dict[str, Any] = {
                 "id": r["id"],
                 "title": r["title"] or "Untitled",
                 "artist": r["artist"] or None,
@@ -949,7 +1306,11 @@ class PgWorkFinder:
                 "has_differs": bool(r["has_differs"]),
                 "work": bool(r["is_work"]),
                 "is_work": bool(r["is_work"]),
-            })
+                "exact": is_exact,
+            }
+            if matched is not None:
+                item["matched"] = matched
+            items.append(item)
 
         places_out = [
             {
@@ -971,10 +1332,11 @@ class PgWorkFinder:
             "located": located,
             "no_place": no_place,
             "loose_records": max(0, total - works_only),
-            "exact": 0,
+            "exact": exact_count,
+            "fuzzy": fuzzy_used,
             "places": places_out,
             "selected": selected,
-            "holders": [{"id": r["id"], "name": r["name"], "works": int(r["works"]), "town": False} for r in holder_rows],
+            "holders": holder_list,
             "held": held_obj,
             "facets": {
                 "source": src_facets,
@@ -1078,42 +1440,137 @@ class PgWorkIndex:
         }
 
     def lookup(self, q: str) -> dict[str, Any]:
-        tsq = _parse_tsquery(q)
-        like = f"%{q}%"
+        q_clean = (q or "").strip()
+        tsq = _parse_tsquery(q_clean)
+        fold_q = _fold_text(q_clean)
+        like_fold = f"%{fold_q}%"
+        wanted = W.parse_query(q_clean)
+
         with self.pg.pool.connection() as conn:
-            place_rows = conn.execute(
-                """
-                SELECT p.id, p.name, p.kind, p.country
-                FROM verso_serve.places p
-                WHERE p.name ILIKE %s
-                ORDER BY similarity(p.name, %s) DESC, p.name
-                LIMIT 6
-                """,
-                (like, q),
-            ).fetchall()
-            if tsq:
-                work_rows = conn.execute(
-                    """
-                    SELECT w.id, w.title, w.artist, w.primary_place_name AS place
-                    FROM verso_serve.works w
-                    WHERE w.search_vec @@ to_tsquery('simple', %s) OR w.title ILIKE %s OR w.id = %s
-                    ORDER BY ts_rank(w.search_vec, to_tsquery('simple', %s)) DESC, w.title
-                    LIMIT 8
+            enriched = self._finder._enriched_ready(conn)
+            # 1. Exact collecting-point / inventory number matches
+            number_hits: list[dict[str, Any]] = []
+            if wanted["value"]:
+                n_clauses = ["n.norm = %s", "n.how <> 'link'"]
+                n_params: list[Any] = [wanted["value"]]
+                if wanted["kind"]:
+                    n_clauses.append("n.kind = %s")
+                    n_params.append(wanted["kind"])
+                nrows = conn.execute(
+                    f"""
+                    SELECT DISTINCT ON (r.id) r.id, r.title, r.artist, r.kind_label, r.picture_file,
+                           n.kind AS nkind, n.verbatim
+                    FROM verso_serve.numbers n
+                    JOIN verso_serve.records r ON r.id = n.record_id
+                    WHERE {' AND '.join(n_clauses)}
+                    LIMIT 5
                     """,
-                    (tsq, like, q, tsq),
+                    n_params,
+                ).fetchall()
+                for nr in nrows:
+                    number_hits.append({
+                        "id": nr["id"],
+                        "title": nr["title"] or nr["id"],
+                        "artist": nr["artist"] or None,
+                        "kind_label": nr["kind_label"] or "",
+                        "number_label": W.number_name(nr["nkind"]),
+                        "verbatim": nr["verbatim"] or "",
+                        "picture": nr["picture_file"] or None,
+                    })
+
+            # 2. Matching actors / dealers / collectors / wartime agencies (accent-folded)
+            if enriched:
+                actor_rows = conn.execute(
+                    """
+                    SELECT a.id, a.label, a.entity_kind AS kind, count(DISTINCT ep.event_id) AS claims
+                    FROM verso_serve.actors a
+                    LEFT JOIN verso_serve.event_parties ep ON ep.actor_id = a.id
+                    WHERE verso_serve.fold_text(a.label) LIKE %s
+                    GROUP BY a.id, a.label, a.entity_kind
+                    ORDER BY similarity(verso_serve.fold_text(a.label), %s) DESC, claims DESC, a.label
+                    LIMIT 5
+                    """,
+                    (like_fold, fold_q),
                 ).fetchall()
             else:
+                actor_rows = conn.execute(
+                    """
+                    SELECT a.id, a.label, a.entity_kind AS kind, count(DISTINCT ep.event_id) AS claims
+                    FROM verso_serve.actors a
+                    LEFT JOIN verso_serve.event_parties ep ON ep.actor_id = a.id
+                    WHERE a.label ILIKE %s
+                    GROUP BY a.id, a.label, a.entity_kind
+                    ORDER BY claims DESC, a.label
+                    LIMIT 5
+                    """,
+                    (f"%{q_clean}%",),
+                ).fetchall()
+            actors_out = [
+                {"id": r["id"], "label": r["label"], "kind": r["kind"] or "person", "claims": int(r["claims"])}
+                for r in actor_rows
+            ]
+
+            # 3. Matching places (accent-folded)
+            if enriched:
+                place_rows = conn.execute(
+                    """
+                    SELECT p.id, p.name, p.kind, p.country
+                    FROM verso_serve.places p
+                    WHERE verso_serve.fold_text(p.name) LIKE %s
+                    ORDER BY similarity(verso_serve.fold_text(p.name), %s) DESC, p.name
+                    LIMIT 5
+                    """,
+                    (like_fold, fold_q),
+                ).fetchall()
+            else:
+                place_rows = conn.execute(
+                    """
+                    SELECT p.id, p.name, p.kind, p.country
+                    FROM verso_serve.places p
+                    WHERE p.name ILIKE %s
+                    ORDER BY similarity(p.name, %s) DESC, p.name
+                    LIMIT 5
+                    """,
+                    (f"%{q_clean}%", q_clean),
+                ).fetchall()
+
+            # 4. Top works (strictly indexed GIN — zero full-scan ILIKE!)
+            richness = "(CASE WHEN w.has_image THEN 0.14 ELSE 0 END) + least(0.24, coalesce(array_length(w.source_kinds, 1), 1) * 0.06)"
+            if tsq:
+                work_rows = conn.execute(
+                    f"""
+                    SELECT w.id, w.title, w.artist, w.primary_place_name AS place, w.picture_file AS picture, w.kind_label
+                    FROM verso_serve.works w
+                    WHERE w.search_vec @@ to_tsquery('simple', %s) OR w.id = %s
+                    ORDER BY (ts_rank_cd(w.search_vec, to_tsquery('simple', %s), 32) + {richness}) DESC, w.id
+                    LIMIT 6
+                    """,
+                    (tsq, q_clean, tsq),
+                ).fetchall()
+            else:
+                work_rows = []
+            if not work_rows and enriched and len(fold_q) >= 4:
                 work_rows = conn.execute(
                     """
-                    SELECT w.id, w.title, w.artist, w.primary_place_name AS place
+                    SELECT w.id, w.title, w.artist, w.primary_place_name AS place, w.picture_file AS picture, w.kind_label
                     FROM verso_serve.works w
-                    WHERE w.title ILIKE %s OR w.id = %s
-                    ORDER BY w.title
-                    LIMIT 8
+                    WHERE verso_serve.fold_text(left(w.title, 200)) %% %s
+                       OR verso_serve.fold_text(left(w.artist, 200)) %% %s
+                    ORDER BY greatest(
+                        similarity(verso_serve.fold_text(left(w.title, 200)), %s),
+                        similarity(verso_serve.fold_text(left(w.artist, 200)), %s)
+                    ) DESC, w.has_image DESC, w.id
+                    LIMIT 6
                     """,
-                    (like, q),
+                    (fold_q, fold_q, fold_q, fold_q),
                 ).fetchall()
-        return {"places": [dict(r) for r in place_rows], "works": [dict(r) for r in work_rows]}
+
+        return {
+            "numbers": number_hits,
+            "actors": actors_out,
+            "places": [dict(r) for r in place_rows],
+            "works": [dict(r) for r in work_rows],
+        }
 
     def place(self, place_id: str, year: int, offset: int = 0, limit: int = 25) -> dict[str, Any] | None:
         with self.pg.pool.connection() as conn:

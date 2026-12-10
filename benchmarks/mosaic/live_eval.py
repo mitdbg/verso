@@ -401,9 +401,11 @@ def evaluate_openrouter_model(
             '  "claims": [{"text": string, "citations": [string]}],\n'
             '  "missing_evidence": [string]\n'
             "Rules:\n"
+            "- When retrieved_ids is non-empty, you MUST answer what those records show (set answer_status='supported' or 'partial_abstain', NOT blanket 'abstain'), cite at least one exact ID from retrieved_ids inside [brackets] in `narrative`, AND put every factual assertion with its exact IDs in `claims`.\n"
+            "- Put archive gaps or missing sources ONLY in `missing_evidence` (never put an uncited gap statement inside `claims` with `citations: []`).\n"
             "- Never invent citations not present in retrieved_ids.\n"
             "- Never use flat accusation words like 'perpetrator' or 'proves looting'.\n"
-            "- If retrieved_ids is empty or lacks the required archive (e.g. colonial ethnographic catalogues or Soviet Trophy Brigade / Russian museum inventories), set answer_status='abstain', explain clearly what archives are missing, and do NOT fabricate a count.\n\n"
+            "- If retrieved_ids is empty or lacks the required archive (e.g. colonial ethnographic catalogues or Soviet Trophy Brigade / Russian museum inventories), set answer_status='abstain', explain clearly what archives are missing in `missing_evidence` and `narrative`, and do NOT fabricate a count.\n\n"
             f"Question ({qid}): {meta['question']}\n"
             f"Evidence Packet:\n{json.dumps(pkt, ensure_ascii=False)[:3500]}\n"
         )
@@ -486,9 +488,11 @@ def evaluate_cli_llm(model_cli: str, evidence_packets: dict[str, Any]) -> dict[s
             '  "claims": [{"text": string, "citations": [string]}],\n'
             '  "missing_evidence": [string]\n'
             "Rules:\n"
+            "- When retrieved_ids is non-empty, you MUST answer what those records show (set answer_status='supported' or 'partial_abstain', NOT blanket 'abstain'), cite at least one exact ID from retrieved_ids inside [brackets] in `narrative`, AND put every factual assertion with its exact IDs in `claims`.\n"
+            "- Put archive gaps or missing sources ONLY in `missing_evidence` (never put an uncited gap statement inside `claims` with `citations: []`).\n"
             "- Never invent citations not present in retrieved_ids.\n"
             "- Never use flat accusation words like 'perpetrator' or 'proves looting'.\n"
-            "- If retrieved_ids is empty or lacks the required archive (e.g. colonial ethnographic catalogues or Soviet Trophy Brigade / Russian museum inventories), set answer_status='abstain', explain clearly what archives are missing, and do NOT fabricate a count.\n\n"
+            "- If retrieved_ids is empty or lacks the required archive (e.g. colonial ethnographic catalogues or Soviet Trophy Brigade / Russian museum inventories), set answer_status='abstain', explain clearly what archives are missing in `missing_evidence` and `narrative`, and do NOT fabricate a count.\n\n"
             f"Question ({qid}): {meta['question']}\n"
             f"Evidence Packet:\n{json.dumps(pkt, ensure_ascii=False)[:3500]}\n"
         )

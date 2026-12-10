@@ -14,6 +14,7 @@ import { countryCounts, FRAMEWORKS_PATH, licenceLine, linkedWorks, listPlaces, M
 import { fileUrl } from "./recordModel";
 import { EMPTY_REVIEW, REVIEW_PATH, reviewUrl } from "./reviewModel";
 import { GlobalTypeahead, PvHeader, RECORDS_HINT, type Section } from "./PvHeader";
+import { VisualSearchModal } from "./VisualSearchModal";
 import { NAV_EVENT, navigateTo } from "./router";
 import "./find.css";
 
@@ -45,6 +46,7 @@ export function StartPage() {
   const [plateIdx, setPlateIdx] = useState(0);
   const [typed, setTyped] = useState("");
   const [focused, setFocused] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const t = config.data ? totals(config.data) : null;
   const topSources = useMemo(() => {
     if (!config.data) return [];
@@ -70,9 +72,19 @@ export function StartPage() {
           >
             <SearchBox look="page" label="Search records" placeholder={`Search records: ${RECORDS_HINT}`} value={typed} onChange={setTyped} autoFocus
               onEnter={() => { setFocused(false); navigateTo(findUrl({ ...EMPTY_FIND, q: typed.trim() })); }}>
+              <button
+                type="button"
+                className="pv-btn"
+                title="Search by photograph"
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => { setFocused(false); setPhotoOpen(true); }}
+              >
+                Photo
+              </button>
               <button type="submit" className="pv-btn is-primary">Search</button>
             </SearchBox>
             {focused && <GlobalTypeahead value={typed} onSelect={() => setFocused(false)} anchor="page" />}
+            <VisualSearchModal open={photoOpen} onClose={() => setPhotoOpen(false)} />
           </div>
 
           <div className="pv-stage-examples">

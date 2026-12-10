@@ -669,15 +669,52 @@
 .pv-charter-release { margin-left: auto; color: var(--pv-muted); white-space: nowrap; }
 
 /* global typeahead dropdown */
-.pv-typeahead { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; background: var(--pv-surface); color: var(--pv-ink); border: 1px solid var(--pv-rule); border-radius: 2px; box-shadow: 0 12px 28px rgb(20 20 19 / 14%); overflow: hidden; max-height: 440px; overflow-y: auto; }
+.pv-typeahead { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; background: var(--pv-surface); color: var(--pv-ink); border: 1px solid var(--pv-rule); border-radius: 2px; box-shadow: 0 12px 28px rgb(20 20 19 / 14%); overflow: hidden; max-height: 460px; overflow-y: auto; }
 .pv-typeahead-group + .pv-typeahead-group { border-top: 1px solid var(--pv-line2); }
 .pv-typeahead-head { padding: 8px 12px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--pv-muted); }
 .pv-typeahead-item { display: flex; flex-direction: column; width: 100%; padding: 8px 12px; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
+.pv-typeahead-item.has-thumb { flex-direction: row; align-items: center; gap: 10px; }
+.pv-typeahead-thumb { width: 34px; height: 34px; object-fit: cover; background: var(--pv-fill2); border: 1px solid var(--pv-line); flex: none; }
+.pv-typeahead-copy { display: flex; flex-direction: column; min-width: 0; }
+.pv-typeahead-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pv-typeahead-badge { font-family: var(--pv-mono); font-size: 11px; padding: 1px 6px; background: var(--pv-fill); border: 1px solid var(--pv-line); color: var(--pv-accent); }
 .pv-typeahead-item:hover { background: var(--pv-tint); }
-.pv-typeahead-title { font-weight: 500; font-size: 13.5px; color: var(--pv-ink); }
-.pv-typeahead-meta { font-size: 12px; color: var(--pv-muted); }
+.pv-typeahead-title { font-weight: 500; font-size: 13.5px; color: var(--pv-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-typeahead-meta { font-size: 12px; color: var(--pv-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pv-typeahead-all { display: block; width: 100%; padding: 9px 12px; border: 0; border-top: 1px solid var(--pv-line); background: var(--pv-fill); color: var(--pv-link); font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
 .pv-typeahead-all:hover { background: var(--pv-tint); }
+
+/* header photo search button + fuzzy notice + reverse image search modal */
+.pv-photo-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; margin-right: 4px; border: 0; border-radius: 2px; background: transparent; color: var(--pv-muted); cursor: pointer; flex: none; }
+.pv-photo-icon-btn:hover { background: var(--pv-tint); color: var(--pv-ink); }
+.pv-fuzzy-note { margin: 0 var(--pv-gutter) 8px; padding: 6px 10px; font-size: 12.5px; color: var(--pv-soft); background: var(--pv-fill); border-left: 2px solid var(--pv-accent); }
+.pv-modal-backdrop { position: fixed; inset: 0; z-index: 70; background: rgb(17 17 19 / 52%); display: flex; align-items: center; justify-content: center; padding: 20px; color-scheme: light; font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--pv-ink); }
+.pv-modal { width: min(920px, 96vw); max-height: 88vh; background: #ffffff; border: 1px solid var(--pv-edge); border-radius: 2px; box-shadow: 0 22px 60px rgb(17 17 19 / 26%); display: flex; flex-direction: column; overflow: hidden; }
+.pv-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 22px 14px; border-bottom: 1px solid var(--pv-line); background: var(--pv-ground); }
+.pv-modal-head h2 { margin: 0 0 4px; font-family: var(--pv-serif); font-size: 22px; font-weight: 400; color: var(--pv-ink); }
+.pv-modal-body { padding: 18px 22px 24px; overflow-y: auto; flex: 1; }
+.pv-vis-drop { border: 1px dashed var(--pv-rule); background: var(--pv-fill); padding: 26px 20px; text-align: center; cursor: pointer; transition: border-color 120ms ease, background-color 120ms ease; }
+.pv-vis-drop:hover, .pv-vis-drop.is-drag { border-color: var(--pv-accent); background: var(--pv-tint); }
+.pv-vis-drop.has-preview { padding: 12px 14px; text-align: left; }
+.pv-vis-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--pv-soft); }
+.pv-vis-empty p { margin: 0; font-size: 14px; color: var(--pv-ink); }
+.pv-vis-empty small { font-size: 12.5px; color: var(--pv-muted); }
+.pv-vis-query-row { display: flex; align-items: center; gap: 14px; }
+.pv-vis-query-thumb { width: 64px; height: 64px; object-fit: contain; background: #ffffff; border: 1px solid var(--pv-line); flex: none; }
+.pv-vis-query-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pv-vis-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 10px; }
+.pv-vis-card { display: flex; flex-direction: column; border: 1px solid var(--pv-line); background: #ffffff; overflow: hidden; }
+.pv-vis-card.is-geom { border-color: var(--pv-accent); }
+.pv-vis-card-img-link, .pv-vis-card-img { display: flex; align-items: center; justify-content: center; height: 156px; background: var(--pv-fill2); overflow: hidden; }
+.pv-vis-card-img-link img { width: 100%; height: 100%; object-fit: contain; }
+.pv-vis-noimg { font-size: 12px; color: var(--pv-muted); }
+.pv-vis-card-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.pv-vis-badges { display: flex; gap: 5px; flex-wrap: wrap; }
+.pv-vis-badge { font-size: 11px; font-weight: 500; padding: 1px 6px; border: 1px solid var(--pv-line); background: var(--pv-fill); color: var(--pv-soft); }
+.pv-vis-badge.is-verified { background: #edf5f0; border-color: #b7d6c3; color: #1d5233; }
+.pv-vis-title { font-family: var(--pv-serif); font-size: 14.5px; color: var(--pv-ink); text-decoration: none; line-height: 1.3; }
+.pv-vis-title:hover { text-decoration: underline; }
+.pv-vis-actions { display: flex; gap: 12px; margin-top: auto; padding-top: 6px; font-size: 12.5px; }
 
 /* persistent Research Case drawer (rendered at root, fully self-contained light styling) */
 .pv-drawer-backdrop { position: fixed; inset: 0; z-index: 50; background: rgb(22 25 30 / 48%); display: flex; justify-content: flex-end; color-scheme: light; font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; line-height: 1.48; color: var(--pv-ink); }
