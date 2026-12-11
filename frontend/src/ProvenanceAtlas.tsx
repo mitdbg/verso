@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { ComparePage } from "./find/ComparePage";
 import { FindPage } from "./find/FindPage";
 import { RecordPage } from "./find/RecordPage";
+import { OcrQueuePage } from "./find/OcrQueuePage";
 import { ReviewPage } from "./find/ReviewPage";
 import { AskPage } from "./find/AskPage";
 import { NetworkPage } from "./find/NetworkPage";
@@ -89,7 +90,7 @@ export function ProvenanceAtlas() {
       view = <PvSourcesPage key="sources" />;
       break;
     case "ocr-queue":
-      view = <ReviewPage key="review-ocr" initialMode="ocr" />;
+      view = <OcrQueuePage key="ocr-queue" />;
       break;
     case "frameworks":
       view = <FrameworksPage key="frameworks" />;

@@ -11,6 +11,7 @@ import { openAuthModal, useAuth } from "./authStore";
 import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 import { imageSrc } from "./compareModel";
 import { fileUrl } from "./recordModel";
+import { DataSwitch } from "./parts";
 import { PvHeader } from "./PvHeader";
 import "./find.css";
 
@@ -316,7 +317,7 @@ export function OcrQueuePage({
         <div>
           <h1 className="pv-triage-h1">OCR Verification</h1>
           <p className="pv-sub">
-            Check extracted card fields against the original scan.
+            Check machine-transcribed archival index cards against the original scan.
             {summary && (
               <>
                 {" "}
@@ -327,11 +328,14 @@ export function OcrQueuePage({
             )}
           </p>
         </div>
-        {data?.enabled && (
-          <a className="pv-btn" href={ocrExportHref} download>
-            Export JSONL
-          </a>
-        )}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          {!embedded && <DataSwitch current="ocr" />}
+          {data?.enabled && (
+            <a className="pv-btn" href={ocrExportHref} download>
+              Export JSONL
+            </a>
+          )}
+        </div>
       </header>
 
       <div className="pv-filter-strip" role="tablist" aria-label="Transcription status">
@@ -724,7 +728,7 @@ export function OcrQueuePage({
   return (
     <div className="pv">
       <PvHeader
-        current="ocr"
+        current="sources"
         search={{
           q: localQ,
           what: "OCR cards",
@@ -736,7 +740,7 @@ export function OcrQueuePage({
           },
         }}
       />
-      <main className="pv-main">{content}</main>
+      <main className="pv-main pv-ocrq-page">{content}</main>
     </div>
   );
 }

@@ -367,7 +367,9 @@ def create_app(
         "openaccess-cdn.clevelandart.org",
         "images.metmuseum.org",
         "iip.smk.dk",
+        "iip-thumb.smk.dk",
         "upload.wikimedia.org",
+        "lh3.googleusercontent.com",
         "digi.ub.uni-heidelberg.de",
     })
     _ext_img_cache: dict[str, tuple[bytes, str]] = {}

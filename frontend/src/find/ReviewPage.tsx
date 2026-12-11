@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AtlasApiError, provenance, type Finding, type FindingDecision, type FindingImage, type FindingSide, type FindingsPage, type FindingsSummary, type MatchQueuePage, type TriageMyActivity } from "../api";
-import { fmt, works, type OcrQueueAnswer } from "../provenanceWorks";
+import { fmt } from "../provenanceWorks";
 import { useLoad } from "../useLoad";
 import { openAuthModal, useAuth } from "./authStore";
 import { compareUrl } from "./compareModel";
@@ -469,10 +469,14 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
     return () => { removeEventListener("popstate", sync); removeEventListener(NAV_EVENT, sync); };
   }, [initialMode]);
 
-  const mode: ReviewMode = state.mode || "findings";
+  // Default landing queue on /provenance/review: Candidate Matches (unless a specific finding check/id is requested)
+  const mode: ReviewMode = state.mode || (state.check || state.id ? "findings" : "matches");
+  const isMatchMode = mode === "matches" || mode === "visual" || mode === "candidates";
+  const matchKind: "all" | "visual_candidate" | "candidate_match" =
+    mode === "visual" ? "visual_candidate" : mode === "candidates" ? "candidate_match" : "all";
+
   const summary = useLoad<FindingsSummary>("review-summary", s => provenance.summary(s));
   const matchCounts = useLoad<MatchQueuePage>(`match-queue-counts|${activityNonce}`, s => provenance.matchQueue({ kind: "all", decision: "all", q: "", offset: 0, limit: 1 }, s));
-  const ocrCounts = useLoad<OcrQueueAnswer>(`triage-ocr-counts|${activityNonce}`, s => works.ocrQueue({ status: "unreviewed", q: "", offset: 0, limit: 1 }, s));
   const myActivity = useLoad<TriageMyActivity>(
     auth.authenticated ? `triage-my-activity|${auth.user?.id || ""}|${activityNonce}` : null,
     s => provenance.triageActivity(s),
@@ -496,18 +500,15 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
   const tabs = useMemo(() => tabsFor(checks, page?.by_check, state.check), [checks, page, state.check]);
 
   useEffect(() => {
-    const label =
-      mode === "visual"
-        ? "Image Matches"
-        : mode === "candidates"
-          ? "Record Matches"
-          : mode === "ocr"
-            ? "OCR Verification"
-            : mode === "activity"
-              ? "My Triage Activity"
-              : "Provenance Checks";
+    const label = isMatchMode
+      ? "Candidate Matches"
+      : mode === "ocr"
+        ? "OCR Verification"
+        : mode === "activity"
+          ? "My Triage Activity"
+          : "Provenance Flags";
     document.title = state.q ? `${state.q} · ${label} · Verso` : `${label} · Verso`;
-  }, [state.q, mode]);
+  }, [state.q, mode, isMatchMode]);
 
   useEffect(() => {
     if (mode === "findings" && !state.id && list.data?.items.length) go({ id: list.data.items[0].id }, false);
@@ -529,51 +530,52 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
 
   const onMatchSelect = useCallback((id: string) => go({ id }, false), [go]);
   const onMatchPage = useCallback((p: number) => go({ page: p, id: "" }), [go]);
+  const onMatchKindChange = useCallback((next: "all" | "visual_candidate" | "candidate_match") => {
+    go({
+      mode: next === "visual_candidate" ? "visual" : next === "candidate_match" ? "candidates" : "matches",
+      id: "",
+      page: 1,
+    });
+  }, [go]);
   const bumpActivity = useCallback(() => setActivityNonce(n => n + 1), []);
 
   const visCount = matchCounts.data?.counts_by_kind?.visual_candidate ?? 0;
   const candCount = matchCounts.data?.counts_by_kind?.candidate_match ?? 0;
-  const ocrTotal = ocrCounts.data?.summary?.unreviewed ?? ocrCounts.data?.total;
+  const totalMatches = visCount + candCount;
   const myTotal = myActivity.data?.counts?.total ?? 0;
   const activeCheckObj = state.check ? checks.find(c => c.slug === state.check) : undefined;
-  const activeCheckLabel = activeCheckObj ? fullLabel(activeCheckObj.slug, activeCheckObj.name) : "All Provenance Checks";
+  const activeCheckLabel = activeCheckObj ? fullLabel(activeCheckObj.slug, activeCheckObj.name) : "Provenance Flags";
 
-  const stageTitle = mode === "visual"
-    ? "Image Matches"
-    : mode === "candidates"
-      ? "Record Matches"
-      : mode === "activity"
-        ? "My Triage Activity"
-        : activeCheckLabel;
-  const stageLine = mode === "visual"
-    ? "Cross-museum and archival photo matches ranked by visual geometry. Review before linking."
-    : mode === "candidates"
-      ? "Records in different archives that may describe the same work — forced sales, museum holdings, and dealer ledgers."
-      : mode === "activity"
-        ? auth.authenticated && auth.user
-          ? `Determinations recorded under ${auth.user.display_name} (${auth.user.email}).`
-          : "Sign in to view your recorded determinations."
-        : summary.error ? "Couldn’t load totals." : !summary.data || !page ? "Loading…"
-          : `${countOf(total, summary.data.findings, "record", "records", answeredQ.current)}${!answeredQ.current && !state.check ? ` across ${fmt(checks.length)} checks` : ""}`;
+  const stageTitle = isMatchMode
+    ? "Candidate Matches"
+    : mode === "activity"
+      ? "My Triage Activity"
+      : activeCheckLabel;
+  const stageLine = isMatchMode
+    ? "Records in different archives that may show or describe the same artwork. Confirm or dismiss before adding to a Workspace."
+    : mode === "activity"
+      ? auth.authenticated && auth.user
+        ? `Determinations recorded under ${auth.user.display_name} (${auth.user.email}).`
+        : "Sign in to view your recorded determinations."
+      : summary.error ? "Couldn’t load totals." : !summary.data || !page ? "Loading…"
+        : `${countOf(total, summary.data.findings, "flagged work", "flagged works", answeredQ.current)} — 1933–1945 ownership gaps, wartime transfers, and archive discrepancies.`;
 
-  const pickerValue = mode === "visual" ? "visual" : mode === "candidates" ? "candidates" : mode === "ocr" ? "ocr" : mode === "activity" ? "activity" : `check:${state.check}`;
+  const pickerValue = isMatchMode ? "matches" : mode === "ocr" ? "ocr" : mode === "activity" ? "activity" : "findings";
   const onPickQueue = (val: string) => {
     setNarrowFindingOpen(false);
-    if (val === "visual" || val === "candidates" || val === "ocr" || val === "activity") {
+    if (val === "matches" || val === "findings" || val === "activity" || val === "ocr") {
       go({ mode: val, check: "", q: "", id: "", page: 1 });
-    } else if (val.startsWith("check:")) {
-      go({ mode: "findings", check: val.slice(6), id: "", page: 1 });
     }
   };
 
   const activeFindingIdx = items.findIndex(i => i.id === state.id);
-  const searchWhat = mode === "ocr" ? "OCR cards" : mode === "findings" ? "provenance checks" : "correspondences";
+  const searchWhat = mode === "ocr" ? "OCR cards" : mode === "findings" ? "provenance flags" : "candidate matches";
   const byDec = page?.by_decision;
 
   return (
     <div className="pv">
       <PvHeader
-        current={mode === "ocr" ? "ocr" : "review"}
+        current={mode === "ocr" ? "sources" : "review"}
         search={{
           q: state.q,
           what: searchWhat,
@@ -604,7 +606,7 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
               </>
             ) : (
               <div className="pv-triage-guest-note">
-                <p>Browsing openly. Sign in to record determinations and track your review log.</p>
+                <p>Browsing openly. Sign in to record determinations and save leads to a Workspace.</p>
                 <button
                   type="button"
                   className="pv-btn pv-btn-sm"
@@ -617,62 +619,33 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
           </div>
 
           <div className="pv-triage-group">
-            <p className="pv-triage-label">Matches</p>
+            <p className="pv-triage-label">Triage Queues</p>
             <a
-              href={reviewUrl({ ...EMPTY_REVIEW, mode: "visual" })}
-              className={`pv-triage-item${mode === "visual" ? " is-on" : ""}`}
-              aria-current={mode === "visual" ? "page" : undefined}
-              onClick={e => { e.preventDefault(); go({ mode: "visual", check: "", q: "", id: "", page: 1 }); }}
+              href={reviewUrl({ ...EMPTY_REVIEW, mode: "matches" })}
+              className={`pv-triage-item${isMatchMode ? " is-on" : ""}`}
+              aria-current={isMatchMode ? "page" : undefined}
+              onClick={e => { e.preventDefault(); setNarrowFindingOpen(false); go({ mode: "matches", check: "", q: "", id: "", page: 1 }); }}
             >
-              <span>Image Matches</span>
-              <b>{fmt(visCount)}</b>
+              <span>Candidate Matches</span>
+              <b>{fmt(totalMatches)}</b>
             </a>
-            <a
-              href={reviewUrl({ ...EMPTY_REVIEW, mode: "candidates" })}
-              className={`pv-triage-item${mode === "candidates" ? " is-on" : ""}`}
-              aria-current={mode === "candidates" ? "page" : undefined}
-              onClick={e => { e.preventDefault(); go({ mode: "candidates", check: "", q: "", id: "", page: 1 }); }}
-            >
-              <span>Record Matches</span>
-              <b>{fmt(candCount)}</b>
-            </a>
-          </div>
-
-          <div className="pv-triage-group">
-            <p className="pv-triage-label">Provenance Checks</p>
+            <p className="pv-triage-hint">Same-work visual &amp; archive leads</p>
             <a
               href={reviewUrl({ ...EMPTY_REVIEW, mode: "findings" })}
-              className={`pv-triage-item${mode === "findings" && !state.check ? " is-on" : ""}`}
-              aria-current={mode === "findings" && !state.check ? "page" : undefined}
+              className={`pv-triage-item${mode === "findings" ? " is-on" : ""}`}
+              aria-current={mode === "findings" ? "page" : undefined}
               onClick={e => { e.preventDefault(); setNarrowFindingOpen(false); go({ mode: "findings", check: "", id: "", page: 1 }); }}
             >
-              <span>All Checks</span>
-              {summary.data && <b>{fmt(page?.matched ?? summary.data.findings)}</b>}
+              <span>Provenance Flags</span>
+              {summary.data && <b>{fmt(summary.data.findings)}</b>}
             </a>
-            {tabs.map(t => (
-              <a
-                key={t.slug}
-                href={reviewUrl({ ...EMPTY_REVIEW, mode: "findings", q: state.q, check: t.slug })}
-                className={`pv-triage-item is-sub${mode === "findings" && state.check === t.slug ? " is-on" : ""}`}
-                aria-current={mode === "findings" && state.check === t.slug ? "page" : undefined}
-                onClick={e => { e.preventDefault(); setNarrowFindingOpen(false); go({ mode: "findings", check: t.slug, id: "", page: 1 }); }}
-              >
-                <span>{shortLabel(t.slug, t.name)}</span>
-                <b>{fmt(t.count)}</b>
-              </a>
-            ))}
+            <p className="pv-triage-hint">1933–1945 gaps &amp; record conflicts</p>
           </div>
 
-          <div className="pv-triage-group">
-            <p className="pv-triage-label">Archival Scans</p>
-            <a
-              href={reviewUrl({ ...EMPTY_REVIEW, mode: "ocr" })}
-              className={`pv-triage-item${mode === "ocr" ? " is-on" : ""}`}
-              aria-current={mode === "ocr" ? "page" : undefined}
-              onClick={e => { e.preventDefault(); go({ mode: "ocr", check: "", q: "", id: "", page: 1 }); }}
-            >
-              <span>OCR Verification</span>
-              {ocrTotal !== undefined && <b>{fmt(ocrTotal)}</b>}
+          <div className="pv-triage-group pv-triage-foot-note">
+            <p className="pv-triage-label">Data QA</p>
+            <a href="/provenance/ocr-queue" className="pv-triage-utility-link">
+              Proofread OCR index cards →
             </a>
           </div>
         </aside>
@@ -687,26 +660,11 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
                 onChange={e => onPickQueue(e.target.value)}
                 aria-label="Select curatorial queue"
               >
+                <option value="matches">Candidate Matches ({fmt(totalMatches)})</option>
+                <option value="findings">Provenance Flags ({fmt(summary.data?.findings ?? 0)})</option>
                 {auth.authenticated && (
-                  <optgroup label="Your Desk">
-                    <option value="activity">My Activity ({fmt(myTotal)})</option>
-                  </optgroup>
+                  <option value="activity">My Activity ({fmt(myTotal)})</option>
                 )}
-                <optgroup label="Matches">
-                  <option value="visual">Image Matches ({fmt(visCount)})</option>
-                  <option value="candidates">Record Matches ({fmt(candCount)})</option>
-                </optgroup>
-                <optgroup label="Provenance Checks">
-                  <option value="check:">All Checks ({fmt(page?.matched ?? summary.data?.findings ?? 0)})</option>
-                  {tabs.map(t => (
-                    <option key={t.slug} value={`check:${t.slug}`}>
-                      {shortLabel(t.slug, t.name)} ({fmt(t.count)})
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Archival Scans">
-                  <option value="ocr">OCR Verification ({ocrTotal !== undefined ? fmt(ocrTotal) : "…"})</option>
-                </optgroup>
               </select>
             </label>
           </div>
@@ -728,60 +686,81 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
                   loading={myActivity.loading}
                   onJump={next => go(next)}
                 />
-              ) : mode === "visual" || mode === "candidates" ? (
+              ) : isMatchMode ? (
                 <MatchQueueView
-                  key={mode}
-                  kind={mode === "visual" ? "visual_candidate" : "candidate_match"}
+                  kind={matchKind}
                   q={state.q}
                   selectedId={state.id}
                   page={state.page}
                   onSelect={onMatchSelect}
                   onPage={onMatchPage}
+                  onKindChange={onMatchKindChange}
                   onReviewed={bumpActivity}
                 />
               ) : (
                 <>
-                  <div className="pv-filter-strip" role="tablist" aria-label="Filter provenance checks by triage status">
-                    {FINDING_STATUS_TABS.map(tab => {
-                      const cnt =
-                        tab.key === "all"
-                          ? (byDec ? byDec.unreviewed + byDec.confirmed + byDec.needs_research + byDec.not_applicable : total)
-                          : (byDec?.[tab.key] ?? 0);
-                      return (
+                  <div className="pv-triage-controls-row">
+                    <label className="pv-flag-select-wrap">
+                      <span>Flag type</span>
+                      <select
+                        className="pv-flag-select"
+                        value={state.check}
+                        onChange={e => {
+                          setNarrowFindingOpen(false);
+                          go({ mode: "findings", check: e.target.value, id: "", page: 1 });
+                        }}
+                      >
+                        <option value="">All provenance flags ({fmt(page?.matched ?? summary.data?.findings ?? 0)})</option>
+                        {tabs.map(t => (
+                          <option key={t.slug} value={t.slug}>
+                            {shortLabel(t.slug, t.name)} ({fmt(t.count)})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <div className="pv-filter-strip pv-filter-strip-inline" role="tablist" aria-label="Filter provenance flags by triage status">
+                      {FINDING_STATUS_TABS.map(tab => {
+                        const cnt =
+                          tab.key === "all"
+                            ? (byDec ? byDec.unreviewed + byDec.confirmed + byDec.needs_research + byDec.not_applicable : total)
+                            : (byDec?.[tab.key] ?? 0);
+                        return (
+                          <button
+                            key={tab.key}
+                            type="button"
+                            role="tab"
+                            aria-selected={findingStatus === tab.key && !findingMine}
+                            className={`pv-filter-tab${findingStatus === tab.key && !findingMine ? " is-on" : ""}`}
+                            onClick={() => {
+                              setFindingStatus(tab.key);
+                              setFindingMine(false);
+                              setNarrowFindingOpen(false);
+                              go({ page: 1, id: "" });
+                            }}
+                          >
+                            <span>{tab.label}</span>
+                            {byDec && <em>{fmt(cnt)}</em>}
+                          </button>
+                        );
+                      })}
+                      {auth.authenticated && (
                         <button
-                          key={tab.key}
                           type="button"
                           role="tab"
-                          aria-selected={findingStatus === tab.key && !findingMine}
-                          className={`pv-filter-tab${findingStatus === tab.key && !findingMine ? " is-on" : ""}`}
+                          aria-selected={findingMine}
+                          className={`pv-filter-tab${findingMine ? " is-on" : ""}`}
                           onClick={() => {
-                            setFindingStatus(tab.key);
-                            setFindingMine(false);
+                            setFindingMine(v => !v);
+                            setFindingStatus("all");
                             setNarrowFindingOpen(false);
                             go({ page: 1, id: "" });
                           }}
                         >
-                          <span>{tab.label}</span>
-                          {byDec && <em>{fmt(cnt)}</em>}
+                          <span>My reviews</span>
                         </button>
-                      );
-                    })}
-                    {auth.authenticated && (
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={findingMine}
-                        className={`pv-filter-tab${findingMine ? " is-on" : ""}`}
-                        onClick={() => {
-                          setFindingMine(v => !v);
-                          setFindingStatus("all");
-                          setNarrowFindingOpen(false);
-                          go({ page: 1, id: "" });
-                        }}
-                      >
-                        <span>My reviews</span>
-                      </button>
-                    )}
+                      )}
+                    </div>
                   </div>
 
                   <div className={`pv-split${narrowFindingOpen ? " is-detail" : ""}`}>

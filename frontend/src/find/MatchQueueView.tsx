@@ -24,7 +24,14 @@ const DECISION_TABS: { key: "all" | MatchDecision; label: string }[] = [
   { key: "rejected", label: "Dismissed" },
 ];
 
-const PAIR_FILTERS_BY_KIND: Record<MatchKind, { key: string; label: string }[]> = {
+const PAIR_FILTERS_BY_KIND: Record<"all" | MatchKind, { key: string; label: string }[]> = {
+  all: [
+    { key: "all", label: "All pairs" },
+    { key: "cross_museum", label: "Museum ↔ Wartime" },
+    { key: "auction_lot", label: "Auction ↔ Archive" },
+    { key: "dealer_museum", label: "Dealer ↔ Museum" },
+    { key: "wartime_wikidata", label: "Photo ↔ Wikidata" },
+  ],
   visual_candidate: [
     { key: "all", label: "All pairs" },
     { key: "cross_museum", label: "Museum ↔ Wartime" },
@@ -277,7 +284,7 @@ function Plate({
         <span className="pv-plate-label">{plateLabel}</span>
         <span className="pv-plate-kind">{side.kind_label || side.kind}</span>
       </header>
-      {imgSrc && (
+      {imgSrc ? (
         <figure className="pv-plate-mat">
           <button
             type="button"
@@ -288,6 +295,11 @@ function Plate({
             <img src={imgSrc} alt={side.title} loading="lazy" />
           </button>
         </figure>
+      ) : (
+        <div className="pv-plate-text-only">
+          <span>Archival text record</span>
+          <small>No image scan in source registry</small>
+        </div>
       )}
       <div className="pv-plate-caption">
         <h3 className="pv-plate-title">
@@ -333,14 +345,16 @@ export function MatchQueueView({
   page,
   onSelect,
   onPage,
+  onKindChange,
   onReviewed,
 }: {
-  kind: MatchKind;
+  kind: "all" | MatchKind;
   q: string;
   selectedId: string;
   page: number;
   onSelect: (id: string) => void;
   onPage: (page: number) => void;
+  onKindChange?: (next: "all" | MatchKind) => void;
   onReviewed?: () => void;
 }) {
   const auth = useAuth();
@@ -488,7 +502,9 @@ export function MatchQueueView({
 
   const decCounts = data?.counts_by_decision;
   const pairCounts = data?.counts_by_pair;
-  const totalForKind = data ? (data.counts_by_kind[kind] ?? total) : 0;
+  const visCount = data?.counts_by_kind?.visual_candidate ?? 0;
+  const candCount = data?.counts_by_kind?.candidate_match ?? 0;
+  const totalForKind = kind === "all" ? visCount + candCount : (data?.counts_by_kind?.[kind] ?? total);
   const pinnedA = active ? caseItems.some(i => i.key === active.a.id || i.ids.includes(active.a.id)) : false;
   const hasPlates = !!(active && (plateImgSrc(active.a) || plateImgSrc(active.b)));
   const pairOptions = PAIR_FILTERS_BY_KIND[kind];
@@ -496,44 +512,87 @@ export function MatchQueueView({
 
   return (
     <>
-      <div className="pv-filter-strip" role="tablist" aria-label="Filter by status">
-        {DECISION_TABS.map(tab => {
-          const cnt = tab.key === "all" ? totalForKind : (decCounts?.[tab.key] ?? 0);
-          return (
+      <div className="pv-triage-controls-row">
+        {onKindChange && (
+          <div className="pv-seg pv-seg-words" role="group" aria-label="Match signal type">
             <button
-              key={tab.key}
+              type="button"
+              className={kind === "all" ? "is-on" : undefined}
+              aria-pressed={kind === "all"}
+              onClick={() => {
+                setPairFilter("all");
+                setNarrowDetailOpen(false);
+                onKindChange("all");
+              }}
+            >
+              All <em>{fmt(visCount + candCount)}</em>
+            </button>
+            <button
+              type="button"
+              className={kind === "visual_candidate" ? "is-on" : undefined}
+              aria-pressed={kind === "visual_candidate"}
+              onClick={() => {
+                setPairFilter("all");
+                setNarrowDetailOpen(false);
+                onKindChange("visual_candidate");
+              }}
+            >
+              Visual <em>{fmt(visCount)}</em>
+            </button>
+            <button
+              type="button"
+              className={kind === "candidate_match" ? "is-on" : undefined}
+              aria-pressed={kind === "candidate_match"}
+              onClick={() => {
+                setPairFilter("all");
+                setNarrowDetailOpen(false);
+                onKindChange("candidate_match");
+              }}
+            >
+              Text <em>{fmt(candCount)}</em>
+            </button>
+          </div>
+        )}
+
+        <div className="pv-filter-strip pv-filter-strip-inline" role="tablist" aria-label="Filter by status">
+          {DECISION_TABS.map(tab => {
+            const cnt = tab.key === "all" ? totalForKind : (decCounts?.[tab.key] ?? 0);
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={decisionFilter === tab.key && !mineOnly}
+                className={`pv-filter-tab${decisionFilter === tab.key && !mineOnly ? " is-on" : ""}`}
+                onClick={() => {
+                  setDecisionFilter(tab.key);
+                  setMineOnly(false);
+                  setNarrowDetailOpen(false);
+                  onPage(1);
+                }}
+              >
+                <span>{tab.label}</span>
+                <em>{fmt(cnt)}</em>
+              </button>
+            );
+          })}
+          {auth.authenticated && (
+            <button
               type="button"
               role="tab"
-              aria-selected={decisionFilter === tab.key && !mineOnly}
-              className={`pv-filter-tab${decisionFilter === tab.key && !mineOnly ? " is-on" : ""}`}
+              aria-selected={mineOnly}
+              className={`pv-filter-tab${mineOnly ? " is-on" : ""}`}
               onClick={() => {
-                setDecisionFilter(tab.key);
-                setMineOnly(false);
+                setMineOnly(v => !v);
+                setDecisionFilter("all");
                 setNarrowDetailOpen(false);
                 onPage(1);
               }}
             >
-              <span>{tab.label}</span>
-              <em>{fmt(cnt)}</em>
+              <span>My reviews</span>
             </button>
-          );
-        })}
-        {auth.authenticated && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mineOnly}
-            className={`pv-filter-tab${mineOnly ? " is-on" : ""}`}
-            onClick={() => {
-              setMineOnly(v => !v);
-              setDecisionFilter("all");
-              setNarrowDetailOpen(false);
-              onPage(1);
-            }}
-          >
-            <span>My reviews</span>
-          </button>
-        )}
+          )}
+        </div>
       </div>
 
       <div className="pv-pair-strip" role="group" aria-label="Filter by archive pair">
