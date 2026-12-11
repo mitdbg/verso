@@ -878,7 +878,7 @@ def query_actor_dossier_pg(pool: Any, actor_id: str, *, limit: int = 80) -> dict
         auth_rows = conn.execute(
             """
             SELECT al.scheme, al.external_id, al.basis, al.evidence_uri, al.review_state, al.explanation,
-                   a.pref_label, a.uri, a.note
+                   a.preferred_label, a.canonical_uri, a.rights
             FROM verso_serve.authority_links al
             LEFT JOIN verso_serve.authorities a
               ON a.scheme = al.scheme AND a.external_id = al.external_id
@@ -891,11 +891,11 @@ def query_actor_dossier_pg(pool: Any, actor_id: str, *, limit: int = 80) -> dict
             {
                 "scheme": str(r["scheme"]),
                 "external_id": str(r["external_id"]),
-                "label": str(r["pref_label"] or r["external_id"]),
-                "uri": str(r["uri"] or r["evidence_uri"] or ""),
+                "label": str(r["preferred_label"] or r["external_id"]),
+                "uri": str(r["canonical_uri"] or r["evidence_uri"] or ""),
                 "basis": str(r["basis"] or ""),
                 "review_state": str(r["review_state"] or "verified"),
-                "explanation": str(r["explanation"] or r["note"] or ""),
+                "explanation": str(r["explanation"] or ""),
             }
             for r in auth_rows
         ]
@@ -1180,21 +1180,19 @@ def resolve_actor_citations_pg(pool: Any, missing_ids: list[str]) -> dict[str, d
         lookup_ids = list(dict.fromkeys(rem + [f"provrec:{m}" for m in rem if not m.startswith("provrec:")]))
         node_rows = conn.execute(
             f"""
-            SELECT DISTINCT ON (id) id, label, attrs
+            SELECT DISTINCT ON (node_id) node_id, attrs
             FROM public.{ntbl}
-            WHERE deleted = FALSE AND id = ANY(%s)
+            WHERE deleted = FALSE AND node_id = ANY(%s)
             """,
             (lookup_ids,),
         ).fetchall()
-        by_node = {str(r["id"]): r for r in node_rows}
+        by_node = {str(r["node_id"]): r for r in node_rows}
         for orig in rem:
             nr = by_node.get(orig) or by_node.get(f"provrec:{orig}")
             if not nr:
                 continue
-            raw_lbl = str(nr["label"] or "").strip()
             attrs = nr["attrs"] if isinstance(nr["attrs"], dict) else {}
-            if not raw_lbl:
-                raw_lbl = str(attrs.get("title") or attrs.get("name") or "").strip()
+            raw_lbl = str(attrs.get("title") or attrs.get("name") or attrs.get("label") or "").strip()
             if not raw_lbl:
                 continue
             # Try exact actor match first, then flipped "Last, First" <-> "First Last"
