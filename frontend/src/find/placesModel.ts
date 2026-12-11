@@ -17,6 +17,7 @@ export { NETWORK_PATH };
 const trim = (pathname: string) => pathname.replace(/\/+$/, "") || "/";
 export const placeUrl = (id: string) => `/provenance/place/${encodeURIComponent(id)}`;
 export const actorUrl = (id: string) => `/provenance/actor/${id.split("/").map(encodeURIComponent).join("/")}`;
+export const briefUrl = (slug: string) => `/provenance/brief/${encodeURIComponent(slug)}`;
 /** The place a place address names, or "". */
 export function placeId(pathname: string): string {
   const m = /^\/provenance\/place\/([^/]+)\/?$/.exec(pathname);
@@ -29,6 +30,12 @@ export function actorId(pathname: string): string {
   if (!m) return "";
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
+/** The shared brief slug from `/provenance/brief/<slug>`, or "". */
+export function briefSlug(pathname: string): string {
+  const m = /^\/provenance\/brief\/([^/]+)\/?$/.exec(pathname);
+  if (!m) return "";
+  try { return decodeURIComponent(m[1]); } catch { return m[1]; }
+}
 
 /** The work id from a legacy `/provenance/work/<id>` address, or "". */
 export function legacyWorkId(pathname: string): string {
@@ -37,7 +44,7 @@ export function legacyWorkId(pathname: string): string {
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
 
-export type Page = "start" | "find" | "compare" | "file" | "review" | "ask" | "network" | "places" | "place" | "actor" | "sources" | "ocr-queue" | "frameworks" | "map";
+export type Page = "start" | "find" | "compare" | "file" | "review" | "ask" | "network" | "places" | "place" | "actor" | "brief" | "sources" | "ocr-queue" | "frameworks" | "map";
 /** Unified Verso router: every address opens in the single Verso workbench layout. */
 export function pageOf(pathname: string): Page {
   const p = trim(pathname);
@@ -51,6 +58,7 @@ export function pageOf(pathname: string): Page {
   if (p === PLACES_PATH) return "places";
   if (placeId(p)) return "place";
   if (actorId(p)) return "actor";
+  if (briefSlug(p)) return "brief";
   if (p === SOURCES_PATH) return "sources";
   if (p === OCR_QUEUE_PATH) return "ocr-queue";
   if (p === FRAMEWORKS_PATH) return "frameworks";

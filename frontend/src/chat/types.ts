@@ -126,8 +126,10 @@ export const DEFAULT_LIMITS: AskLimits = { question_chars: 2000, history_turns: 
 
 export interface ChatConfig {
   generation: string; enabled: boolean; reason: string | null; model: string; reasoning_effort: string | null;
-  /** open: no access code is used; required: the reader must give one; granted: this browser has. */
-  access?: "open" | "required" | "granted";
+  /** open: no access code is used; required: the reader must give one; granted: this browser has; login_required: user account required. */
+  access?: "open" | "required" | "granted" | "login_required";
+  auth_required?: boolean;
+  authenticated?: boolean;
   /** Set up but not answering for now (the model has no credit, or the operator paused it), and why. */
   available?: boolean; unavailable_reason?: string | null;
   limits?: Partial<AskLimits>;

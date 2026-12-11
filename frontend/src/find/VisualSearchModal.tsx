@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { fmt, works, type VisualSearchAnswer } from "../provenanceWorks";
 import { fileUrl } from "./recordModel";
+import { openAuthModal, useAuth } from "./authStore";
 import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 
 const imageUrl = (file: string) => `/api/atlas/provenance/images/${encodeURIComponent(file)}`;
@@ -34,6 +35,8 @@ export function VisualSearchModal({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VisualSearchAnswer | null>(null);
   const { items: caseItems } = useCaseStore();
+  const auth = useAuth();
+  const uploadNeedsLogin = !seedRecord && auth.aiRequiresLogin && !auth.authenticated;
 
   useEffect(() => {
     if (!open) return;
@@ -127,6 +130,22 @@ export function VisualSearchModal({
         </div>
 
         <div className="pv-modal-body">
+          {uploadNeedsLogin ? (
+            <div className="pv-vis-login-gate">
+              <h3>Sign in to search by uploaded photograph</h3>
+              <p className="pv-meta">
+                Uploading a custom photograph runs DINOv2 multi-vector AI encoding on the server and requires a free Verso account.
+                Browsing precomputed visually similar photographs on any record dossier remains open without signing in.
+              </p>
+              <button
+                type="button"
+                className="pv-btn is-primary"
+                onClick={() => openAuthModal("Sign in with a free Verso account to upload a photograph for AI visual search.")}
+              >
+                Sign in or create account
+              </button>
+            </div>
+          ) : (
           <div
             className={`pv-vis-drop${dragging ? " is-drag" : ""}${previewUrl ? " has-preview" : ""}`}
             onDragOver={e => { e.preventDefault(); setDragging(true); }}
@@ -171,6 +190,7 @@ export function VisualSearchModal({
               </div>
             )}
           </div>
+          )}
 
           {error && <p className="pv-problem" role="alert" style={{ marginTop: 12 }}>{error}</p>}
 
@@ -198,6 +218,8 @@ export function VisualSearchModal({
                       <a href={fileUrl(it.record_id)} className="pv-vis-card-img-link" onClick={onClose}>
                         {it.picture_file ? (
                           <img src={imageUrl(it.picture_file)} alt={it.title} loading="lazy" />
+                        ) : it.image_url ? (
+                          <img src={it.image_url} alt={it.title} loading="lazy" referrerPolicy="no-referrer" />
                         ) : (
                           <span className="pv-vis-noimg">No open image</span>
                         )}

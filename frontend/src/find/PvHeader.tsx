@@ -12,6 +12,7 @@ import { actorUrl, placeUrl } from "./placesModel";
 import { fileUrl } from "./recordModel";
 import { navigateTo } from "./router";
 import { toggleCaseDrawer, useCaseStore } from "./caseStore";
+import { logout, openAuthModal, useAuth } from "./authStore";
 import { VisualSearchModal } from "./VisualSearchModal";
 
 const thumbUrl = (file: string) => `/api/atlas/provenance/images/${encodeURIComponent(file)}`;
@@ -187,7 +188,9 @@ export function PvHeader({ search, noSearch, onFind, current = "find" }: {
   const box = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [accountMenu, setAccountMenu] = useState(false);
   const { items: caseItems } = useCaseStore();
+  const auth = useAuth();
 
   useEffect(() => {
     const slash = (e: KeyboardEvent) => {
@@ -297,6 +300,57 @@ export function PvHeader({ search, noSearch, onFind, current = "find" }: {
         <span>Case</span>
         {caseItems.length > 0 && <b>{caseItems.length}</b>}
       </button>
+      {auth.authenticated && auth.user ? (
+        <div
+          className="pv-account-wrap"
+          onBlur={e => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAccountMenu(false);
+          }}
+        >
+          <button
+            type="button"
+            className="pv-account-trigger"
+            aria-expanded={accountMenu}
+            aria-haspopup="menu"
+            onClick={() => setAccountMenu(o => !o)}
+          >
+            <span className="pv-account-avatar" aria-hidden="true">
+              {(auth.user.display_name || auth.user.email || "U").slice(0, 1).toUpperCase()}
+            </span>
+            <span className="pv-account-name">{auth.user.display_name || auth.user.email}</span>
+          </button>
+          {accountMenu && (
+            <div className="pv-account-menu" role="menu">
+              <div className="pv-account-head">
+                <strong>{auth.user.display_name}</strong>
+                <small>{auth.user.email}</small>
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => { setAccountMenu(false); toggleCaseDrawer(); }}
+              >
+                Workspaces &amp; briefs
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => { setAccountMenu(false); void logout(); }}
+              >
+                Sign out
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="pv-signin-trigger"
+          onClick={() => openAuthModal()}
+        >
+          Sign in
+        </button>
+      )}
       </header>
       <VisualSearchModal open={photoOpen} onClose={() => setPhotoOpen(false)} />
     </>

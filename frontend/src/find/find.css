@@ -3095,3 +3095,393 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Optional Accounts (Header Pill + Auth Modal) ─────────────────────────── */
+.pv-signin-trigger,
+.pv-account-trigger {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.92);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.pv-signin-trigger:hover,
+.pv-account-trigger:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.pv-account-wrap {
+  position: relative;
+  flex: none;
+}
+.pv-account-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--pv-gold);
+  color: #161514;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.pv-account-name {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pv-account-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  min-width: 210px;
+  padding: 6px;
+  background: var(--pv-surface);
+  color: var(--pv-ink);
+  border: 1px solid var(--pv-rule);
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgba(20, 18, 16, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pv-account-head {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--pv-line2);
+  margin-bottom: 4px;
+}
+.pv-account-head strong {
+  display: block;
+  font-size: 13px;
+  color: var(--pv-ink);
+}
+.pv-account-head small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--pv-muted);
+  word-break: break-all;
+}
+.pv-account-menu button {
+  border: 0;
+  background: transparent;
+  color: var(--pv-ink);
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pv-account-menu button:hover {
+  background: var(--pv-fill);
+}
+
+.pv-auth-modal {
+  max-width: 440px;
+  width: calc(100vw - 32px);
+}
+.pv-auth-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pv-oauth-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pv-oauth-btn {
+  justify-content: center;
+  text-align: center;
+  padding: 9px 14px;
+  font-weight: 500;
+}
+.pv-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--pv-muted);
+}
+.pv-auth-divider::before,
+.pv-auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--pv-line);
+}
+.pv-auth-tabs {
+  align-self: flex-start;
+}
+.pv-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.pv-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--pv-soft);
+}
+.pv-auth-field input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--pv-rule);
+  border-radius: 4px;
+  background: var(--pv-surface);
+  color: var(--pv-ink);
+  font: inherit;
+  font-size: 14px;
+}
+.pv-auth-field input:focus {
+  outline: 2px solid var(--pv-accent);
+  outline-offset: 1px;
+}
+.pv-auth-submit {
+  margin-top: 4px;
+  justify-content: center;
+}
+.pv-auth-foot {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--pv-line2);
+  font-size: 12px;
+}
+.pv-vis-login-gate {
+  padding: 24px 20px;
+  border: 1px solid var(--pv-line);
+  border-radius: 6px;
+  background: var(--pv-ground);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.pv-vis-login-gate h3 {
+  margin: 0;
+  font-family: var(--pv-serif);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+/* ── Per-User Workspaces inside CaseDrawer ────────────────────────────────── */
+.pv-ws-bar {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--pv-line);
+  background: var(--pv-ground);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pv-ws-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pv-ws-select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.pv-ws-select select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--pv-rule);
+  border-radius: 4px;
+  background: var(--pv-surface);
+  color: var(--pv-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.pv-ws-create {
+  display: flex;
+  gap: 6px;
+}
+.pv-ws-create input {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--pv-rule);
+  border-radius: 4px;
+  background: var(--pv-surface);
+  color: var(--pv-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.pv-ws-share {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.pv-ws-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--pv-ink);
+}
+.pv-ws-share-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.pv-ws-anon {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--pv-line2);
+  background: var(--pv-ground);
+  font-size: 12.5px;
+  color: var(--pv-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── Shareable Investigation Brief Page ───────────────────────────────────── */
+.pv-brief-page {
+  max-width: 900px;
+}
+.pv-brief-desc {
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--pv-soft);
+}
+.pv-brief-list {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--pv-line);
+}
+.pv-brief-item {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--pv-line2);
+}
+.pv-brief-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--pv-tint, #f4f2ec);
+  border: 1px solid var(--pv-line);
+  font-family: var(--pv-mono);
+  font-size: 11.5px;
+  color: var(--pv-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.pv-brief-copy {
+  min-width: 0;
+}
+.pv-brief-note {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-left: 2px solid var(--pv-gold);
+  background: var(--pv-ground);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--pv-ink);
+}
+@media print {
+  .pv-header, .pv-head-actions, .pv-brief-item .pv-btn {
+    display: none !important;
+  }
+}
+
+/* ── Interactive 1933–1955 Map & Network Timeline Replay ──────────────────── */
+.pv-timeline-bar {
+  padding: 10px 24px 12px;
+  border-bottom: 1px solid var(--pv-line);
+  background: var(--pv-ground);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pv-timeline-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+}
+.pv-timeline-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pv-timeline-readout {
+  font-family: var(--pv-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pv-ink);
+  min-width: 82px;
+}
+.pv-timeline-caption {
+  font-size: 12px;
+}
+.pv-timeline-track {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pv-timeline-track input[type="range"] {
+  width: 100%;
+  accent-color: var(--pv-accent);
+  cursor: pointer;
+}
+.pv-timeline-ticks {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pv-timeline-tick {
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  font-family: var(--pv-mono);
+  font-size: 11px;
+  color: var(--pv-muted);
+  cursor: pointer;
+  border-radius: 3px;
+}
+.pv-timeline-tick:hover,
+.pv-timeline-tick.is-on {
+  color: var(--pv-ink);
+  background: var(--pv-fill);
+  font-weight: 600;
+}
+@media (max-width: 780px) {
+  .pv-account-name {
+    display: none;
+  }
+  .pv-timeline-bar {
+    padding: 10px 14px;
+  }
+  .pv-brief-item {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+}

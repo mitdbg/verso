@@ -30,6 +30,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from . import actor_network as ANET
+from . import auth as USER_AUTH
 from . import authorities as AUTH
 from . import dossier as DOS
 from . import findings as PF
@@ -42,6 +43,7 @@ from . import visual_search as VS
 from . import workbench as W
 from . import workfilter as WF
 from . import works as WK
+from . import workspaces as WS
 from .edge import Edge, EdgeSettings, edge_of, reader_of
 
 MAX_PAGE = 100
@@ -1369,10 +1371,14 @@ def create_app(
 
     @app.post("/api/atlas/provenance/visual-search")
     async def provenance_visual_search(
+        request: Request,
         file: UploadFile = File(...),
         limit: int = Query(18, ge=1, le=40),
         verify: bool = Query(True),
     ) -> JSONResponse:
+        if USER_AUTH.auth_required_for_ai() and pg_db is not None:
+            if USER_AUTH.get_current_user(pg_db, request) is None:
+                raise HTTPException(status_code=401, detail="Sign in with a free Verso account to upload photos for AI visual search.")
         st = visual_engine.status()
         if not st["available"]:
             raise HTTPException(status_code=503, detail=st.get("reason") or "Visual search is not enabled on this server.")
@@ -1507,6 +1513,218 @@ def create_app(
                 pass
         return out
 
+    # -- User Accounts (OAuth2 + Email/Password) & Per-User Workspaces / Briefs --------
+    app.include_router(USER_AUTH.auth_router(pg_db))
+    app.include_router(WS.workspaces_router(pg_db))
+
+    # -- Built-in upgraded Ask agent tools (trace_work_gaps + visual_leads_for_record) --
+    def _build_extra_ask_tools() -> dict[str, tuple[dict[str, Any], Any]]:
+        tools: dict[str, tuple[dict[str, Any], Any]] = {}
+        if pg_db is not None:
+            def _trace_work_gaps(args: dict[str, Any]) -> tuple[str, bool]:
+                wid = str(args.get("work_id") or args.get("record_id") or "").strip()
+                if wid.startswith("provrec:"):
+                    wid = wid.removeprefix("provrec:")
+                elif wid.startswith("provwork:"):
+                    wid = wid.removeprefix("provwork:")
+                if not wid:
+                    return "Provide a work_id or record_id (e.g. notice:MNR00234).", True
+                with pg_db.pool.connection() as conn:
+                    wrow = conn.execute(
+                        "SELECT id, title, artist, record_ids, source_kinds, min_year, max_year, has_differs "
+                        "FROM verso_serve.works WHERE id = %s OR record_ids @> ARRAY[%s]::text[] LIMIT 1",
+                        (wid, wid),
+                    ).fetchone()
+                    member_ids = list(wrow["record_ids"]) if wrow and wrow.get("record_ids") else [wid]
+                    recs = conn.execute(
+                        "SELECT id, kind, kind_label, title, artist FROM verso_serve.records WHERE id = ANY(%s)",
+                        (member_ids,),
+                    ).fetchall()
+                    if not recs:
+                        return f"No work or record found for {wid!r}.", True
+                    stops = conn.execute(
+                        """
+                        SELECT s.record_id, s.y0, s.y1, s.layer, s.status, s.place_id, p.name AS place_name
+                        FROM verso_serve.stops s
+                        LEFT JOIN verso_serve.places p ON p.id = s.place_id
+                        WHERE s.record_id = ANY(%s)
+                        ORDER BY s.y0 NULLS LAST, s.step
+                        LIMIT 40
+                        """,
+                        (member_ids,),
+                    ).fetchall()
+                    events = conn.execute(
+                        """
+                        SELECT ec.kind, ec.duress, ec.date_words, ec.y0, ec.y1,
+                               ce.record_id, a.id AS actor_id, a.label AS actor_label, ep.role
+                        FROM verso_serve.claim_evidence ce
+                        JOIN verso_serve.event_claims ec ON ec.evidence_id = ce.id
+                        LEFT JOIN verso_serve.event_parties ep ON ep.event_id = ec.id AND ep.actor_id IS NOT NULL
+                        LEFT JOIN verso_serve.actors a ON a.id = ep.actor_id
+                        WHERE ce.record_id = ANY(%s)
+                        ORDER BY ec.y0 NULLS LAST, ec.source_order
+                        LIMIT 40
+                        """,
+                        (member_ids,),
+                    ).fetchall()
+                    cand_links = conn.execute(
+                        """
+                        SELECT id, a, b, link_type, label, review_state
+                        FROM verso_serve.record_links
+                        WHERE a = ANY(%s) OR b = ANY(%s)
+                        LIMIT 20
+                        """,
+                        (member_ids, member_ids),
+                    ).fetchall()
+
+                # Detect explicit undocumented wartime intervals (1933-1945) without bridging them
+                documented_years = sorted({
+                    y for s in stops for y in (s.get("y0"), s.get("y1")) if isinstance(y, int)
+                } | {
+                    y for e in events for y in (e.get("y0"), e.get("y1")) if isinstance(y, int)
+                })
+                wartime_years = [y for y in documented_years if 1933 <= y <= 1945]
+                gaps: list[str] = []
+                if not wartime_years:
+                    gaps.append("No documented provenance stop or event dated between 1933 and 1945 in linked records.")
+                else:
+                    if min(wartime_years) > 1933:
+                        gaps.append(f"Undocumented interval from 1933 to {min(wartime_years)}.")
+                    for y_a, y_b in zip(wartime_years, wartime_years[1:]):
+                        if y_b - y_a >= 3:
+                            gaps.append(f"Undocumented multi-year gap between {y_a} and {y_b}.")
+                    if max(wartime_years) < 1945:
+                        gaps.append(f"Undocumented interval from {max(wartime_years)} to 1945.")
+
+                payload = {
+                    "work_id": str(wrow["id"]) if wrow else wid,
+                    "title": str(wrow["title"]) if wrow else str(recs[0]["title"] or wid),
+                    "artist": str(wrow["artist"]) if wrow else str(recs[0]["artist"] or ""),
+                    "linked_records": [
+                        {"node_id": f"provrec:{r['id']}", "kind": r["kind_label"] or r["kind"], "title": r["title"]}
+                        for r in recs
+                    ],
+                    "documented_wartime_gaps": gaps,
+                    "stops": [
+                        {
+                            "record": f"provrec:{s['record_id']}",
+                            "place": s["place_name"] or s["place_id"] or "Unplaced",
+                            "y0": s["y0"],
+                            "y1": s["y1"],
+                            "layer": s["layer"],
+                        }
+                        for s in stops[:25]
+                    ],
+                    "event_claims": [
+                        {
+                            "record": f"provrec:{e['record_id']}",
+                            "kind": e["kind"],
+                            "duress": e["duress"],
+                            "date": e["date_words"] or e["y0"],
+                            "actor": e["actor_label"],
+                            "actor_id": e["actor_id"],
+                            "role": e["role"],
+                        }
+                        for e in events[:25]
+                    ],
+                    "unmerged_candidate_links": [
+                        {
+                            "link_id": l["id"],
+                            "a": f"provrec:{l['a']}",
+                            "b": f"provrec:{l['b']}",
+                            "type": l["link_type"],
+                            "label": l["label"],
+                            "review_state": l["review_state"],
+                        }
+                        for l in cand_links
+                    ],
+                }
+                return json.dumps(payload, ensure_ascii=False), False
+
+            tools["trace_work_gaps"] = (
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "trace_work_gaps",
+                        "description": (
+                            "Trace a work or record's full linked archival dossier, chronological stops, "
+                            "source-attributed event claims, undocumented 1933-1945 gaps (never bridged), "
+                            "and unmerged candidate/visual links."
+                        ),
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "work_id": {
+                                    "type": "string",
+                                    "description": "Work or record ID, e.g. 'notice:MNR00234' or 'card:167367408'.",
+                                }
+                            },
+                            "required": ["work_id"],
+                        },
+                    },
+                },
+                _trace_work_gaps,
+            )
+
+        if visual_engine.status().get("available"):
+            def _visual_leads(args: dict[str, Any]) -> tuple[str, bool]:
+                rid = str(args.get("record_id") or "").strip()
+                if rid.startswith("provrec:"):
+                    rid = rid.removeprefix("provrec:")
+                if not rid:
+                    return "Provide a record_id (e.g. 'museum:barberini:MB-Ren-01' or 'photo:naid-167756148').", True
+                pic_file = None
+                if pg_db is not None:
+                    with pg_db.pool.connection() as conn:
+                        prow = conn.execute("SELECT picture_file FROM verso_serve.records WHERE id = %s", (rid,)).fetchone()
+                        if prow and prow.get("picture_file"):
+                            pic_file = str(prow["picture_file"])
+                res = visual_engine.search_by_record(rid, picture_file=pic_file, limit=8, verify_geometry=True)
+                clean_leads = [
+                    {
+                        "rank": it["rank"],
+                        "node_id": f"provrec:{it['record_id']}",
+                        "title": it["title"],
+                        "artist": it["artist"],
+                        "match_band": it["match_band"],
+                        "geometric_verified": it["geometric_verified"],
+                        "inliers": it["inliers"],
+                        "note": it["note"],
+                    }
+                    for it in res.get("items", [])
+                ]
+                return json.dumps({
+                    "query_record": f"provrec:{rid}",
+                    "total_indexed_images": res.get("total_indexed"),
+                    "leads": clean_leads,
+                    "epistemic_note": "Ordered unmerged visual leads only; never treat as automated identifications.",
+                }, ensure_ascii=False), False
+
+            tools["visual_leads_for_record"] = (
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "visual_leads_for_record",
+                        "description": (
+                            "Look up ordered multi-vector visual leads and RootSIFT/MAGSAC geometric keypoint "
+                            "matches for an illustrated Verso record across 100,000+ indexed artwork photos."
+                        ),
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "record_id": {
+                                    "type": "string",
+                                    "description": "Record ID of an illustrated artwork, e.g. 'museum:barberini:MB-Ren-01'.",
+                                }
+                            },
+                            "required": ["record_id"],
+                        },
+                    },
+                },
+                _visual_leads,
+            )
+        return tools
+
     if provenance_chat is _FROM_ENV:
         from .chat import routes as chat_routes
         try:
@@ -1528,6 +1746,9 @@ def create_app(
             provenance_cfg,
             proxy=edge.secret is not None,
             profile=chat_routes.provenance_profile(cited_records),
+            user_resolver=(lambda req: USER_AUTH.get_current_user(pg_db, req)) if pg_db is not None else None,
+            require_login=USER_AUTH.auth_required_for_ai() and pg_db is not None,
+            extra_tools=_build_extra_ask_tools(),
         )
     if provenance_chat is not None:
         app.include_router(provenance_chat)

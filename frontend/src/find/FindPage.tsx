@@ -16,6 +16,7 @@ import { PvHeader, RECORDS_HINT } from "./PvHeader";
 import { fileUrl, identLabel } from "./recordModel";
 import { NAV_EVENT, navigateTo } from "./router";
 import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
+import { TimelineReplay } from "./TimelineReplay";
 import "./find.css";
 
 const DENSITY_KEY = "atlas-find-density";
@@ -336,6 +337,15 @@ export function FindPage() {
           </button>
         )}
       </Filters>
+
+      {state.view === "map" && (
+        <TimelineReplay
+          from={state.from ? Number(state.from) : null}
+          to={state.to ? Number(state.to) : null}
+          onChange={(y0, y1) => go({ from: String(y0), to: String(y1) }, false)}
+          onReset={() => go({ from: "", to: "" }, false)}
+        />
+      )}
 
       {state.view === "map" ? <MapBody marks={marks} chosen={state.at} chosenName={atName === state.at ? "" : atName} fitKey={fitKey} settled={fresh && (!needWide || !!wide.data)} loading={list.loading} error={!!list.error} onRetry={list.retry} noPlace={answer?.no_place ?? 0} items={answer?.works.items ?? []} total={total} page={state.page}
         onPick={id => go({ at: id, kind: "" })} onPage={p => go({ page: p })} onTable={() => go({ view: "", page: state.page })} /> : <div className="pv-body">

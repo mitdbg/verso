@@ -14,6 +14,7 @@ EnvironmentFile=/etc/verso/env
 WorkingDirectory=/srv/verso/current
 Environment=VERSO_STATIC_ROOT=/srv/verso/current/frontend/dist
 Environment=VERSO_NOTES_DIR=%S/verso/notes
+Environment=VERSO_AUTH_REQUIRED_FOR_AI=1
 Environment=HOME=%S/verso
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=PYTHONUNBUFFERED=1

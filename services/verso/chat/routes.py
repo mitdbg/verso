@@ -223,9 +223,38 @@ def preload() -> None:
         from mcp import ClientSession  # noqa: F401
 
 
+class _AugmentedToolbox:
+    """Wraps an MCP toolbox with built-in read-only Verso provenance research tools."""
+
+    def __init__(self, inner: Any, extra: dict[str, tuple[dict[str, Any], Callable[[dict[str, Any]], Any]]]):
+        self._inner = inner
+        self._extra = extra
+        self.instructions = getattr(inner, "instructions", "")
+        self.specs = list(getattr(inner, "specs", [])) + [spec for spec, _fn in extra.values()]
+
+    async def call(self, name: str, args: dict[str, Any]) -> tuple[str, bool]:
+        if name in self._extra:
+            _spec, fn = self._extra[name]
+            try:
+                res = fn(args)
+                if asyncio.iscoroutine(res):
+                    res = await res
+                return res
+            except Exception as exc:  # noqa: BLE001
+                return f"tool call failed: {type(exc).__name__}: {exc}", True
+        return await self._inner.call(name, args)
+
+    async def aclose(self) -> None:
+        if hasattr(self._inner, "aclose"):
+            await self._inner.aclose()
+
+
 def chat_router(reader: Callable[[], Any] | None = None, cfg: ChatConfig | None = None, *, model_factory=None,
                 toolbox_factory=None, access: Access | None = None, limiter: RateLimiter | None = None,
-                proxy: bool = False, profile: Profile | None = None) -> APIRouter:
+                proxy: bool = False, profile: Profile | None = None,
+                user_resolver: Callable[[Request], dict[str, Any] | None] | None = None,
+                require_login: bool = False,
+                extra_tools: dict[str, tuple[dict[str, Any], Callable[[dict[str, Any]], Any]]] | None = None) -> APIRouter:
     """``proxy``: the public front end names readers (Verso has its shared secret; see ``edge.py``)."""
     profile = profile or provenance_profile()
     base = profile.base
@@ -271,11 +300,17 @@ def chat_router(reader: Callable[[], Any] | None = None, cfg: ChatConfig | None 
         return OpenRouterModel(cfg.model_key(), model=cfg.model, reasoning_effort=cfg.reasoning_effort,
                                max_tokens=cfg.max_output_tokens, http=provider_http())
 
-    def make_toolbox():
-        if toolbox_factory:
-            return toolbox_factory()
-        return open_toolbox(cfg.mcp_url, cfg.mcp_token(), allow=cfg.mcp_tools, timeout_s=cfg.tool_timeout_s,
-                            generation=cfg.generation, lazy=cfg.mcp_lazy, forbid=cfg.forbidden_tools)
+    @contextlib.asynccontextmanager
+    async def make_toolbox():
+        ctx = toolbox_factory() if toolbox_factory else open_toolbox(
+            cfg.mcp_url, cfg.mcp_token(), allow=cfg.mcp_tools, timeout_s=cfg.tool_timeout_s,
+            generation=cfg.generation, lazy=cfg.mcp_lazy, forbid=cfg.forbidden_tools,
+        )
+        async with ctx as inner:
+            if extra_tools:
+                yield _AugmentedToolbox(inner, extra_tools)
+            else:
+                yield inner
 
     async def prices() -> Prices:
         """Worst-case prices for the model: the configured ones, else OpenRouter's list (kept for a few hours)."""
@@ -317,7 +352,13 @@ def chat_router(reader: Callable[[], Any] | None = None, cfg: ChatConfig | None 
         if outage and time.monotonic() - outage < OUTAGE_RETRY_S:
             return UNAVAILABLE
         return None
+    def current_user(request: Request) -> dict[str, Any] | None:
+        return user_resolver(request) if user_resolver is not None else None
+
     def reader_key(request: Request) -> str | None:
+        u = current_user(request)
+        if u is not None:
+            return f"user:{u['id']}"
         signed_in = None if cfg.operators_only else reader_of(request)
         return signed_in.key if signed_in else None
 
@@ -330,6 +371,11 @@ def chat_router(reader: Callable[[], Any] | None = None, cfg: ChatConfig | None 
         return cfg.operators_only and reader_of(request) is not None
 
     def who(request: Request) -> str:
+        u = current_user(request)
+        if require_login and u is None:
+            raise Refused(401, "login_required", "Sign in with a free Verso account to use Ask.")
+        if u is not None:
+            return f"user:{u['id']}"
         if through_front_end(request):
             token = access.token()
             if not token:
@@ -345,6 +391,7 @@ def chat_router(reader: Callable[[], Any] | None = None, cfg: ChatConfig | None 
     @router.get(f"{base}/config")
     def chat_config(request: Request) -> dict[str, Any]:
         off = problem()
+        u = current_user(request)
         signed_in = None if cfg.operators_only else reader_of(request)
         try:
             state = access.state(authorization=request.headers.get("authorization"), cookie=request.cookies.get(profile.cookie),
@@ -354,13 +401,16 @@ def chat_router(reader: Callable[[], Any] | None = None, cfg: ChatConfig | None 
         if off is None and through_front_end(request) and state == "open":
             # No access code is set, so nothing tells an operator from any other reader of the front end.
             off = "operators only, and no access code is set"
+        rkey = f"user:{u['id']}" if u is not None else (signed_in.key if signed_in else None)
         return {"generation": generation(), "enabled": off is None,
                 "reason": "Ask is not configured on this server." if off else None,
-                "access": state,
+                "access": "login_required" if (require_login and u is None) else state,
+                "auth_required": require_login,
+                "authenticated": u is not None,
                 # Set up, but not answering for now (no model credit, or paused): said before anyone asks.
                 "available": off is None and unavailable() is None, "unavailable_reason": None if off else unavailable(),
                 # The reader the front end named (their network address), or None (the SSH tunnel, or no proxy).
-                "reader": {"name": signed_in.name} if signed_in else None,
+                "reader": {"name": u["display_name"]} if u is not None else ({"name": signed_in.name} if signed_in else None),
                 "model": cfg.model, "reasoning_effort": cfg.reasoning_effort, "strategy": cfg.strategy,
                 "starters": profile.starters, "kb": profile.kb, "operators_only": cfg.operators_only,
                 "limits": {"tool_calls": cfg.max_calls, "answer_seconds": cfg.answer_timeout_s,
@@ -368,7 +418,7 @@ def chat_router(reader: Callable[[], Any] | None = None, cfg: ChatConfig | None 
                            "history_chars": cfg.max_history_chars, "view_bytes": cfg.max_view_bytes,
                            "questions": cfg.rate_limit, "questions_window_seconds": cfg.rate_window_s,
                            "questions_per_day": cfg.rate_day_limit},
-                "budget": ledger.status(signed_in.key if signed_in else None)}
+                "budget": ledger.status(rkey)}
 
     @router.post(f"{base}/access")
     async def unlock(request: Request) -> Response:

@@ -131,6 +131,7 @@ export type AskState =
   | { kind: "unreachable"; text: string }
   | { kind: "off"; text: string }
   | { kind: "resting"; text: string }
+  | { kind: "login_required" }
   | { kind: "locked" }
   | { kind: "ready" };
 
@@ -141,6 +142,7 @@ export function askState(config: ChatConfig | null, configError: string): AskSta
     return { kind: "off", text: `This server has no Ask for Art provenance yet: it needs a key for the language model, the graph's tool service and a published version of the graph to read. ${ELSEWHERE}` };
   }
   if (config.available === false) return { kind: "resting", text: `${config.unavailable_reason || "It cannot answer questions at the moment."} ${ELSEWHERE}` };
+  if (config.access === "login_required") return { kind: "login_required" };
   if (config.access === "required") return { kind: "locked" };
   return { kind: "ready" };
 }
@@ -153,12 +155,12 @@ const PROBLEMS: Record<string, string> = {
   budget_day: "Today's spending limit is reached", budget_reader: "Your spending limit for today is reached", budget_answer: "This answer reached its spending limit",
   step_limit: "The question needed too many lookups", timeout: "The answer took too long", output_limit: "The answer was too long",
   empty: "The model returned no answer", rate_limited: "You have asked the most questions allowed for now", queue_full: "Ask is busy",
-  access_required: "An access code is needed", invalid: "The question was not accepted", too_large: "The question was not accepted",
+  access_required: "An access code is needed", login_required: "Sign in to use Ask", invalid: "The question was not accepted", too_large: "The question was not accepted",
   refused: "The question was not accepted", internal: "Ask failed",
 };
 export const problemTitle = (code: string) => PROBLEMS[code] || "Ask failed";
 /** Reasons that asking again at once cannot change. */
-const NO_RETRY = new Set(["budget_day", "budget_reader", "rate_limited", "disabled", "unavailable", "no_credit", "access_required"]);
+const NO_RETRY = new Set(["budget_day", "budget_reader", "rate_limited", "disabled", "unavailable", "no_credit", "access_required", "login_required"]);
 export const canRetry = (code: string) => !NO_RETRY.has(code);
 /** The sentence under the heading: the server's own, with what it means for the text on screen when an answer was cut short. */
 export function problemText(code: string, message: string, hasText: boolean): string {

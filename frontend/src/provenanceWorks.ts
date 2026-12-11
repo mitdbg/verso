@@ -82,6 +82,7 @@ export interface VisualSearchItem {
   title: string;
   artist: string;
   picture_file: string;
+  image_url?: string;
   is_crop: boolean;
   geometric_verified: boolean;
   inliers: number | null;
@@ -384,6 +385,7 @@ export const works = {
     fd.append("file", file);
     const res = await fetch(`/api/atlas/provenance/visual-search?limit=${limit}&verify=true`, {
       method: "POST",
+      credentials: "same-origin",
       headers: { Accept: "application/json" },
       body: fd,
     });

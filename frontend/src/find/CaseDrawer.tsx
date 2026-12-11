@@ -1,12 +1,23 @@
 /**
- * Persistent Research Case / Shortlist drawer accessible from every Verso page.
- * Lets researchers pin works, record working notes, open pinned records side-by-side
- * in Compare, and export a summary of their working case.
+ * Persistent Research Case / Per-User Workspace drawer accessible from every Verso page.
+ * Lets researchers switch between named workspaces, record working notes, compare pinned
+ * records side by side, toggle shareable Investigation Brief permalinks, and export Markdown.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { openAuthModal, useAuth } from "./authStore";
 import { compareUrl, COMPARE_MAX } from "./compareModel";
+import { briefUrl } from "./placesModel";
 import { fileUrl } from "./recordModel";
-import { removeFromCase, setCaseDrawerOpen, updateCaseNote, useCaseStore, type CaseItem } from "./caseStore";
+import {
+  createWorkspace,
+  removeFromCase,
+  selectWorkspace,
+  setCaseDrawerOpen,
+  toggleWorkspaceShare,
+  updateCaseNote,
+  useCaseStore,
+  type CaseItem,
+} from "./caseStore";
 
 function CaseRow({ item }: { item: CaseItem }) {
   const [editing, setEditing] = useState(false);
@@ -60,7 +71,12 @@ function CaseRow({ item }: { item: CaseItem }) {
 }
 
 export function CaseDrawer() {
-  const { items, open, serverEnabled, error } = useCaseStore();
+  const { items, workspaces, activeWorkspaceId, mode, open, error } = useCaseStore();
+  const auth = useAuth();
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [sharingBusy, setSharingBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -73,13 +89,41 @@ export function CaseDrawer() {
 
   if (!open) return null;
 
+  const activeWs = workspaces.find(w => w.id === activeWorkspaceId) || null;
   const compareIds = Array.from(new Set(items.flatMap(i => i.ids))).slice(0, COMPARE_MAX);
+  const sharePath = activeWs?.is_public && activeWs.share_slug ? briefUrl(activeWs.share_slug) : "";
+
+  const handleCreate = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    await createWorkspace(newName.trim());
+    setNewName("");
+    setCreating(false);
+  };
+
+  const handleToggleShare = async () => {
+    if (!activeWs || sharingBusy) return;
+    setSharingBusy(true);
+    await toggleWorkspaceShare(activeWs.id, !activeWs.is_public);
+    setSharingBusy(false);
+  };
+
+  const copyShareUrl = () => {
+    if (!sharePath) return;
+    const full = `${location.origin}${sharePath}`;
+    void navigator.clipboard?.writeText(full).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    });
+  };
 
   const exportCaseMarkdown = () => {
+    const title = activeWs ? activeWs.name : "Verso Working Research Case";
     const lines = [
-      "# Verso Working Research Case",
+      `# ${title}`,
       "",
       `Exported: ${new Date().toISOString()}`,
+      ...(sharePath ? [`Shared brief: ${location.origin}${sharePath}`] : []),
       "",
       ...items.flatMap((it, idx) => [
         `## ${idx + 1}. ${it.title}`,
@@ -104,19 +148,94 @@ export function CaseDrawer() {
         className="pv-drawer"
         role="dialog"
         aria-modal="true"
-        aria-label="Research case shortlist"
+        aria-label="Research case workspaces"
         onClick={e => e.stopPropagation()}
       >
         <div className="pv-drawer-head">
           <div>
-            <h2>Research case</h2>
+            <h2>{activeWs ? activeWs.name : "Research case"}</h2>
             <p className="pv-meta">
               {items.length} {items.length === 1 ? "pinned item" : "pinned items"} ·{" "}
-              {serverEnabled ? "Synced to server notes" : "Saved in this browser"}
+              {mode === "workspace"
+                ? `Synced to ${auth.user?.display_name || "your account"}`
+                : mode === "shortlist"
+                  ? "Synced to server notes"
+                  : "Saved in this browser"}
             </p>
           </div>
           <button type="button" className="pv-x" aria-label="Close research case" onClick={() => setCaseDrawerOpen(false)}>×</button>
         </div>
+
+        {auth.authenticated && mode === "workspace" ? (
+          <div className="pv-ws-bar">
+            <div className="pv-ws-row">
+              <label className="pv-ws-select">
+                <span className="pv-sr">Workspace</span>
+                <select
+                  value={activeWorkspaceId || ""}
+                  onChange={e => void selectWorkspace(e.target.value)}
+                >
+                  {workspaces.map(w => (
+                    <option key={w.id} value={w.id}>
+                      {w.name} ({w.item_count})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="pv-btn" onClick={() => setCreating(c => !c)}>
+                {creating ? "Cancel" : "+ New case"}
+              </button>
+            </div>
+
+            {creating && (
+              <form className="pv-ws-create" onSubmit={e => void handleCreate(e)}>
+                <input
+                  type="text"
+                  placeholder="Case name (e.g. Haberstock 1941 Paris sales)"
+                  value={newName}
+                  onChange={e => setNewName(e.target.value)}
+                  autoFocus
+                />
+                <button type="submit" className="pv-btn is-primary" disabled={!newName.trim()}>Create</button>
+              </form>
+            )}
+
+            {activeWs && (
+              <div className="pv-ws-share">
+                <label className="pv-ws-toggle">
+                  <input
+                    type="checkbox"
+                    checked={activeWs.is_public}
+                    disabled={sharingBusy}
+                    onChange={() => void handleToggleShare()}
+                  />
+                  <span>Share read-only brief</span>
+                </label>
+                {sharePath && (
+                  <div className="pv-ws-share-links">
+                    <button type="button" className="pv-link" onClick={copyShareUrl}>
+                      {copied ? "Copied link ✓" : "Copy link"}
+                    </button>
+                    <a className="pv-link" href={sharePath} onClick={() => setCaseDrawerOpen(false)}>
+                      Open brief →
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="pv-ws-anon">
+            <span>Saved locally in this browser.</span>
+            <button
+              type="button"
+              className="pv-link"
+              onClick={() => openAuthModal("Sign in to keep multiple named workspaces and share read-only Investigation Briefs.")}
+            >
+              Sign in to sync &amp; share
+            </button>
+          </div>
+        )}
 
         {error && <p className="pv-problem pv-problem-flush" role="alert">{error}</p>}
 
