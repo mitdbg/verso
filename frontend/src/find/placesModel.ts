@@ -16,9 +16,16 @@ export const START_PATH = "/provenance", PLACES_PATH = "/provenance/places", SOU
 export { NETWORK_PATH };
 const trim = (pathname: string) => pathname.replace(/\/+$/, "") || "/";
 export const placeUrl = (id: string) => `/provenance/place/${encodeURIComponent(id)}`;
+export const actorUrl = (id: string) => `/provenance/actor/${id.split("/").map(encodeURIComponent).join("/")}`;
 /** The place a place address names, or "". */
 export function placeId(pathname: string): string {
   const m = /^\/provenance\/place\/([^/]+)\/?$/.exec(pathname);
+  if (!m) return "";
+  try { return decodeURIComponent(m[1]); } catch { return m[1]; }
+}
+/** The actor id from `/provenance/actor/<id>`, or "". */
+export function actorId(pathname: string): string {
+  const m = /^\/provenance\/actor\/(.+?)\/?$/.exec(pathname);
   if (!m) return "";
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
@@ -30,7 +37,7 @@ export function legacyWorkId(pathname: string): string {
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
 
-export type Page = "start" | "find" | "compare" | "file" | "review" | "ask" | "network" | "places" | "place" | "sources" | "ocr-queue" | "frameworks" | "map";
+export type Page = "start" | "find" | "compare" | "file" | "review" | "ask" | "network" | "places" | "place" | "actor" | "sources" | "ocr-queue" | "frameworks" | "map";
 /** Unified Verso router: every address opens in the single Verso workbench layout. */
 export function pageOf(pathname: string): Page {
   const p = trim(pathname);
@@ -43,6 +50,7 @@ export function pageOf(pathname: string): Page {
   if (isNetworkPath(p)) return "network";
   if (p === PLACES_PATH) return "places";
   if (placeId(p)) return "place";
+  if (actorId(p)) return "actor";
   if (p === SOURCES_PATH) return "sources";
   if (p === OCR_QUEUE_PATH) return "ocr-queue";
   if (p === FRAMEWORKS_PATH) return "frameworks";

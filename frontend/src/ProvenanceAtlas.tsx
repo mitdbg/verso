@@ -11,11 +11,12 @@ import { RecordPage } from "./find/RecordPage";
 import { ReviewPage } from "./find/ReviewPage";
 import { AskPage } from "./find/AskPage";
 import { NetworkPage } from "./find/NetworkPage";
+import { ActorPage } from "./find/ActorPage";
 import { FrameworksPage } from "./find/FrameworksPage";
 import { CaseDrawer } from "./find/CaseDrawer";
 import { fileId } from "./find/recordModel";
 import { PlacePage as PvPlacePage, PlacesPage as PvPlacesPage, SourcesPage as PvSourcesPage, StartPage as PvStartPage } from "./find/Pages";
-import { legacyWorkId, MAP_VIEW, pageOf, placeId } from "./find/placesModel";
+import { actorId, legacyWorkId, MAP_VIEW, pageOf, placeId } from "./find/placesModel";
 import { installLinkInterceptor, NAV_EVENT, navigateTo } from "./find/router";
 
 export function ProvenanceAtlas() {
@@ -44,6 +45,7 @@ export function ProvenanceAtlas() {
 
   const file = fileId(loc.path) || legacyWorkId(loc.path);
   const place = placeId(loc.path);
+  const actor = actorId(loc.path);
 
   let view;
   switch (page) {
@@ -73,6 +75,9 @@ export function ProvenanceAtlas() {
       break;
     case "place":
       view = <PvPlacePage key={place} id={place} />;
+      break;
+    case "actor":
+      view = <ActorPage key={actor} id={actor} />;
       break;
     case "sources":
       view = <PvSourcesPage key="sources" />;

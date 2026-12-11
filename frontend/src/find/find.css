@@ -2992,3 +2992,85 @@
     display: none;
   }
 }
+
+/* Actor & Dealer Dossier (/provenance/actor/:id) */
+.pv-actor-wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 24px 56px;
+}
+.pv-actor-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--pv-line);
+  margin-bottom: 16px;
+}
+.pv-actor-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+}
+.pv-actor-stat {
+  background: var(--pv-surface, #fff);
+  border: 1px solid var(--pv-line);
+  border-radius: 6px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pv-actor-stat-n {
+  font-family: var(--pv-serif);
+  font-size: 1.55rem;
+  line-height: 1.15;
+  color: var(--pv-ink);
+}
+.pv-actor-stat-l {
+  font-size: 12px;
+  color: var(--pv-muted);
+}
+.pv-actor-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.pv-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--pv-tint, #f4f2ec);
+  border: 1px solid var(--pv-line);
+  color: var(--pv-ink);
+}
+.pv-pill.is-warn {
+  background: #fef6e4;
+  border-color: #e4c078;
+  color: #7c4a03;
+}
+.pv-actor-excerpt {
+  font-size: 13px;
+  color: var(--pv-muted);
+  line-height: 1.45;
+  max-width: 34rem;
+}
+.pv-actor-net-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+@media (max-width: 780px) {
+  .pv-actor-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pv-actor-net-grid {
+    grid-template-columns: 1fr;
+  }
+}

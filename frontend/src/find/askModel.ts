@@ -8,6 +8,7 @@ import { CITATION, CITE_PREFIX, splitIds } from "../chat/citations";
 import type { ChatConfig, Grounding, Spend, Step } from "../chat/types";
 import type { SavedConversation } from "../chat/store";
 import { fileUrl } from "./recordModel";
+import { actorUrl } from "./placesModel";
 
 export const ASK_PATH = "/provenance/ask";
 /** The service's address for this Ask, and the prefix of its conversations in this browser. */
@@ -38,13 +39,13 @@ export function numberCitations(text: string): { text: string; ids: string[] } {
 }
 
 /** What the public records hold for a cited id (the service's `/cited`). */
-export interface Held { /** The id the record pages know it by, when the graph names it otherwise. */ file?: string; /** What was cited is a part of that record (a step, a number, a name found in its text): the graph's word for it. */ part?: string; title: string | null; artist: string | null; kind: string }
+export interface Held { /** The id the record pages know it by, when the graph names it otherwise. */ file?: string; /** The actor dossier id when the citation resolves to a provenance actor or collector authority. */ actor?: string; /** What was cited is a part of that record (a step, a number, a name found in its text): the graph's word for it. */ part?: string; title: string | null; artist: string | null; kind: string }
 /** A row of "Records cited": its number, the record, and its file page when the public records hold it. */
 export interface CitedRow { n: number; id: string; /** The identifier to show: the record page's own id when known, else the graph's. */ shown: string; title: string; artist: string; kind: string; href: string | null; /** The service has said whether the public records hold it. */ answered: boolean; /** No lookup of the conversation returned it. */ unchecked: boolean }
 
 const KIND_WORDS: Record<string, string> = {
   card: "Property card", notice: "French notice", wikidata: "Wikidata item", museum: "Museum record", ledger: "Ledger entry",
-  photo: "Photo link", sale: "Auction sale", sale_lot: "Auction lot",
+  photo: "Photo link", sale: "Auction sale", sale_lot: "Auction lot", actor: "Provenance actor",
 };
 /** A record kind in a registrar's words; a kind this page has no word for is shown as the export names it. */
 export const kindWord = (kind: string) => KIND_WORDS[kind] || kind.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
@@ -57,8 +58,9 @@ export function citedRows(ids: string[], held: Record<string, Held> | null, grou
   const loose = new Set(grounding?.ids.not_checked || []);
   return ids.map((id, i) => {
     const found = held?.[id];
-    return { n: i + 1, id, shown: found?.file || id, title: found ? found.title || "Untitled" : "", artist: found?.artist || "", kind: found ? citedKind(found) : "",
-      href: found ? fileUrl(found.file || id) : null, answered: held !== null, unchecked: loose.has(id) };
+    const href = found ? (found.actor ? actorUrl(found.actor) : fileUrl(found.file || id)) : null;
+    return { n: i + 1, id, shown: found?.file || found?.actor || id, title: found ? found.title || "Untitled" : "", artist: found?.artist || "", kind: found ? citedKind(found) : "",
+      href, answered: held !== null, unchecked: loose.has(id) };
   });
 }
 

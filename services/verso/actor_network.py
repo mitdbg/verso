@@ -851,3 +851,376 @@ def query_actor_network_sqlite(
             "disclaimer": ACTOR_NETWORK_DISCLAIMER,
         },
     }
+
+
+def query_actor_dossier_pg(pool: Any, actor_id: str, *, limit: int = 80) -> dict[str, Any] | None:
+    """Return a rich, source-attributed dossier for one actor (dealer, collector, or agency)."""
+    aid = (actor_id or "").strip()
+    if not aid:
+        return None
+    with pool.connection() as conn:
+        actor = conn.execute(
+            "SELECT id, label, entity_kind FROM verso_serve.actors WHERE id = %s",
+            (aid,),
+        ).fetchone()
+        if not actor:
+            return None
+
+        kinds = [
+            str(r["kind"])
+            for r in conn.execute(
+                "SELECT DISTINCT kind FROM verso_serve.actor_kinds WHERE actor_id = %s ORDER BY kind",
+                (aid,),
+            ).fetchall()
+        ]
+
+        # Canonical authority links (ULAN, GND, VIAF, Wikidata, ALIU)
+        auth_rows = conn.execute(
+            """
+            SELECT al.scheme, al.external_id, al.basis, al.evidence_uri, al.review_state, al.explanation,
+                   a.pref_label, a.uri, a.note
+            FROM verso_serve.authority_links al
+            LEFT JOIN verso_serve.authorities a
+              ON a.scheme = al.scheme AND a.external_id = al.external_id
+            WHERE al.actor_id = %s AND al.review_state <> 'rejected'
+            ORDER BY al.scheme, al.external_id
+            """,
+            (aid,),
+        ).fetchall()
+        authorities = [
+            {
+                "scheme": str(r["scheme"]),
+                "external_id": str(r["external_id"]),
+                "label": str(r["pref_label"] or r["external_id"]),
+                "uri": str(r["uri"] or r["evidence_uri"] or ""),
+                "basis": str(r["basis"] or ""),
+                "review_state": str(r["review_state"] or "verified"),
+                "explanation": str(r["explanation"] or r["note"] or ""),
+            }
+            for r in auth_rows
+        ]
+
+        # Summary aggregates over all events & records naming this actor
+        agg = conn.execute(
+            """
+            SELECT
+                count(DISTINCT ep.event_id) AS claim_count,
+                count(DISTINCT ce.record_id) AS record_count,
+                min(ec.y0) AS first_year,
+                max(coalesce(ec.y1, ec.y0)) AS last_year
+            FROM verso_serve.event_parties ep
+            JOIN verso_serve.event_claims ec ON ec.id = ep.event_id
+            JOIN verso_serve.claim_evidence ce ON ce.id = ec.evidence_id
+            WHERE ep.actor_id = %s
+            """,
+            (aid,),
+        ).fetchone()
+
+        by_event_kind = {
+            str(r["kind"]): int(r["n"])
+            for r in conn.execute(
+                """
+                SELECT ec.kind, count(DISTINCT ec.id) AS n
+                FROM verso_serve.event_parties ep
+                JOIN verso_serve.event_claims ec ON ec.id = ep.event_id
+                WHERE ep.actor_id = %s
+                GROUP BY ec.kind ORDER BY n DESC, ec.kind
+                """,
+                (aid,),
+            ).fetchall()
+        }
+        by_role = {
+            str(r["role"]): int(r["n"])
+            for r in conn.execute(
+                """
+                SELECT ep.role, count(DISTINCT ep.event_id) AS n
+                FROM verso_serve.event_parties ep
+                WHERE ep.actor_id = %s
+                GROUP BY ep.role ORDER BY n DESC, ep.role
+                """,
+                (aid,),
+            ).fetchall()
+        }
+        by_duress = {
+            str(r["duress"]): int(r["n"])
+            for r in conn.execute(
+                """
+                SELECT ec.duress, count(DISTINCT ec.id) AS n
+                FROM verso_serve.event_parties ep
+                JOIN verso_serve.event_claims ec ON ec.id = ep.event_id
+                WHERE ep.actor_id = %s
+                GROUP BY ec.duress ORDER BY n DESC, ec.duress
+                """,
+                (aid,),
+            ).fetchall()
+        }
+
+        # Chronological source-attributed event timeline
+        ev_rows = conn.execute(
+            """
+            SELECT ec.id AS event_id, ec.kind, ec.stance, ec.duress, ec.attributed_to,
+                   ec.date_words, ec.y0, ec.y1,
+                   ep.role, ep.written,
+                   ce.record_id, ce.source_family, ce.public_excerpt,
+                   r.title AS record_title, r.artist AS record_artist,
+                   r.kind AS record_kind, r.kind_label AS record_kind_label, r.picture_file
+            FROM verso_serve.event_parties ep
+            JOIN verso_serve.event_claims ec ON ec.id = ep.event_id
+            JOIN verso_serve.claim_evidence ce ON ce.id = ec.evidence_id
+            LEFT JOIN verso_serve.records r ON r.id = ce.record_id
+            WHERE ep.actor_id = %s
+            ORDER BY ec.y0 NULLS LAST, ec.y1 NULLS LAST, ce.record_id, ec.source_order
+            LIMIT %s
+            """,
+            (aid, max(1, min(limit, 200))),
+        ).fetchall()
+        timeline = [
+            {
+                "event_id": str(r["event_id"]),
+                "kind": str(r["kind"]),
+                "stance": str(r["stance"]),
+                "duress": str(r["duress"]),
+                "attributed_to": str(r["attributed_to"] or ""),
+                "date_words": r["date_words"] or "",
+                "y0": r["y0"],
+                "y1": r["y1"],
+                "role": str(r["role"]),
+                "written": str(r["written"] or ""),
+                "record_id": str(r["record_id"]),
+                "source_family": str(r["source_family"] or ""),
+                "record_title": str(r["record_title"] or r["record_id"]),
+                "record_artist": str(r["record_artist"] or ""),
+                "record_kind": str(r["record_kind"] or r["source_family"] or ""),
+                "record_kind_label": str(r["record_kind_label"] or r["source_family"] or ""),
+                "picture_file": str(r["picture_file"] or ""),
+                "excerpt": str(r["public_excerpt"] or ""),
+            }
+            for r in ev_rows
+        ]
+
+        # Co-occurring actors sharing records with this actor
+        co_rows = conn.execute(
+            """
+            WITH my_recs AS (
+                SELECT DISTINCT ce.record_id
+                FROM verso_serve.event_parties ep
+                JOIN verso_serve.claim_evidence ce ON ce.id = ep.evidence_id
+                WHERE ep.actor_id = %s
+                LIMIT 2000
+            )
+            SELECT a2.id, a2.label, a2.entity_kind, count(DISTINCT ce2.record_id) AS shared_records
+            FROM my_recs mr
+            JOIN verso_serve.claim_evidence ce2 ON ce2.record_id = mr.record_id
+            JOIN verso_serve.event_parties ep2 ON ep2.evidence_id = ce2.id
+            JOIN verso_serve.actors a2 ON a2.id = ep2.actor_id
+            WHERE ep2.actor_id IS NOT NULL AND ep2.actor_id <> %s
+            GROUP BY a2.id, a2.label, a2.entity_kind
+            ORDER BY shared_records DESC, a2.label
+            LIMIT 20
+            """,
+            (aid, aid),
+        ).fetchall()
+        co_actors = [
+            {
+                "id": str(r["id"]),
+                "label": str(r["label"]),
+                "entity_kind": str(r["entity_kind"] or "unknown"),
+                "shared_records": int(r["shared_records"]),
+            }
+            for r in co_rows
+        ]
+
+        # Places linked to this actor's records (via event_parties.place_id or stops)
+        pl_rows = conn.execute(
+            """
+            WITH my_recs AS (
+                SELECT DISTINCT ce.record_id
+                FROM verso_serve.event_parties ep
+                JOIN verso_serve.claim_evidence ce ON ce.id = ep.evidence_id
+                WHERE ep.actor_id = %s
+                LIMIT 2000
+            )
+            SELECT p.id, p.name, p.kind, p.country, count(DISTINCT s.record_id) AS records
+            FROM my_recs mr
+            JOIN verso_serve.stops s ON s.record_id = mr.record_id
+            JOIN verso_serve.places p ON p.id = s.place_id
+            WHERE s.status = 'placed' AND s.place_id IS NOT NULL
+            GROUP BY p.id, p.name, p.kind, p.country
+            ORDER BY records DESC, p.name
+            LIMIT 20
+            """,
+            (aid,),
+        ).fetchall()
+        places = [
+            {
+                "id": str(r["id"]),
+                "name": str(r["name"]),
+                "kind": str(r["kind"] or ""),
+                "country": str(r["country"] or ""),
+                "records": int(r["records"]),
+            }
+            for r in pl_rows
+        ]
+
+        # Attributed works/records (illustrated & multi-source first)
+        rec_rows = conn.execute(
+            """
+            WITH my_recs AS (
+                SELECT DISTINCT ce.record_id
+                FROM verso_serve.event_parties ep
+                JOIN verso_serve.claim_evidence ce ON ce.id = ep.evidence_id
+                WHERE ep.actor_id = %s
+            )
+            SELECT r.id, r.title, r.artist, r.kind, r.kind_label, r.has_image, r.picture_file
+            FROM my_recs mr
+            JOIN verso_serve.records r ON r.id = mr.record_id
+            ORDER BY r.has_image DESC, r.title, r.id
+            LIMIT 48
+            """,
+            (aid,),
+        ).fetchall()
+        works_out = [
+            {
+                "id": str(r["id"]),
+                "title": str(r["title"] or r["id"]),
+                "artist": str(r["artist"] or ""),
+                "kind": str(r["kind"] or ""),
+                "kind_label": str(r["kind_label"] or r["kind"] or ""),
+                "picture": str(r["picture_file"] or "") or None,
+            }
+            for r in rec_rows
+        ]
+
+        # Related variant actor records sharing the same normalized label (e.g. aliu vs rama vs custodian)
+        variants = [
+            {"id": str(r["id"]), "label": str(r["label"]), "entity_kind": str(r["entity_kind"] or "unknown")}
+            for r in conn.execute(
+                """
+                SELECT id, label, entity_kind
+                FROM verso_serve.actors
+                WHERE id <> %s AND lower(label) = lower(%s)
+                ORDER BY id LIMIT 8
+                """,
+                (aid, str(actor["label"])),
+            ).fetchall()
+        ]
+
+    aliu_listed = "aliu_listed" in kinds or aid.startswith("actor:aliu:")
+    return {
+        "actor": {
+            "id": str(actor["id"]),
+            "label": str(actor["label"]),
+            "entity_kind": str(actor["entity_kind"] or "unknown"),
+            "kinds": kinds,
+            "aliu_listed": aliu_listed,
+            "aliu_notice": (
+                "Named in the 1945–46 US Art Looting Investigation Unit (ALIU) Final Report index. "
+                "This is a research lead only, never a legal finding of wrongdoing."
+                if aliu_listed
+                else None
+            ),
+            "disclaimer": ACTOR_NETWORK_DISCLAIMER,
+        },
+        "authorities": authorities,
+        "variants": variants,
+        "stats": {
+            "claims": int(agg["claim_count"]) if agg else 0,
+            "records": int(agg["record_count"]) if agg else 0,
+            "places": len(places),
+            "co_actors": len(co_actors),
+            "first_year": agg["first_year"] if agg else None,
+            "last_year": agg["last_year"] if agg else None,
+            "by_event_kind": by_event_kind,
+            "by_role": by_role,
+            "by_duress": by_duress,
+        },
+        "timeline": timeline,
+        "co_actors": co_actors,
+        "places": places,
+        "works": works_out,
+    }
+
+
+def resolve_actor_citations_pg(pool: Any, missing_ids: list[str]) -> dict[str, dict[str, Any]]:
+    """Resolve unresolved Ask citation IDs (``actor:*`` or collector/authority graph nodes like
+    ``provrec:rkd_collector:2534``) to clickable ``verso_serve.actors`` dossiers."""
+    if not missing_ids:
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    with pool.connection() as conn:
+        # 1. Direct actor:* IDs
+        direct_aids = [m for m in missing_ids if m.startswith("actor:")]
+        if direct_aids:
+            for r in conn.execute(
+                "SELECT id, label, entity_kind FROM verso_serve.actors WHERE id = ANY(%s)",
+                (direct_aids,),
+            ).fetchall():
+                out[str(r["id"])] = {
+                    "actor": str(r["id"]),
+                    "title": str(r["label"]),
+                    "artist": "",
+                    "kind": "actor",
+                }
+
+        # 2. Collector/authority graph nodes (e.g. provrec:rkd_collector:2534) via Akmon Chronos node label -> actors
+        rem = [m for m in missing_ids if m not in out]
+        if not rem:
+            return out
+        node_tbl_row = conn.execute(
+            """
+            SELECT tablename FROM pg_tables
+            WHERE schemaname = 'public'
+              AND tablename ~ '^_chronos_.*_okg_graph_nodes_[0-9a-f]+$'
+            ORDER BY tablename DESC LIMIT 1
+            """
+        ).fetchone()
+        if not node_tbl_row or not node_tbl_row["tablename"]:
+            return out
+        ntbl = str(node_tbl_row["tablename"])
+        lookup_ids = list(dict.fromkeys(rem + [f"provrec:{m}" for m in rem if not m.startswith("provrec:")]))
+        node_rows = conn.execute(
+            f"""
+            SELECT DISTINCT ON (id) id, label, attrs
+            FROM public.{ntbl}
+            WHERE deleted = FALSE AND id = ANY(%s)
+            """,
+            (lookup_ids,),
+        ).fetchall()
+        by_node = {str(r["id"]): r for r in node_rows}
+        for orig in rem:
+            nr = by_node.get(orig) or by_node.get(f"provrec:{orig}")
+            if not nr:
+                continue
+            raw_lbl = str(nr["label"] or "").strip()
+            attrs = nr["attrs"] if isinstance(nr["attrs"], dict) else {}
+            if not raw_lbl:
+                raw_lbl = str(attrs.get("title") or attrs.get("name") or "").strip()
+            if not raw_lbl:
+                continue
+            # Try exact actor match first, then flipped "Last, First" <-> "First Last"
+            cands = [raw_lbl]
+            if "," in raw_lbl:
+                parts = [p.strip() for p in raw_lbl.split(",", 1)]
+                if len(parts) == 2 and parts[0] and parts[1]:
+                    cands.append(f"{parts[1]} {parts[0]}")
+            arow = conn.execute(
+                """
+                SELECT a.id, a.label, count(DISTINCT ep.event_id) AS claims
+                FROM verso_serve.actors a
+                LEFT JOIN verso_serve.event_parties ep ON ep.actor_id = a.id
+                WHERE lower(a.label) = ANY(%s)
+                GROUP BY a.id, a.label
+                ORDER BY claims DESC, a.id
+                LIMIT 1
+                """,
+                ([c.lower() for c in cands],),
+            ).fetchone()
+            if arow:
+                out[orig] = {
+                    "actor": str(arow["id"]),
+                    "title": str(arow["label"]),
+                    "artist": "",
+                    "kind": "actor",
+                    "part": "collector / authority",
+                }
+    return out

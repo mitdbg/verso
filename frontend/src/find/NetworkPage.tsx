@@ -17,7 +17,7 @@ import {
   type PeriodPreset,
 } from "./networkModel";
 import { Empty, ExploreSwitch, Filters, ListHead, ListSkeleton, Problem, Tabs } from "./parts";
-import { placeUrl, typeOne } from "./placesModel";
+import { actorUrl, placeUrl, typeOne } from "./placesModel";
 import { PvHeader } from "./PvHeader";
 import { fileUrl } from "./recordModel";
 import { NAV_EVENT } from "./router";
@@ -275,9 +275,14 @@ export function NetworkPage() {
                 <section aria-labelledby="actor-detail">
                   {actorNet.data.focus_actor ? (
                     <>
-                      <h2 id="actor-detail">
-                        Event claims for {actorNet.data.focus_actor.label}
-                        <span className="pv-h2n">{fmt(actorNet.data.focus_events.length)} shown</span>
+                      <h2 id="actor-detail" style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+                        <span>
+                          Event claims for {actorNet.data.focus_actor.label}
+                          <span className="pv-h2n">{fmt(actorNet.data.focus_events.length)} shown</span>
+                        </span>
+                        <a className="pv-btn pv-btn-sm" href={actorUrl(actorNet.data.focus_actor.id)}>
+                          Open full dossier →
+                        </a>
                       </h2>
                       <div className="pv-scroll">
                         <table className="pv-plain pv-wide">

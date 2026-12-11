@@ -417,6 +417,18 @@ def create_app(
             limit=limit,
         )
 
+    @app.get("/api/atlas/provenance/actors/{actor_id:path}")
+    def provenance_actor_dossier(
+        actor_id: str,
+        limit: int = Query(80, ge=1, le=200),
+    ) -> dict[str, Any]:
+        if pg_db is None:
+            raise HTTPException(503, "Actor dossiers require the PostgreSQL serving backend.")
+        dossier = ANET.query_actor_dossier_pg(pg_db.pool, actor_id, limit=limit)
+        if dossier is None:
+            raise HTTPException(404, f"Actor {actor_id!r} was not found.")
+        return dossier
+
     @app.get("/api/atlas/provenance/frameworks")
     def provenance_frameworks(
         q: str = Query("", max_length=200),
@@ -1390,6 +1402,44 @@ def create_app(
                     it["artist"] = row.get("artist") or it["artist"]
         return JSONResponse(res, headers={"Cache-Control": "no-store"})
 
+    @app.get("/api/atlas/provenance/visual-search/by-record/{record_id:path}")
+    def provenance_visual_search_by_record(
+        record_id: str,
+        limit: int = Query(18, ge=1, le=40),
+        verify: bool = Query(True),
+    ) -> JSONResponse:
+        st = visual_engine.status()
+        if not st["available"]:
+            raise HTTPException(status_code=503, detail=st.get("reason") or "Visual search is not enabled on this server.")
+        pic_file: str | None = None
+        if pg_db is not None:
+            with pg_db.pool.connection() as conn:
+                prow = conn.execute(
+                    "SELECT picture_file FROM verso_serve.records WHERE id = %s",
+                    (record_id,),
+                ).fetchone()
+                if prow and prow.get("picture_file"):
+                    pic_file = str(prow["picture_file"])
+        try:
+            res = visual_engine.search_by_record(record_id, picture_file=pic_file, limit=limit, verify_geometry=verify)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            logging.getLogger("uvicorn.error").exception("visual-search/by-record failed")
+            raise HTTPException(status_code=500, detail=f"Visual search failed ({type(exc).__name__}).") from exc
+
+        if record_store is not None and record_store.available() and res.get("items"):
+            rids = [it["record_id"] for it in res["items"]]
+            held = record_store.titles(rids)
+            for it in res["items"]:
+                row = held.get(it["record_id"])
+                if row:
+                    it["kind"] = row.get("kind") or it["kind"]
+                    it["kind_label"] = row.get("kind_label") or it["kind"]
+                    it["title"] = row.get("title") or it["title"]
+                    it["artist"] = row.get("artist") or it["artist"]
+        return JSONResponse(res, headers={"Cache-Control": "no-store"})
+
     # -- Provenance Ask (MCP research chat) -------------------------------------------
 
     def cited_records(ids: list[str]) -> dict[str, dict[str, Any]] | None:
@@ -1448,6 +1498,13 @@ def create_app(
                     out[cited]["part"] = extra_parts[cited]
                 elif term is not None and term not in WHOLE:
                     out[cited]["part"] = term
+        # Resolve remaining actor/collector authority citations (e.g. actor:*, provrec:rkd_collector:2534)
+        missing = [c for c in ids if c not in out]
+        if pg_db is not None and missing:
+            try:
+                out.update(ANET.resolve_actor_citations_pg(pg_db.pool, missing))
+            except Exception:
+                pass
         return out
 
     if provenance_chat is _FROM_ENV:

@@ -1,0 +1,85 @@
+[Unit]
+Description=Verso Art Provenance Workbench (prod) on 127.0.0.1:4176
+After=network-online.target verso-mcp.service
+Wants=network-online.target verso-mcp.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=verso
+Group=verso
+SupplementaryGroups=almagest-atlas
+
+EnvironmentFile=/etc/verso/env
+WorkingDirectory=/srv/verso/current
+Environment=VERSO_STATIC_ROOT=/srv/verso/current/frontend/dist
+Environment=VERSO_NOTES_DIR=%S/verso/notes
+Environment=HOME=%S/verso
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+
+# Visual search (DINOv2 multi-vector + RootSIFT/MAGSAC, append-only pylib)
+Environment=VERSO_VISUAL_PYLIB=/srv/almagest/raw/verso-visual-index/pylib
+Environment=VERSO_VISUAL_INDEX_DIR=/srv/almagest/raw/verso-visual-index
+Environment=VERSO_VISUAL_MODEL_DIR=/srv/almagest/raw/verso-visual-index/dinov2-base
+Environment=HF_HUB_OFFLINE=1
+
+# Ask (Akmon MCP 4217 + OpenAI gpt-6-luna + proxy secret)
+Environment=ATLAS_PROVENANCE_MCP_URL=http://127.0.0.1:4217/mcp
+Environment=ATLAS_PROVENANCE_MCP_TOKEN_FILE=/etc/verso/mcp-token
+Environment=ATLAS_PROVENANCE_CHAT_PROVIDER=openai
+Environment=ATLAS_PROVENANCE_CHAT_MODEL=gpt-6-luna
+Environment=ATLAS_PROVENANCE_CHAT_REASONING_EFFORT=none
+Environment=ATLAS_PROVENANCE_CHAT_OPERATORS_ONLY=0
+Environment=ATLAS_PROVENANCE_CHAT_DAY_CAP_USD=10.0
+Environment=ATLAS_PROVENANCE_CHAT_ANSWER_CAP_USD=0.75
+Environment=ATLAS_PROVENANCE_CHAT_LEDGER=%S/verso/provenance-chat-ledger.jsonl
+Environment=OPENAI_KEY_FILE=%d/openai-key
+Environment=ATLAS_PROXY_SECRET_FILE=%d/atlas-proxy-secret
+LoadCredential=openai-key:/srv/almagest/pgdata/okg-rc1/secrets/openai-key
+LoadCredential=atlas-proxy-secret:/etc/almagest/access/atlas-proxy-secret
+
+RuntimeDirectory=verso
+RuntimeDirectoryMode=0700
+StateDirectory=verso
+StateDirectoryMode=0700
+
+ExecStart=/srv/verso/current/.venv/bin/uvicorn services.verso.app:app --host 127.0.0.1 --port 4176 --no-access-log --no-proxy-headers
+Restart=always
+RestartSec=5
+RestartSteps=6
+RestartMaxDelaySec=120
+TimeoutStopSec=20
+
+MemoryHigh=8G
+MemoryMax=10G
+TasksMax=256
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectClock=true
+ProtectHostname=true
+ProtectControlGroups=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ReadWritePaths=/var/lib/verso
+InaccessiblePaths=-/run/docker.sock
+
+[Install]
+WantedBy=multi-user.target

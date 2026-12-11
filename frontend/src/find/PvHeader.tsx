@@ -8,7 +8,7 @@ import { plainClick } from "../AppHeader";
 import { countryName, fmt, KIND_WORDS, works, type LookupAnswer } from "../provenanceWorks";
 import { EMPTY_FIND, findUrl } from "./findModel";
 import { SearchBox, useLive } from "./parts";
-import { placeUrl } from "./placesModel";
+import { actorUrl, placeUrl } from "./placesModel";
 import { fileUrl } from "./recordModel";
 import { navigateTo } from "./router";
 import { toggleCaseDrawer, useCaseStore } from "./caseStore";
@@ -104,7 +104,7 @@ export function GlobalTypeahead({
               onMouseDown={e => {
                 e.preventDefault();
                 onSelect();
-                navigateTo(findUrl({ ...EMPTY_FIND, q: a.label }));
+                navigateTo(actorUrl(a.id));
               }}
             >
               <span className="pv-typeahead-title">{a.label}</span>
