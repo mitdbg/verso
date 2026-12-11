@@ -32,6 +32,7 @@ from . import workfilter as WF
 import unicodedata
 
 _NET_CACHE_LOCK = threading.Lock()
+_NET_INFLIGHT: dict[tuple[Any, ...], threading.Lock] = {}
 _EXTRA_FOLD = str.maketrans({"ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "ł": "l", "đ": "d", "ı": "i"})
 _HIGHLIGHT_START = "\u0002"
 _HIGHLIGHT_END = "\u0003"
@@ -737,6 +738,28 @@ class PgPlaceStore:
         with _NET_CACHE_LOCK:
             if cache_key in self._net_cache:
                 return self._net_cache[cache_key]
+            key_lock = _NET_INFLIGHT.setdefault(cache_key, threading.Lock())
+            if len(_NET_INFLIGHT) > 256:
+                _NET_INFLIGHT.clear()
+                _NET_INFLIGHT[cache_key] = key_lock
+
+        with key_lock:
+            with _NET_CACHE_LOCK:
+                if cache_key in self._net_cache:
+                    return self._net_cache[cache_key]
+            return self._compute_network(cache_key, y0=y0, y1=y1, layer=layer, kind=kind, focus=focus, limit=limit)
+
+    def _compute_network(
+        self,
+        cache_key: tuple[Any, ...],
+        *,
+        y0: Optional[int],
+        y1: Optional[int],
+        layer: Optional[str],
+        kind: Optional[str],
+        focus: Optional[str],
+        limit: int,
+    ) -> dict[str, Any]:
 
         # Compute LEAD() over ALL stops in step order BEFORE filtering so an unresolved or
         # out-of-window middle stop breaks adjacency rather than fabricating an A -> B edge.
@@ -872,7 +895,7 @@ class PgPlaceStore:
             },
         }
         with _NET_CACHE_LOCK:
-            if len(self._net_cache) >= 64:
+            if len(self._net_cache) >= 128:
                 self._net_cache.clear()
             self._net_cache[cache_key] = res
         return res

@@ -1861,6 +1861,7 @@ def create_app(
                     work_index.finder().config()
                 if place_store is not None and getattr(place_store, "is_pg", False):
                     place_store.network(y0=1933, y1=1945, limit=80)  # type: ignore[attr-defined]
+                ANET.query_actor_network_pg(pg_db.pool, source="err_card", limit=60)
             except Exception:
                 pass
 

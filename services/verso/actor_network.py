@@ -22,9 +22,11 @@ from typing import Any, Iterable, Mapping, Optional
 _ACTOR_NET_LOCK = threading.Lock()
 _ACTOR_NET_CACHE: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
 _ACTOR_NET_TTL = 600.0
+_ACTOR_NET_INFLIGHT: dict[tuple[Any, ...], threading.Lock] = {}
 _ACTOR_DOSSIER_LOCK = threading.Lock()
 _ACTOR_DOSSIER_CACHE: collections.OrderedDict[tuple[str, int], tuple[float, dict[str, Any] | None]] = collections.OrderedDict()
 _ACTOR_DOSSIER_TTL = 600.0
+_ACTOR_DOSSIER_INFLIGHT: dict[tuple[str, int], threading.Lock] = {}
 
 ACTOR_NETWORK_DISCLAIMER = (
     "Source-attributed archival claims only. Actor roles reflect original source wording "
@@ -480,6 +482,40 @@ def query_actor_network_pg(
         hit = _ACTOR_NET_CACHE.get(cache_key)
         if hit is not None and (now - hit[0]) < _ACTOR_NET_TTL:
             return hit[1]
+        key_lock = _ACTOR_NET_INFLIGHT.setdefault(cache_key, threading.Lock())
+        if len(_ACTOR_NET_INFLIGHT) > 256:
+            _ACTOR_NET_INFLIGHT.clear()
+            _ACTOR_NET_INFLIGHT[cache_key] = key_lock
+
+    with key_lock:
+        now = time.monotonic()
+        with _ACTOR_NET_LOCK:
+            hit = _ACTOR_NET_CACHE.get(cache_key)
+            if hit is not None and (now - hit[0]) < _ACTOR_NET_TTL:
+                return hit[1]
+        return _query_actor_network_pg_uncached(
+            pool,
+            cache_key=cache_key,
+            source=source,
+            role=role,
+            event_kind=event_kind,
+            q=q,
+            focus=focus,
+            limit=limit,
+        )
+
+
+def _query_actor_network_pg_uncached(
+    pool: Any,
+    *,
+    cache_key: tuple[Any, ...],
+    source: str,
+    role: str,
+    event_kind: str,
+    q: str,
+    focus: str,
+    limit: int,
+) -> dict[str, Any]:
 
     clauses = ["ce.graph_public = TRUE", "ep.actor_id IS NOT NULL", "a.label NOT ILIKE %s"]
     params: list[Any] = ["%street address withheld%"]
@@ -868,13 +904,25 @@ def query_actor_dossier_pg(pool: Any, actor_id: str, *, limit: int = 80) -> dict
         if cached is not None and now - cached[0] < _ACTOR_DOSSIER_TTL:
             _ACTOR_DOSSIER_CACHE.move_to_end(ckey)
             return cached[1]
-    res = _query_actor_dossier_pg_uncached(pool, aid, limit=limit)
-    with _ACTOR_DOSSIER_LOCK:
-        _ACTOR_DOSSIER_CACHE[ckey] = (now, res)
-        _ACTOR_DOSSIER_CACHE.move_to_end(ckey)
-        while len(_ACTOR_DOSSIER_CACHE) > 256:
-            _ACTOR_DOSSIER_CACHE.popitem(last=False)
-    return res
+        key_lock = _ACTOR_DOSSIER_INFLIGHT.setdefault(ckey, threading.Lock())
+        if len(_ACTOR_DOSSIER_INFLIGHT) > 512:
+            _ACTOR_DOSSIER_INFLIGHT.clear()
+            _ACTOR_DOSSIER_INFLIGHT[ckey] = key_lock
+
+    with key_lock:
+        now = time.monotonic()
+        with _ACTOR_DOSSIER_LOCK:
+            cached = _ACTOR_DOSSIER_CACHE.get(ckey)
+            if cached is not None and now - cached[0] < _ACTOR_DOSSIER_TTL:
+                _ACTOR_DOSSIER_CACHE.move_to_end(ckey)
+                return cached[1]
+        res = _query_actor_dossier_pg_uncached(pool, aid, limit=limit)
+        with _ACTOR_DOSSIER_LOCK:
+            _ACTOR_DOSSIER_CACHE[ckey] = (time.monotonic(), res)
+            _ACTOR_DOSSIER_CACHE.move_to_end(ckey)
+            while len(_ACTOR_DOSSIER_CACHE) > 256:
+                _ACTOR_DOSSIER_CACHE.popitem(last=False)
+        return res
 
 
 def _query_actor_dossier_pg_uncached(pool: Any, aid: str, *, limit: int = 80) -> dict[str, Any] | None:
