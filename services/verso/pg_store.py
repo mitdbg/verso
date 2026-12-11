@@ -1018,12 +1018,19 @@ class PgWorkFinder:
             return []
         wanted = W.parse_query(q_clean)
         ids: list[str] = []
-        # 1. Exact work or record ID (indexed via works_pkey + idx_vs_works_record_ids)
-        direct = conn.execute(
-            "SELECT id FROM verso_serve.works WHERE id = %s OR record_ids @> ARRAY[%s]::text[] LIMIT 25",
-            (q_clean, q_clean),
+        # 1. Exact work or record ID (two separate indexed queries — avoids PG OR+LIMIT Seq Scan on 2.18M rows!)
+        direct_pk = conn.execute(
+            "SELECT id FROM verso_serve.works WHERE id = %s",
+            (q_clean,),
         ).fetchall()
-        ids.extend(str(r["id"]) for r in direct)
+        ids.extend(str(r["id"]) for r in direct_pk)
+        if not direct_pk:
+            # Omit SQL LIMIT so planner always uses GIN idx_vs_works_record_ids (~0.1ms vs 2,780ms Seq Scan)
+            direct_gin = conn.execute(
+                "SELECT id FROM verso_serve.works WHERE record_ids @> ARRAY[%s]::text[]",
+                (q_clean,),
+            ).fetchall()
+            ids.extend(str(r["id"]) for r in direct_gin[:25])
         # 2. Exact collecting-point / inventory number (two fast indexed queries — avoids works seq scan!)
         if wanted["value"]:
             n_clauses = ["norm = %s", "how <> 'link'"]
@@ -1038,10 +1045,10 @@ class PgWorkFinder:
             rec_ids = [str(r["record_id"]) for r in rec_rows]
             if rec_ids:
                 wrows = conn.execute(
-                    "SELECT id FROM verso_serve.works WHERE record_ids && %s::text[] LIMIT 150",
+                    "SELECT id FROM verso_serve.works WHERE record_ids && %s::text[]",
                     (rec_ids,),
                 ).fetchall()
-                ids.extend(str(r["id"]) for r in wrows)
+                ids.extend(str(r["id"]) for r in wrows[:150])
         return list(dict.fromkeys(ids))
 
     def answer(
@@ -1523,6 +1530,8 @@ class PgWorkIndex:
         self._finder = PgWorkFinder(db, records)
         self._english: WF_FILE.English | None = None
         self._english_lock = threading.Lock()
+        self._work_cache: collections.OrderedDict[str, tuple[float, dict[str, Any] | None]] = collections.OrderedDict()
+        self._work_cache_lock = threading.Lock()
 
     def available(self) -> bool:
         return True
@@ -1771,23 +1780,50 @@ class PgWorkIndex:
         }
 
     def work(self, record_id: str) -> dict[str, Any] | None:
+        now = time.monotonic()
+        with self._work_cache_lock:
+            cached = self._work_cache.get(record_id)
+            if cached is not None and now - cached[0] < 60.0:
+                self._work_cache.move_to_end(record_id)
+                return cached[1]
+
+        result = self._load_work(record_id)
+        with self._work_cache_lock:
+            self._work_cache[record_id] = (now, result)
+            self._work_cache.move_to_end(record_id)
+            while len(self._work_cache) > 256:
+                self._work_cache.popitem(last=False)
+        return result
+
+    def _load_work(self, record_id: str) -> dict[str, Any] | None:
         with self.pg.pool.connection() as conn:
+            # 1. Fast PK lookup first (~0.4ms). Only fall back to GIN array containment without SQL LIMIT
+            # so Postgres never picks a 2.18M-row Seq Scan on OR + LIMIT 1 (~2,800ms -> ~1ms).
             wrow = conn.execute(
-                "SELECT * FROM verso_serve.works WHERE id = %s OR record_ids @> ARRAY[%s]::text[] LIMIT 1",
-                (record_id, record_id),
+                "SELECT * FROM verso_serve.works WHERE id = %s",
+                (record_id,),
             ).fetchone()
+            if wrow is None:
+                wrow = conn.execute(
+                    "SELECT * FROM verso_serve.works WHERE record_ids @> ARRAY[%s]::text[]",
+                    (record_id,),
+                ).fetchone()
             if wrow:
                 member_ids = list(wrow["record_ids"])
                 work_id = wrow["id"]
                 is_work = bool(wrow["is_work"])
                 kind_label = wrow["kind_label"]
             else:
-                if self.records.body(record_id) is None:
+                direct_rec = conn.execute(
+                    "SELECT id, kind, kind_label, title, artist, source, thumb, body FROM verso_serve.records WHERE id = %s",
+                    (record_id,),
+                ).fetchone()
+                if direct_rec is None:
                     return None
                 member_ids = [record_id]
                 work_id = record_id
                 is_work = True
-                kind_label = ""
+                kind_label = str(direct_rec["kind_label"] or "")
 
             rec_rows = conn.execute(
                 "SELECT id, kind, kind_label, title, artist, source, thumb, body FROM verso_serve.records WHERE id = ANY(%s)",
@@ -1814,37 +1850,44 @@ class PgWorkIndex:
                 (member_ids, member_ids),
             ).fetchall()
 
-        reasons_by_rec: dict[str, list[str]] = collections.defaultdict(list)
-        for jr in join_rows:
-            reasons_by_rec[jr["a"]].append(jr["why"])
-            reasons_by_rec[jr["b"]].append(jr["why"])
+            reasons_by_rec: dict[str, list[str]] = collections.defaultdict(list)
+            for jr in join_rows:
+                reasons_by_rec[jr["a"]].append(jr["why"])
+                reasons_by_rec[jr["b"]].append(jr["why"])
 
-        # Build shared-number others via Postgres indexed lookup
-        shared_others: list[dict[str, Any]] = []
-        seen_other_ids = set(member_ids)
-        with self.pg.pool.connection() as conn:
+            # Build shared-number others via single batched Postgres indexed lookup
+            shared_others: list[dict[str, Any]] = []
+            seen_other_ids = set(member_ids)
             num_pairs: list[tuple[str, str, str]] = []
             for b in ordered_bodies:
                 for n in b.get("numbers") or []:
                     if n.get("kind") in WF_FILE.SHARED and n.get("how") != "link":
                         num_pairs.append((n["kind"], n["norm"], n.get("verbatim") or n["norm"]))
+            unique_pairs = list(dict.fromkeys(num_pairs))[:12]
             shares_by_id: dict[str, list[str]] = collections.defaultdict(list)
             other_meta: dict[str, dict[str, Any]] = {}
-            for nkind, nnorm, nverb in list(dict.fromkeys(num_pairs))[:12]:
+            if unique_pairs:
+                verb_map = {(nk, nn): nv for nk, nn, nv in unique_pairs}
+                nkinds = [nk for nk, _nn, _nv in unique_pairs]
+                nnorms = [nn for _nk, nn, _nv in unique_pairs]
                 rows = conn.execute(
                     """
-                    SELECT DISTINCT r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb
-                    FROM verso_serve.numbers n
+                    SELECT DISTINCT n.kind AS nkind, n.norm AS nnorm,
+                           r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb
+                    FROM unnest(%s::text[], %s::text[]) AS q(kind, norm)
+                    JOIN verso_serve.numbers n ON n.kind = q.kind AND n.norm = q.norm
                     JOIN verso_serve.records r ON r.id = n.record_id
-                    WHERE n.kind = %s AND n.norm = %s AND NOT (n.record_id = ANY(%s)) AND n.how <> 'link'
-                    LIMIT 15
+                    WHERE NOT (n.record_id = ANY(%s)) AND n.how <> 'link'
+                    LIMIT 60
                     """,
-                    (nkind, nnorm, member_ids),
+                    (nkinds, nnorms, member_ids),
                 ).fetchall()
                 for r in rows:
                     oid = r["id"]
                     if oid in seen_other_ids:
                         continue
+                    nkind, nnorm = r["nkind"], r["nnorm"]
+                    nverb = verb_map.get((nkind, nnorm), nnorm)
                     shares_by_id[oid].append(f"{W.number_name(nkind)} {nverb}")
                     other_meta[oid] = self.records.row(r)
 

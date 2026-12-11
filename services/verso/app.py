@@ -1532,9 +1532,15 @@ def create_app(
                 with pg_db.pool.connection() as conn:
                     wrow = conn.execute(
                         "SELECT id, title, artist, record_ids, source_kinds, min_year, max_year, has_differs "
-                        "FROM verso_serve.works WHERE id = %s OR record_ids @> ARRAY[%s]::text[] LIMIT 1",
-                        (wid, wid),
+                        "FROM verso_serve.works WHERE id = %s",
+                        (wid,),
                     ).fetchone()
+                    if wrow is None:
+                        wrow = conn.execute(
+                            "SELECT id, title, artist, record_ids, source_kinds, min_year, max_year, has_differs "
+                            "FROM verso_serve.works WHERE record_ids @> ARRAY[%s]::text[]",
+                            (wid,),
+                        ).fetchone()
                     member_ids = list(wrow["record_ids"]) if wrow and wrow.get("record_ids") else [wid]
                     recs = conn.execute(
                         "SELECT id, kind, kind_label, title, artist FROM verso_serve.records WHERE id = ANY(%s)",
