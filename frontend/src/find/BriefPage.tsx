@@ -11,23 +11,33 @@ import { Empty, ListHead, ListSkeleton, Problem } from "./parts";
 import { PvHeader } from "./PvHeader";
 import "./find.css";
 
+const thumbUrl = (file: string) => `/api/atlas/provenance/images/${encodeURIComponent(file)}`;
+
 interface BriefItem {
-  record_id: string;
+  id: string;
   title: string;
   artist: string;
   kind: string;
+  kind_label: string;
   note: string;
+  picture: string | null;
+  place: string | null;
+  first: number | null;
+  last: number | null;
   added_at: string | null;
 }
 
 interface BriefAnswer {
-  id: string;
-  name: string;
-  description: string;
-  share_slug: string;
-  author_name: string;
-  updated_at: string | null;
+  brief: {
+    slug: string;
+    name: string;
+    description: string;
+    author: string;
+    updated_at: string | null;
+    item_count: number;
+  };
   items: BriefItem[];
+  disclaimer?: string;
 }
 
 export function BriefPage({ slug }: { slug: string }) {
@@ -41,24 +51,28 @@ export function BriefPage({ slug }: { slug: string }) {
   });
 
   const data = load.data;
+  const brief = data?.brief;
+  const items = data?.items ?? [];
+
   useEffect(() => {
-    document.title = data ? `${data.name} · Investigation Brief · Verso` : "Investigation Brief · Verso";
-  }, [data]);
+    document.title = brief ? `${brief.name} · Investigation Brief · Verso` : "Investigation Brief · Verso";
+  }, [brief]);
 
   const exportMarkdown = () => {
-    if (!data) return;
+    if (!brief) return;
     const lines = [
-      `# ${data.name}`,
+      `# ${brief.name}`,
       "",
-      ...(data.description ? [data.description, ""] : []),
-      `Compiled by: ${data.author_name || "Verso researcher"}`,
+      ...(brief.description ? [brief.description, ""] : []),
+      `Compiled by: ${brief.author || "Verso researcher"}`,
       `Permalink: ${location.href}`,
       "",
-      ...data.items.flatMap((it, idx) => [
-        `## ${idx + 1}. ${it.title || it.record_id}`,
-        `- **Record ID:** \`${it.record_id}\``,
+      ...items.flatMap((it, idx) => [
+        `## ${idx + 1}. ${it.title || it.id}`,
+        `- **Record ID:** \`${it.id}\``,
         ...(it.artist ? [`- **Artist:** ${it.artist}`] : []),
-        ...(it.kind ? [`- **Source kind:** ${it.kind}`] : []),
+        ...(it.kind_label || it.kind ? [`- **Source kind:** ${it.kind_label || it.kind}`] : []),
+        ...(it.place ? [`- **Place:** ${it.place}`] : []),
         ...(it.note ? [`- **Research note:** ${it.note}`] : []),
         "",
       ]),
@@ -72,7 +86,7 @@ export function BriefPage({ slug }: { slug: string }) {
     URL.revokeObjectURL(url);
   };
 
-  const compareIds = (data?.items ?? []).map(i => i.record_id).slice(0, COMPARE_MAX);
+  const compareIds = items.map(i => i.id).filter(Boolean).slice(0, COMPARE_MAX);
 
   return (
     <div className="pv">
@@ -80,16 +94,16 @@ export function BriefPage({ slug }: { slug: string }) {
       <main className="pv-main pv-page" id="pv-main">
         {load.error ? (
           <Problem what="this investigation brief" retry={load.retry} />
-        ) : !data ? (
+        ) : !brief ? (
           <ListSkeleton />
         ) : (
           <>
             <ListHead
-              title={data.name}
+              title={brief.name}
               line={[
                 "Shared investigation brief",
-                data.author_name ? `Curated by ${data.author_name}` : "",
-                `${data.items.length} ${data.items.length === 1 ? "pinned record" : "pinned records"}`,
+                brief.author ? `Curated by ${brief.author}` : "",
+                `${items.length} ${items.length === 1 ? "pinned record" : "pinned records"}`,
               ].filter(Boolean).join(" · ")}
             >
               {compareIds.length >= 2 && (
@@ -102,30 +116,41 @@ export function BriefPage({ slug }: { slug: string }) {
             </ListHead>
 
             <div className="pv-read-page pv-brief-page">
-              {data.description && <p className="pv-brief-desc">{data.description}</p>}
+              {brief.description && <p className="pv-brief-desc">{brief.description}</p>}
               <div className="pv-lead" role="note">
                 <b>Researcher-curated working brief</b>
                 <span>
-                  This brief collects archival records assembled by a Verso user for side-by-side inspection.
-                  Citations link directly to underlying source dossiers; Verso does not adjudicate legal title.
+                  {data.disclaimer || "This brief collects archival records assembled by a Verso user for side-by-side inspection. Citations link directly to underlying source dossiers; Verso does not adjudicate legal title."}
                 </span>
               </div>
 
-              {data.items.length === 0 ? (
+              {items.length === 0 ? (
                 <Empty title="No records pinned yet" text="This brief does not contain any records yet." actions={[]} />
               ) : (
                 <ol className="pv-brief-list">
-                  {data.items.map((it, idx) => (
-                    <li key={it.record_id} className="pv-brief-item">
+                  {items.map((it, idx) => (
+                    <li key={it.id} className="pv-brief-item">
                       <span className="pv-brief-num">{idx + 1}</span>
                       <div className="pv-brief-copy">
-                        <a className="pv-strong" href={fileUrl(it.record_id)}>{it.title || it.record_id}</a>
-                        <p className="pv-meta">
-                          {[it.artist, it.kind, it.record_id].filter(Boolean).join(" · ")}
-                        </p>
+                        <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                          {it.picture && (
+                            <img
+                              src={thumbUrl(it.picture)}
+                              alt={it.title || it.id}
+                              style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 4, border: "1px solid var(--pv-line)", flexShrink: 0 }}
+                              loading="lazy"
+                            />
+                          )}
+                          <div style={{ minWidth: 0 }}>
+                            <a className="pv-strong" href={fileUrl(it.id)}>{it.title || it.id}</a>
+                            <p className="pv-meta">
+                              {[it.artist, it.kind_label || it.kind, it.place, it.id].filter(Boolean).join(" · ")}
+                            </p>
+                          </div>
+                        </div>
                         {it.note && <blockquote className="pv-brief-note">{it.note}</blockquote>}
                       </div>
-                      <a className="pv-btn" href={fileUrl(it.record_id)}>Open dossier</a>
+                      <a className="pv-btn" href={fileUrl(it.id)}>Open dossier</a>
                     </li>
                   ))}
                 </ol>

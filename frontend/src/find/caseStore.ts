@@ -109,12 +109,15 @@ interface ServerShortlistItem {
 }
 
 interface WorkspaceItemDTO {
-  record_id: string;
+  id?: string;
+  record_id?: string;
   title?: string;
   artist?: string;
   kind?: string;
+  kind_label?: string;
   note?: string;
   added_at?: string | null;
+  addedAt?: number;
 }
 
 function mapShortlistItems(raw: ServerShortlistItem[]): CaseItem[] {
@@ -133,15 +136,21 @@ function mapShortlistItems(raw: ServerShortlistItem[]): CaseItem[] {
 }
 
 function mapWorkspaceItems(raw: WorkspaceItemDTO[]): CaseItem[] {
-  return raw.map(item => ({
-    key: item.record_id,
-    ids: [item.record_id],
-    title: item.title || item.record_id,
-    artist: item.artist || "",
-    kind: item.kind || "",
-    note: item.note || "",
-    updated_at: item.added_at || new Date().toISOString(),
-  }));
+  const out: CaseItem[] = [];
+  for (const item of raw) {
+    const rid = item.id || item.record_id || "";
+    if (!rid) continue;
+    out.push({
+      key: rid,
+      ids: [rid],
+      title: item.title || rid,
+      artist: item.artist || "",
+      kind: item.kind_label || item.kind || "",
+      note: item.note || "",
+      updated_at: item.added_at || (item.addedAt ? new Date(item.addedAt).toISOString() : new Date().toISOString()),
+    });
+  }
+  return out;
 }
 
 let initStarted = false;
@@ -296,7 +305,8 @@ export async function createWorkspace(name: string, description = ""): Promise<v
       body: JSON.stringify({ name: trimmed, description: description.trim() }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const ws = (await res.json()) as WorkspaceSummary;
+    const body = (await res.json()) as { workspace?: WorkspaceSummary } | WorkspaceSummary;
+    const ws = "workspace" in body && body.workspace ? body.workspace : (body as WorkspaceSummary);
     writeSavedWsId(ws.id);
     setState({
       workspaces: [ws, ...state.workspaces],
@@ -318,7 +328,8 @@ export async function toggleWorkspaceShare(wsId: string, isPublic: boolean): Pro
       body: JSON.stringify({ is_public: isPublic }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const updated = (await res.json()) as WorkspaceSummary;
+    const body = (await res.json()) as { workspace?: WorkspaceSummary } | WorkspaceSummary;
+    const updated = "workspace" in body && body.workspace ? body.workspace : (body as WorkspaceSummary);
     setState({
       workspaces: state.workspaces.map(w => (w.id === wsId ? { ...w, ...updated } : w)),
       error: "",
