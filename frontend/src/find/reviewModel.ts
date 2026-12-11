@@ -22,7 +22,7 @@ export function parseReview(search: string): ReviewState {
 }
 export function reviewUrl(s: ReviewState): string {
   const p = new URLSearchParams();
-  if (s.mode && s.mode !== "findings") p.set("mode", s.mode);
+  if (s.mode && (s.mode !== "findings" || !s.check)) p.set("mode", s.mode);
   if (s.check) p.set("check", s.check);
   if (s.q) p.set("q", s.q);
   if (s.page > 1) p.set("page", String(s.page));

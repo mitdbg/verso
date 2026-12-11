@@ -102,8 +102,7 @@ def backfill_rijksmuseum(conn: psycopg.Connection, raw_root: Path) -> int:
     zpath = raw_root / "rijksmuseum_lido2020" / "202001-rma-lido-collection.zip"
     if not zpath.is_file():
         return 0
-    print(f"[rijksmuseum_lido] {len(missing):,} missing images; scanning {zpath.name}...", flush=True)
-    rec_re = re.compile(r"<lido:lido>.*?</lido:lido>", re.S)
+    print(f"[rijksmuseum_lido] {len(missing):,} missing images; streaming {zpath.name}...", flush=True)
     inv_re = re.compile(r"<lido:workID[^>]*>([^<]+)</lido:workID>")
     recid_re = re.compile(r"<lido:lidoRecID[^>]*>([^<]+)</lido:lidoRecID>")
     img_re = re.compile(r"<lido:linkResource[^>]*>(https?://[^<]+)</lido:linkResource>")
@@ -113,34 +112,53 @@ def backfill_rijksmuseum(conn: psycopg.Connection, raw_root: Path) -> int:
         for info in zf.infolist():
             if not info.filename.endswith(".xml"):
                 continue
-            raw = zf.read(info).decode("utf-8", errors="ignore")
-            for m in rec_re.finditer(raw):
-                chunk = m.group(0)
-                im = img_re.search(chunk)
-                if not im:
-                    continue
-                url = im.group(1).strip()
-                if url.startswith("http://"):
-                    url = "https://" + url[7:]
-                # Keep reasonable web width on googleusercontent URLs
-                if "lh3.googleusercontent.com" in url and "=s0" in url:
-                    url = url.replace("=s0", "=s800")
-                wm = inv_re.search(chunk)
-                rm = recid_re.search(chunk)
-                cands = []
-                if wm:
-                    cands.append(f"rijks:{wm.group(1).strip().replace(' ', '_')}")
-                if rm:
-                    slug = rm.group(1).strip().rsplit("/", 1)[-1]
-                    cands.append(f"rijks:{slug}")
-                for rid in cands:
-                    if rid in missing and rid not in seen:
-                        seen.add(rid)
-                        updates.append((rid, url, "Rijksmuseum Amsterdam", "CC0 1.0 Public Domain"))
+            buf_lines: list[str] = []
+            in_rec = False
+            with zf.open(info) as raw_f:
+                for raw_line in raw_f:
+                    line = raw_line.decode("utf-8", errors="ignore")
+                    if "<lido:lido>" in line or "<lido:lido " in line:
+                        in_rec = True
+                        buf_lines = [line]
+                        continue
+                    if not in_rec:
+                        continue
+                    buf_lines.append(line)
+                    if "</lido:lido>" not in line:
+                        continue
+                    in_rec = False
+                    chunk = "".join(buf_lines)
+                    buf_lines = []
+                    im = img_re.search(chunk)
+                    if not im:
+                        continue
+                    url = im.group(1).strip()
+                    if url.startswith("http://"):
+                        url = "https://" + url[7:]
+                    if "lh3.googleusercontent.com" in url and "=s0" in url:
+                        url = url.replace("=s0", "=s800")
+                    wm = inv_re.search(chunk)
+                    rm = recid_re.search(chunk)
+                    cands = []
+                    if wm:
+                        cands.append(f"rijks:{wm.group(1).strip().replace(' ', '_')}")
+                    if rm:
+                        slug = rm.group(1).strip().rsplit("/", 1)[-1]
+                        cands.append(f"rijks:{slug}")
+                    for rid in cands:
+                        if rid in missing and rid not in seen:
+                            seen.add(rid)
+                            updates.append((rid, url, "Rijksmuseum Amsterdam", "CC0 1.0 Public Domain"))
+                            if len(updates) >= 5000:
+                                _batch_update(conn, updates, label="rijksmuseum_lido")
+                                updates.clear()
+                            break
+                    if len(seen) >= len(missing):
                         break
             if len(seen) >= len(missing):
                 break
-    return _batch_update(conn, updates, label="rijksmuseum_lido")
+    _batch_update(conn, updates, label="rijksmuseum_lido")
+    return len(seen)
 
 
 def backfill_aic(conn: psycopg.Connection, raw_root: Path) -> int:

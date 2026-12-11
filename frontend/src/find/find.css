@@ -3689,6 +3689,13 @@
   border-bottom: 1px solid var(--pv-line2);
   padding-bottom: 2px;
 }
+.pv-triage-controls-row .pv-seg button em {
+  margin-left: 6px;
+  font-style: normal;
+  font-family: var(--pv-mono);
+  font-size: 11px;
+  opacity: 0.72;
+}
 .pv-filter-strip-inline {
   border-bottom: 0;
   padding-bottom: 0;

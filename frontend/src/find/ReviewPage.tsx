@@ -469,8 +469,9 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
     return () => { removeEventListener("popstate", sync); removeEventListener(NAV_EVENT, sync); };
   }, [initialMode]);
 
-  // Default landing queue on /provenance/review: Candidate Matches (unless a specific finding check/id is requested)
-  const mode: ReviewMode = state.mode || (state.check || state.id ? "findings" : "matches");
+  // Default landing queue on /provenance/review: Candidate Matches (unless a finding check or non-match finding id is requested)
+  const looksLikeMatchId = /^(?:vis|cand):/.test(state.id);
+  const mode: ReviewMode = state.mode || (state.check || (state.id && !looksLikeMatchId) ? "findings" : "matches");
   const isMatchMode = mode === "matches" || mode === "visual" || mode === "candidates";
   const matchKind: "all" | "visual_candidate" | "candidate_match" =
     mode === "visual" ? "visual_candidate" : mode === "candidates" ? "candidate_match" : "all";
@@ -528,8 +529,8 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
   const answeredQ = useRef(state.q);
   if (list.data) answeredQ.current = state.q;
 
-  const onMatchSelect = useCallback((id: string) => go({ id }, false), [go]);
-  const onMatchPage = useCallback((p: number) => go({ page: p, id: "" }), [go]);
+  const onMatchSelect = useCallback((id: string) => go({ mode: isMatchMode ? mode : "matches", id }, false), [go, isMatchMode, mode]);
+  const onMatchPage = useCallback((p: number) => go({ mode: isMatchMode ? mode : "matches", page: p, id: "" }), [go, isMatchMode, mode]);
   const onMatchKindChange = useCallback((next: "all" | "visual_candidate" | "candidate_match") => {
     go({
       mode: next === "visual_candidate" ? "visual" : next === "candidate_match" ? "candidates" : "matches",
