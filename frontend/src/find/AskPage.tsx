@@ -17,12 +17,17 @@ import { ASK_API, ASK_STORE_KEY, askConversation, askState, askUrl, canRetry, ci
   savedRows, spendLine, stepNote, tokens, type CitedRow, type Held } from "./askModel";
 import { EMPTY_FIND, findUrl } from "./findModel";
 import { Empty, ListHead } from "./parts";
+import { openAuthModal, useAuth } from "./authStore";
 import { PvHeader } from "./PvHeader";
 import { NAV_EVENT } from "./router";
 import "./find.css";
 
-/** This page's conversations: kept apart from the Ancient world's, and sent to this knowledge base's Ask. */
-export const provenanceAsk = new AskStore({ key: ASK_STORE_KEY, stream: (body, onEvent, signal) => streamAsk(body, onEvent, signal, ASK_API) });
+/** This page's conversations: kept apart from the Ancient world's, synced per user when signed in. */
+export const provenanceAsk = new AskStore({
+  key: ASK_STORE_KEY,
+  remoteBase: "/api/atlas/provenance/ask/conversations",
+  stream: (body, onEvent, signal) => streamAsk(body, onEvent, signal, ASK_API),
+});
 
 const StoreContext = createContext<AskStore>(provenanceAsk);
 /** For the answer being drawn: its cited rows by id, and what the server could not check. */
@@ -85,6 +90,7 @@ export function AskPage({ store = provenanceAsk }: { store?: AskStore }) {
   const [text, setText] = useState(() => (new URLSearchParams(location.search).get("q") || "").trim());
   const box = useRef<HTMLTextAreaElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
+  const auth = useAuth();
 
   const loadConfig = useCallback((signal?: AbortSignal) => fetchChatConfig(signal, ASK_API)
     .then(c => { setConfig(c); setConfigError(""); store.setLimits(c.limits); })
@@ -93,14 +99,22 @@ export function AskPage({ store = provenanceAsk }: { store?: AskStore }) {
     const c = new AbortController();
     void loadConfig(c.signal);
     return () => c.abort();
-  }, [loadConfig]);
+  }, [loadConfig, auth.authenticated, auth.user?.id]);
   useEffect(() => { store.setVisible(true); return () => store.setVisible(false); }, [store]);
   useEffect(() => { document.title = "Ask · Verso"; }, []);
+
+  useEffect(() => {
+    store.setRemoteSync(auth.authenticated);
+  }, [store, auth.authenticated, auth.user?.id]);
 
   // The address names the conversation in hand, so a kept one can be linked to and Back returns to the one before.
   const open = useCallback((id: string) => {
     if (!id) { store.reset(); setLost(""); return; }
-    setLost(store.load(id) ? "" : id);
+    if (store.load(id)) {
+      setLost("");
+      return;
+    }
+    void store.loadAsync(id).then(ok => setLost(ok ? "" : id));
   }, [store]);
   useEffect(() => {
     const sync = () => {
@@ -148,7 +162,7 @@ export function AskPage({ store = provenanceAsk }: { store?: AskStore }) {
     onCancel: async () => store.cancel(), onReload: async () => store.retry(),
   });
   const rows = useMemo(() => savedRows(saved, Date.now()), [saved]);
-  const placeholder = ready ? "Ask about the records: a number, a name, a painting, a sale" : state.kind === "locked" ? "Enter the access code first" : state.kind === "loading" ? "" : state.kind === "off" ? "Ask is not set up on this server" : "Ask cannot answer just now";
+  const placeholder = ready ? "Ask about the records: a number, a name, a painting, a sale" : state.kind === "login_required" ? "Sign in to ask a question" : state.kind === "locked" ? "Enter the access code first" : state.kind === "loading" ? "" : state.kind === "off" ? "Ask is not set up on this server" : "Ask cannot answer just now";
 
   return <StoreContext.Provider value={store}><AssistantRuntimeProvider runtime={runtime}><div className="pv">
     <PvHeader current="ask" />
@@ -178,6 +192,7 @@ export function AskPage({ store = provenanceAsk }: { store?: AskStore }) {
                 {!lost && !messages.length && <Opening state={state} config={config} onRetry={() => { setConfigError(""); void loadConfig(); }} onAsk={ask} onUnlocked={() => loadConfig()} />}
                 <ThreadPrimitive.Messages components={{ UserMessage: Question, AssistantMessage: Answer }} />
                 {messages.length > 0 && state.kind === "locked" && <AccessForm onUnlocked={() => loadConfig()} />}
+                {messages.length > 0 && state.kind === "login_required" && <LoginPrompt />}
               </div>
             </div>
             <form className="pv-ask-form" onSubmit={submit}>
@@ -205,6 +220,7 @@ function Opening({ state, config, onRetry, onAsk, onUnlocked }: { state: ReturnT
   if (state.kind === "unreachable") return <Empty title="Ask could not be reached" text={state.text} actions={[{ label: "Try again", onClick: onRetry }]} />;
   if (state.kind === "off") return <Empty title="Ask is not set up on this server" text={state.text} actions={[{ label: "Search the records", href: findUrl(EMPTY_FIND) }]} />;
   if (state.kind === "resting") return <Empty title="Ask cannot answer just now" text={state.text} actions={[{ label: "Check again", onClick: onRetry }]} />;
+  if (state.kind === "login_required") return <LoginPrompt />;
   if (state.kind === "locked") return <AccessForm onUnlocked={onUnlocked} />;
   return <div className="pv-ask-open">
     <p className="pv-ask-lead">Ask a question in plain words. An agent reads the provenance graph with the graph’s own tools and writes the answer from what the records state. It cites each record it used; the numbers open the record’s file. Where the records do not hold an answer, it says so.</p>
@@ -212,6 +228,29 @@ function Opening({ state, config, onRetry, onAsk, onUnlocked }: { state: ReturnT
     <h2>Questions to start from</h2>
     <ul className="pv-ask-starters">{config?.starters.map(s => <li key={s.id}><button type="button" onClick={() => onAsk(s.question)}>{s.question}</button></li>)}</ul>
   </div>;
+}
+
+function LoginPrompt() {
+  return (
+    <div className="pv-ask-access pv-ask-login">
+      <h2>Sign in to use Ask</h2>
+      <p>
+        Create a free Verso account or sign in to run AI provenance research, inspect 1933–1945
+        documentation gaps, and save workspaces. Explore, Triage, Map, Network, and every archival
+        dossier remain open without signing in.
+      </p>
+      <div className="pv-ask-access-row">
+        <button
+          type="button"
+          className="pv-btn is-primary"
+          onClick={() => openAuthModal("Sign in with a free Verso account to use Ask.")}
+        >
+          Sign in or create account
+        </button>
+        <a className="pv-btn" href={findUrl(EMPTY_FIND)}>Browse records</a>
+      </div>
+    </div>
+  );
 }
 
 /** Asks for the server's access code. The server keeps the session in a cookie; the code is not stored in the browser. */

@@ -8,8 +8,8 @@ export const REVIEW_PATH = "/provenance/review";
 export const isReviewPath = (pathname: string) => pathname.replace(/\/+$/, "") === REVIEW_PATH;
 export const REVIEW_PAGE = 50;
 
-export type ReviewMode = "findings" | "visual" | "candidates" | "ocr";
-export interface ReviewState { /** Review tab: Concord findings, visual leads, candidate leads, or OCR verification. */ mode?: ReviewMode; /** A check, by the short name the service lists findings under; "" for all. */ check: string; q: string; page: number; /** The finding or link open beside the list. */ id: string }
+export type ReviewMode = "matches" | "findings" | "visual" | "candidates" | "ocr" | "activity";
+export interface ReviewState { /** Review tab: unified candidate matches, provenance flags, legacy visual/candidates/ocr aliases, or personal activity. */ mode?: ReviewMode; /** A check, by the short name the service lists findings under; "" for all. */ check: string; q: string; page: number; /** The finding or link open beside the list. */ id: string }
 export const EMPTY_REVIEW: ReviewState = { check: "", q: "", page: 1, id: "" };
 export function parseReview(search: string): ReviewState {
   const p = new URLSearchParams(search);
@@ -17,12 +17,12 @@ export function parseReview(search: string): ReviewState {
   const rawMode = text("mode");
   const base: ReviewState = { check: /^[a-z-]{1,40}$/.test(text("check")) ? text("check") : "", q: text("q"), id: text("id"),
     page: /^\d{1,5}$/.test(text("page")) && Number(text("page")) > 0 ? Number(text("page")) : 1 };
-  if (rawMode === "visual" || rawMode === "candidates" || rawMode === "ocr") base.mode = rawMode;
+  if (rawMode === "matches" || rawMode === "findings" || rawMode === "visual" || rawMode === "candidates" || rawMode === "ocr" || rawMode === "activity") base.mode = rawMode;
   return base;
 }
 export function reviewUrl(s: ReviewState): string {
   const p = new URLSearchParams();
-  if (s.mode && s.mode !== "findings") p.set("mode", s.mode);
+  if (s.mode && (s.mode !== "findings" || !s.check)) p.set("mode", s.mode);
   if (s.check) p.set("check", s.check);
   if (s.q) p.set("q", s.q);
   if (s.page > 1) p.set("page", String(s.page));

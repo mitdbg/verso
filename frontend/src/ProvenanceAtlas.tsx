@@ -8,14 +8,18 @@ import { useEffect, useState } from "react";
 import { ComparePage } from "./find/ComparePage";
 import { FindPage } from "./find/FindPage";
 import { RecordPage } from "./find/RecordPage";
+import { OcrQueuePage } from "./find/OcrQueuePage";
 import { ReviewPage } from "./find/ReviewPage";
 import { AskPage } from "./find/AskPage";
 import { NetworkPage } from "./find/NetworkPage";
+import { ActorPage } from "./find/ActorPage";
+import { BriefPage } from "./find/BriefPage";
 import { FrameworksPage } from "./find/FrameworksPage";
+import { AuthModal } from "./find/AuthModal";
 import { CaseDrawer } from "./find/CaseDrawer";
 import { fileId } from "./find/recordModel";
 import { PlacePage as PvPlacePage, PlacesPage as PvPlacesPage, SourcesPage as PvSourcesPage, StartPage as PvStartPage } from "./find/Pages";
-import { legacyWorkId, MAP_VIEW, pageOf, placeId } from "./find/placesModel";
+import { actorId, briefSlug, legacyWorkId, MAP_VIEW, pageOf, placeId } from "./find/placesModel";
 import { installLinkInterceptor, NAV_EVENT, navigateTo } from "./find/router";
 
 export function ProvenanceAtlas() {
@@ -44,6 +48,8 @@ export function ProvenanceAtlas() {
 
   const file = fileId(loc.path) || legacyWorkId(loc.path);
   const place = placeId(loc.path);
+  const actor = actorId(loc.path);
+  const brief = briefSlug(loc.path);
 
   let view;
   switch (page) {
@@ -74,11 +80,17 @@ export function ProvenanceAtlas() {
     case "place":
       view = <PvPlacePage key={place} id={place} />;
       break;
+    case "actor":
+      view = <ActorPage key={actor} id={actor} />;
+      break;
+    case "brief":
+      view = <BriefPage key={brief} slug={brief} />;
+      break;
     case "sources":
       view = <PvSourcesPage key="sources" />;
       break;
     case "ocr-queue":
-      view = <ReviewPage key="review-ocr" initialMode="ocr" />;
+      view = <OcrQueuePage key="ocr-queue" />;
       break;
     case "frameworks":
       view = <FrameworksPage key="frameworks" />;
@@ -93,6 +105,7 @@ export function ProvenanceAtlas() {
     <>
       {view}
       <CaseDrawer />
+      <AuthModal />
     </>
   );
 }

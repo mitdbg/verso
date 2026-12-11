@@ -79,13 +79,67 @@ export class AskStore {
   private limits: AskLimits = DEFAULT_LIMITS;
 
   private key: string;
+  private remoteBase: string | null = null;
+  private remoteEnabled = false;
 
   /** `key`: the prefix of this store's entries in localStorage, so each knowledge base keeps its own conversations. */
-  constructor(opts: { stream?: typeof streamAsk; key?: string } = {}) {
+  constructor(opts: { stream?: typeof streamAsk; key?: string; remoteBase?: string } = {}) {
     this.key = opts.key ?? KEY;
     this.stream = opts.stream ?? streamAsk;
+    this.remoteBase = opts.remoteBase ?? null;
     const settings = read<{ autoNavigate?: boolean }>(SETTINGS);
     this.state = { conversation: newId(), messages: [], running: false, autoNavigate: settings?.autoNavigate ?? true, unseen: 0, visible: false, saved: this.readSaved() };
+  }
+
+  /** Enable or disable per-user PostgreSQL conversation sync when authenticated. */
+  setRemoteSync(enabled: boolean) {
+    if (this.remoteEnabled === enabled) return;
+    this.remoteEnabled = enabled;
+    if (enabled && this.remoteBase) {
+      void this.syncFromServer();
+    } else {
+      this.set({ saved: this.readSaved() });
+    }
+  }
+
+  async syncFromServer(): Promise<void> {
+    if (!this.remoteEnabled || !this.remoteBase) return;
+    try {
+      const res = await fetch(this.remoteBase, { credentials: "same-origin", headers: { Accept: "application/json" } });
+      if (!res.ok) return;
+      const body = (await res.json()) as { conversations?: SavedConversation[] };
+      const remote = Array.isArray(body.conversations) ? body.conversations : [];
+      const merged = new Map<string, SavedConversation>();
+      for (const s of remote) merged.set(s.id, s);
+      for (const s of this.readSaved()) {
+        if (!merged.has(s.id)) merged.set(s.id, s);
+      }
+      const list = Array.from(merged.values()).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 40);
+      this.set({ saved: list });
+    } catch {
+      // keep local list on transient failure
+    }
+  }
+
+  /** Reopen a saved conversation from browser storage or per-user server history. */
+  async loadAsync(id: string): Promise<boolean> {
+    if (this.load(id)) return true;
+    if (!this.remoteEnabled || !this.remoteBase) return false;
+    try {
+      const res = await fetch(`${this.remoteBase}/${encodeURIComponent(id)}`, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) return false;
+      const body = (await res.json()) as { messages?: ChatMessage[]; at?: number };
+      if (!Array.isArray(body.messages)) return false;
+      write(this.key + id, { messages: body.messages, at: body.at ?? Date.now() });
+      this.cancel();
+      this.set({ conversation: id, messages: body.messages, unseen: 0 });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
@@ -134,23 +188,44 @@ export class AskStore {
     return out;
   }
 
-  /** Drop a kept conversation from this browser. The one on screen is closed too. */
+  /** Drop a kept conversation from this browser (and server when signed in). The one on screen is closed too. */
   forget(id: string) {
     try { localStorage.removeItem(this.key + id); } catch { /* ignore */ }
     write(this.key + "index", (read<string[]>(this.key + "index") || []).filter(x => x !== id));
     if (id === this.state.conversation) { this.cancel(); this.set({ conversation: newId(), messages: [], unseen: 0 }); }
-    this.set({ saved: this.readSaved() });
+    this.set({ saved: this.state.saved.filter(s => s.id !== id) });
+    if (this.remoteEnabled && this.remoteBase) {
+      void fetch(`${this.remoteBase}/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      }).catch(() => undefined);
+    }
   }
 
   private save() {
     const done = this.state.messages.filter(m => m.status !== "running");
     if (!done.length) return;
-    write(this.key + this.state.conversation, { messages: done, at: Date.now() });
-    const index = (read<string[]>(this.key + "index") || []).filter(x => x !== this.state.conversation);
-    index.unshift(this.state.conversation);
+    const now = Date.now();
+    const convId = this.state.conversation;
+    write(this.key + convId, { messages: done, at: now });
+    const index = (read<string[]>(this.key + "index") || []).filter(x => x !== convId);
+    index.unshift(convId);
     for (const old of index.splice(MAX_SAVED)) { try { localStorage.removeItem(this.key + old); } catch { /* ignore */ } }
     write(this.key + "index", index);
-    this.set({ saved: this.readSaved() });
+    const firstUser = done.find(m => m.role === "user");
+    const answers = done.filter(m => m.role === "assistant" && m.status === "done").length;
+    const entry: SavedConversation = { id: convId, title: firstUser?.text || convId, at: now, answers };
+    const nextSaved = [entry, ...this.state.saved.filter(s => s.id !== convId)].slice(0, 40);
+    this.set({ saved: nextSaved });
+    if (this.remoteEnabled && this.remoteBase && firstUser) {
+      void fetch(`${this.remoteBase}/${encodeURIComponent(convId)}`, {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ title: firstUser.text, messages: done }),
+      }).catch(() => undefined);
+    }
   }
 
   send(question: string, view: ViewContext | null) {

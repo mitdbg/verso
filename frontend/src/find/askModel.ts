@@ -8,6 +8,7 @@ import { CITATION, CITE_PREFIX, splitIds } from "../chat/citations";
 import type { ChatConfig, Grounding, Spend, Step } from "../chat/types";
 import type { SavedConversation } from "../chat/store";
 import { fileUrl } from "./recordModel";
+import { actorUrl } from "./placesModel";
 
 export const ASK_PATH = "/provenance/ask";
 /** The service's address for this Ask, and the prefix of its conversations in this browser. */
@@ -28,23 +29,32 @@ const fmt = (n: number) => n.toLocaleString("en-US");
  * An answer's text with each citation turned into its number, and the cited ids in order of first mention.
  * "[card:1; wikidata:Q2]" reads "[1][2]"; a record cited again keeps its number. Code is left as written.
  */
+const BACKTICK_RECORD_ID = /^`((?:provrec|provwork|provstop|evclaim|provactor|actor|person|org|collection|sale_event|archival_unit):[^`\s,;]+)`$/;
+
 export function numberCitations(text: string): { text: string; ids: string[] } {
   const ids: string[] = [];
   const numberOf = (id: string) => { let at = ids.indexOf(id); if (at < 0) { ids.push(id); at = ids.length - 1; } return at + 1; };
   const parts = text.split(/(```[\s\S]*?```|`[^`\n]*`)/);
-  const out = parts.map((part, i) => i % 2 ? part : part.replace(CITATION, (_m, group: string) =>
-    splitIds(group).map(id => `[${numberOf(id)}](${CITE_PREFIX}${encodeURIComponent(id)})`).join(""))).join("");
+  const out = parts.map((part, i) => {
+    if (i % 2) {
+      const m = BACKTICK_RECORD_ID.exec(part);
+      if (m) return `[${numberOf(m[1])}](${CITE_PREFIX}${encodeURIComponent(m[1])})`;
+      return part;
+    }
+    return part.replace(CITATION, (_m, group: string) =>
+      splitIds(group).map(id => `[${numberOf(id)}](${CITE_PREFIX}${encodeURIComponent(id)})`).join(""));
+  }).join("");
   return { text: out, ids };
 }
 
 /** What the public records hold for a cited id (the service's `/cited`). */
-export interface Held { /** The id the record pages know it by, when the graph names it otherwise. */ file?: string; /** What was cited is a part of that record (a step, a number, a name found in its text): the graph's word for it. */ part?: string; title: string | null; artist: string | null; kind: string }
+export interface Held { /** The id the record pages know it by, when the graph names it otherwise. */ file?: string; /** The actor dossier id when the citation resolves to a provenance actor or collector authority. */ actor?: string; /** What was cited is a part of that record (a step, a number, a name found in its text): the graph's word for it. */ part?: string; title: string | null; artist: string | null; kind: string }
 /** A row of "Records cited": its number, the record, and its file page when the public records hold it. */
 export interface CitedRow { n: number; id: string; /** The identifier to show: the record page's own id when known, else the graph's. */ shown: string; title: string; artist: string; kind: string; href: string | null; /** The service has said whether the public records hold it. */ answered: boolean; /** No lookup of the conversation returned it. */ unchecked: boolean }
 
 const KIND_WORDS: Record<string, string> = {
   card: "Property card", notice: "French notice", wikidata: "Wikidata item", museum: "Museum record", ledger: "Ledger entry",
-  photo: "Photo link", sale: "Auction sale", sale_lot: "Auction lot",
+  photo: "Photo link", sale: "Auction sale", sale_lot: "Auction lot", actor: "Provenance actor",
 };
 /** A record kind in a registrar's words; a kind this page has no word for is shown as the export names it. */
 export const kindWord = (kind: string) => KIND_WORDS[kind] || kind.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
@@ -57,8 +67,9 @@ export function citedRows(ids: string[], held: Record<string, Held> | null, grou
   const loose = new Set(grounding?.ids.not_checked || []);
   return ids.map((id, i) => {
     const found = held?.[id];
-    return { n: i + 1, id, shown: found?.file || id, title: found ? found.title || "Untitled" : "", artist: found?.artist || "", kind: found ? citedKind(found) : "",
-      href: found ? fileUrl(found.file || id) : null, answered: held !== null, unchecked: loose.has(id) };
+    const href = found ? (found.actor ? actorUrl(found.actor) : fileUrl(found.file || id)) : null;
+    return { n: i + 1, id, shown: found?.file || found?.actor || id, title: found ? found.title || "Untitled" : "", artist: found?.artist || "", kind: found ? citedKind(found) : "",
+      href, answered: held !== null, unchecked: loose.has(id) };
   });
 }
 
@@ -120,6 +131,7 @@ export type AskState =
   | { kind: "unreachable"; text: string }
   | { kind: "off"; text: string }
   | { kind: "resting"; text: string }
+  | { kind: "login_required" }
   | { kind: "locked" }
   | { kind: "ready" };
 
@@ -130,6 +142,7 @@ export function askState(config: ChatConfig | null, configError: string): AskSta
     return { kind: "off", text: `This server has no Ask for Art provenance yet: it needs a key for the language model, the graph's tool service and a published version of the graph to read. ${ELSEWHERE}` };
   }
   if (config.available === false) return { kind: "resting", text: `${config.unavailable_reason || "It cannot answer questions at the moment."} ${ELSEWHERE}` };
+  if (config.access === "login_required") return { kind: "login_required" };
   if (config.access === "required") return { kind: "locked" };
   return { kind: "ready" };
 }
@@ -142,12 +155,12 @@ const PROBLEMS: Record<string, string> = {
   budget_day: "Today's spending limit is reached", budget_reader: "Your spending limit for today is reached", budget_answer: "This answer reached its spending limit",
   step_limit: "The question needed too many lookups", timeout: "The answer took too long", output_limit: "The answer was too long",
   empty: "The model returned no answer", rate_limited: "You have asked the most questions allowed for now", queue_full: "Ask is busy",
-  access_required: "An access code is needed", invalid: "The question was not accepted", too_large: "The question was not accepted",
+  access_required: "An access code is needed", login_required: "Sign in to use Ask", invalid: "The question was not accepted", too_large: "The question was not accepted",
   refused: "The question was not accepted", internal: "Ask failed",
 };
 export const problemTitle = (code: string) => PROBLEMS[code] || "Ask failed";
 /** Reasons that asking again at once cannot change. */
-const NO_RETRY = new Set(["budget_day", "budget_reader", "rate_limited", "disabled", "unavailable", "no_credit", "access_required"]);
+const NO_RETRY = new Set(["budget_day", "budget_reader", "rate_limited", "disabled", "unavailable", "no_credit", "access_required", "login_required"]);
 export const canRetry = (code: string) => !NO_RETRY.has(code);
 /** The sentence under the heading: the server's own, with what it means for the text on screen when an answer was cut short. */
 export function problemText(code: string, message: string, hasText: boolean): string {

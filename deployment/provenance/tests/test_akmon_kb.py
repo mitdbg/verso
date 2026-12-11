@@ -139,16 +139,43 @@ def test_open_museum_parsers_enforce_rights_and_ulan() -> None:
         "artist_title": "Claude Monet",
         "provenance_text": "Durand-Ruel, Paris, 1906.",
         "description": "CC BY 4.0 long narrative that must be omitted",
+        "is_public_domain": True,
+        "image_id": "abc-123",
     })
     assert aic is not None
     assert "CC BY 4.0 long narrative" not in json.dumps(aic)
+    assert len(aic["images"]) == 1
+    assert aic["images"][0]["url"] == "https://www.artic.edu/iiif/2/abc-123/full/600,/0/default.jpg"
+
+    aic_non_pd = parse_aic_item({
+        "id": 124,
+        "title": "Modern Work",
+        "provenance_text": "Purchased 1990.",
+        "is_public_domain": False,
+        "image_id": "restricted-999",
+    })
+    assert aic_non_pd is not None and aic_non_pd["images"] == []
 
     assert parse_smk_item({"id": "1", "public_domain": False, "object_history_note": "Held 1940"}) is None
-    smk = parse_smk_item({"object_number": "KMS1", "public_domain": True, "object_history_note": "Acquired 1950", "titles": [{"title": "Harbor"}]})
+    smk = parse_smk_item({
+        "object_number": "KMS1",
+        "public_domain": True,
+        "object_history_note": "Acquired 1950",
+        "titles": [{"title": "Harbor"}],
+        "image_thumbnail": "https://iip-thumb.smk.dk/iiif/jp2/kms1.tif.jp2/full/!1024,/0/default.jpg",
+    })
     assert smk is not None and smk["id"] == "smk_open:KMS1"
+    assert len(smk["images"]) == 1 and smk["images"][0]["url"].startswith("https://iip-thumb.smk.dk/")
 
-    cma = parse_cleveland_item({"id": "99", "title": "Portrait", "provenance": [{"description": "Galerie Matthiesen", "dates": "1938"}]})
+    cma = parse_cleveland_item({
+        "id": "99",
+        "title": "Portrait",
+        "share_license_status": "CC0",
+        "images": {"web": {"url": "https://openaccess-cdn.clevelandart.org/99_web.jpg"}},
+        "provenance": [{"description": "Galerie Matthiesen", "dates": "1938"}],
+    })
     assert cma is not None and cma["id"] == "cma_open:99"
+    assert len(cma["images"]) == 1 and cma["images"][0]["url"] == "https://openaccess-cdn.clevelandart.org/99_web.jpg"
 
 
 def test_vlm_ocr_merge_preserves_existing_fields_and_adds_attributed_ocr():

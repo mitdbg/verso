@@ -7,8 +7,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useLoad } from "../useLoad";
 import { fmt, ocrExportHref, works, type OcrQueueAnswer, type OcrQueueItem } from "../provenanceWorks";
+import { openAuthModal, useAuth } from "./authStore";
+import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 import { imageSrc } from "./compareModel";
 import { fileUrl } from "./recordModel";
+import { DataSwitch } from "./parts";
 import { PvHeader } from "./PvHeader";
 import "./find.css";
 
@@ -121,13 +124,27 @@ function buildInitialDraft(item: OcrQueueItem): Record<string, string> {
   return ordered;
 }
 
-export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boolean; externalQ?: string } = {}) {
+export function OcrQueuePage({
+  embedded = false,
+  externalQ,
+  onReviewed,
+}: {
+  embedded?: boolean;
+  externalQ?: string;
+  onReviewed?: () => void;
+} = {}) {
+  const auth = useAuth();
+  const { items: caseItems, workspaces, activeWorkspaceId } = useCaseStore();
+  const activeWsName = workspaces.find(w => w.id === activeWorkspaceId)?.name;
   const [status, setStatus] = useState<QueueStatus>("unreviewed");
+  const [mineOnly, setMineOnly] = useState(false);
   const [localQ, setLocalQ] = useState("");
   const q = embedded ? (externalQ ?? "") : localQ;
   const [offset, setOffset] = useState(0);
   const [cursor, setCursor] = useState(0);
   const [reloadNonce, setReloadNonce] = useState(0);
+
+  const needsSignIn = auth.aiRequiresLogin && !auth.authenticated;
 
   const [zoom, setZoom] = useState(1);
   const [rot, setRot] = useState(0);
@@ -155,8 +172,8 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
   }, [embedded, externalQ]);
 
   const load = useLoad<OcrQueueAnswer>(
-    `ocr-queue|${status}|${q}|${offset}|${reloadNonce}`,
-    s => works.ocrQueue({ status, q, offset, limit: PAGE_SIZE }, s),
+    `ocr-queue|${status}|${mineOnly ? 1 : 0}|${q}|${offset}|${reloadNonce}`,
+    s => works.ocrQueue({ status: mineOnly ? "all" : status, mine: mineOnly ? 1 : undefined, q, offset, limit: PAGE_SIZE }, s),
   );
   const data = load.data;
   const items = useMemo(() => data?.items ?? [], [data]);
@@ -231,18 +248,24 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
   const saveAndAdvance = useCallback(
     async (chosenStatus: "verified" | "corrected" | "flagged") => {
       if (!active || saving) return;
+      if (needsSignIn) {
+        openAuthModal("Sign in with a free Verso account to verify and correct archival OCR transcriptions.");
+        return;
+      }
       setSaving(true);
       setFeedback(null);
       try {
-        await works.saveOcrReview({
+        const res = await works.saveOcrReview({
           record_id: active.id,
           status: chosenStatus,
           fields: draft,
           note,
           adapter: active.adapter || "",
         });
-        setFeedback({ kind: "ok", text: `Saved ${active.ref || active.id} as ${chosenStatus}.` });
-        if (status === "unreviewed") {
+        const who = res.reviewer ? ` by ${res.reviewer}` : "";
+        setFeedback({ kind: "ok", text: `Saved ${active.ref || active.id} as ${chosenStatus}${who}.` });
+        onReviewed?.();
+        if (status === "unreviewed" && !mineOnly) {
           if (cursor >= items.length - 1 && cursor > 0) {
             setCursor(c => Math.max(0, c - 1));
           }
@@ -260,7 +283,7 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
         setSaving(false);
       }
     },
-    [active, cursor, draft, items.length, note, saving, status],
+    [active, cursor, draft, items.length, mineOnly, needsSignIn, note, onReviewed, saving, status],
   );
 
   useEffect(() => {
@@ -294,7 +317,7 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
         <div>
           <h1 className="pv-triage-h1">OCR Verification</h1>
           <p className="pv-sub">
-            Check extracted card fields against the original scan.
+            Check machine-transcribed archival index cards against the original scan.
             {summary && (
               <>
                 {" "}
@@ -305,11 +328,14 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
             )}
           </p>
         </div>
-        {data?.enabled && (
-          <a className="pv-btn" href={ocrExportHref} download>
-            Export JSONL
-          </a>
-        )}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          {!embedded && <DataSwitch current="ocr" />}
+          {data?.enabled && (
+            <a className="pv-btn" href={ocrExportHref} download>
+              Export JSONL
+            </a>
+          )}
+        </div>
       </header>
 
       <div className="pv-filter-strip" role="tablist" aria-label="Transcription status">
@@ -325,10 +351,11 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
               key={tab.key}
               type="button"
               role="tab"
-              aria-selected={status === tab.key}
-              className={`pv-filter-tab${status === tab.key ? " is-on" : ""}`}
+              aria-selected={status === tab.key && !mineOnly}
+              className={`pv-filter-tab${status === tab.key && !mineOnly ? " is-on" : ""}`}
               onClick={() => {
                 setStatus(tab.key);
+                setMineOnly(false);
                 setOffset(0);
                 setCursor(0);
               }}
@@ -338,6 +365,21 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
             </button>
           );
         })}
+        {auth.authenticated && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mineOnly}
+            className={`pv-filter-tab${mineOnly ? " is-on" : ""}`}
+            onClick={() => {
+              setMineOnly(v => !v);
+              setOffset(0);
+              setCursor(0);
+            }}
+          >
+            <span>My reviews</span>
+          </button>
+        )}
       </div>
 
       <div className="pv-ocrq-scroll">
@@ -529,22 +571,53 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
               <section className="pv-ocrq-form" aria-label="Transcription fields">
                 <div className="pv-ocrq-form-head">
                   <span className="pv-plate-label">Transcription Sheet</span>
-                  {active.review ? (
-                    <span className={`pv-dot-status is-${active.review.status === "flagged" ? "disputed" : "verified"}`}>
-                      <i aria-hidden="true" />
-                      {active.review.status.charAt(0).toUpperCase() + active.review.status.slice(1)}
-                    </span>
-                  ) : (
-                    <span className="pv-dot-status is-unreviewed">
-                      <i aria-hidden="true" />
-                      Unreviewed
-                    </span>
-                  )}
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    {(() => {
+                      const pinned = caseItems.some(i => i.key === active.id || i.ids.includes(active.id));
+                      const wsLabel = activeWsName ? `“${activeWsName}”` : "Workspace";
+                      return (
+                        <button
+                          type="button"
+                          className={`pv-btn pv-btn-sm${pinned ? " is-pinned" : ""}`}
+                          onClick={() =>
+                            pinned
+                              ? void removeFromCase(active.id)
+                              : void pinToCase({
+                                  id: active.id,
+                                  title: active.title,
+                                  artist: active.artist || "",
+                                  kind: active.kind_label || "OCR Card",
+                                })
+                          }
+                        >
+                          {pinned ? `Saved in ${wsLabel}` : `Save to ${wsLabel}`}
+                        </button>
+                      );
+                    })()}
+                    {active.review ? (
+                      <span className={`pv-dot-status is-${active.review.status === "flagged" ? "disputed" : "verified"}`}>
+                        <i aria-hidden="true" />
+                        {active.review.status.charAt(0).toUpperCase() + active.review.status.slice(1)}
+                        {active.review.reviewer ? ` · ${active.review.reviewer}` : ""}
+                      </span>
+                    ) : (
+                      <span className="pv-dot-status is-unreviewed">
+                        <i aria-hidden="true" />
+                        Unreviewed
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {!data.enabled && (
                   <p className="pv-meta" role="note" style={{ marginBottom: 10 }}>
                     Read-only mode: no writable review store configured on this server.
+                  </p>
+                )}
+
+                {auth.authenticated && auth.user && (
+                  <p className="pv-meta" style={{ marginBottom: 8 }}>
+                    Recording transcriptions as <strong>{auth.user.display_name}</strong>
                   </p>
                 )}
 
@@ -557,14 +630,14 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
                           id={`ocrq-${k}`}
                           rows={2}
                           value={v}
-                          disabled={!data.enabled}
+                          disabled={!data.enabled || needsSignIn}
                           onChange={e => setDraft(d => ({ ...d, [k]: e.target.value }))}
                         />
                       ) : (
                         <input
                           id={`ocrq-${k}`}
                           value={v}
-                          disabled={!data.enabled}
+                          disabled={!data.enabled || needsSignIn}
                           onChange={e => setDraft(d => ({ ...d, [k]: e.target.value }))}
                         />
                       )}
@@ -576,40 +649,53 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
                       id="ocrq-note"
                       placeholder="Handwriting, stamps, or legibility notes"
                       value={note}
-                      disabled={!data.enabled}
+                      disabled={!data.enabled || needsSignIn}
                       onChange={e => setNote(e.target.value)}
                     />
                   </div>
                 </div>
 
-                <div className="pv-ocrq-actions">
-                  <button
-                    type="button"
-                    className="pv-btn is-primary"
-                    disabled={!data.enabled || saving}
-                    onClick={() => void saveAndAdvance(dirty ? "corrected" : "verified")}
-                  >
-                    {saving ? "Saving…" : dirty ? "Save Corrections & Next" : "Verify & Next"}
-                    <kbd>⌘↵</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    className="pv-btn"
-                    disabled={!data.enabled || saving}
-                    onClick={() => void saveAndAdvance("flagged")}
-                  >
-                    Flag Illegible <kbd>⌥F</kbd>
-                  </button>
-                  {dirty && (
+                {needsSignIn ? (
+                  <div className="pv-triage-gate" style={{ marginTop: 12 }}>
+                    <p>Browsing archival scans is open to everyone. Sign in with a free Verso account to verify or correct OCR fields under your name.</p>
                     <button
                       type="button"
-                      className="pv-link"
-                      onClick={() => setDraft(initialDraft)}
+                      className="pv-btn is-primary"
+                      onClick={() => openAuthModal("Sign in with a free Verso account to save verified OCR transcriptions.")}
                     >
-                      Revert edits
+                      Sign in to verify scans
                     </button>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  <div className="pv-ocrq-actions">
+                    <button
+                      type="button"
+                      className="pv-btn is-primary"
+                      disabled={!data.enabled || saving}
+                      onClick={() => void saveAndAdvance(dirty ? "corrected" : "verified")}
+                    >
+                      {saving ? "Saving…" : dirty ? "Save Corrections & Next" : "Verify & Next"}
+                      <kbd>⌘↵</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      className="pv-btn"
+                      disabled={!data.enabled || saving}
+                      onClick={() => void saveAndAdvance("flagged")}
+                    >
+                      Flag Illegible <kbd>⌥F</kbd>
+                    </button>
+                    {dirty && (
+                      <button
+                        type="button"
+                        className="pv-link"
+                        onClick={() => setDraft(initialDraft)}
+                      >
+                        Revert edits
+                      </button>
+                    )}
+                  </div>
+                )}
                 {feedback && (
                   <p className={`pv-verdict-note is-${feedback.kind}`} role="status">
                     {feedback.text}
@@ -642,7 +728,7 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
   return (
     <div className="pv">
       <PvHeader
-        current="ocr"
+        current="sources"
         search={{
           q: localQ,
           what: "OCR cards",
@@ -654,7 +740,7 @@ export function OcrQueuePage({ embedded = false, externalQ }: { embedded?: boole
           },
         }}
       />
-      <main className="pv-main">{content}</main>
+      <main className="pv-main pv-ocrq-page">{content}</main>
     </div>
   );
 }

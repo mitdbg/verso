@@ -88,7 +88,9 @@ def _record_node_fact(
     numbers: list[dict[str, str]],
     rev: str,
     size: str = "",
+    images: list[dict[str, str]] | None = None,
 ) -> NodeFact:
+    img_list = [dict(im) for im in (images or []) if isinstance(im, Mapping) and (im.get("url") or im.get("file"))]
     body: dict[str, Any] = {
         "id": rid,
         "kind": kind,
@@ -103,7 +105,7 @@ def _record_node_fact(
             **({"artist": [artist]} if artist else {}),
             **({"size": [size]} if size else {}),
         },
-        "images": [],
+        "images": img_list,
         "reading": [],
     }
     return NodeFact(
@@ -119,7 +121,7 @@ def _record_node_fact(
             "source_ref": str(source.get("ref") or "")[:300],
             "source_url": str(source.get("url") or "")[:500],
             "licence": str(source.get("licence") or "")[:300],
-            "has_image": "false",
+            "has_image": "true" if img_list else "false",
             "picture_file": "",
             "body_json": json.dumps(body, ensure_ascii=False),
             "numbers_json": json.dumps(numbers, ensure_ascii=False),
@@ -228,10 +230,24 @@ def parse_cleveland_item(item: Mapping[str, Any]) -> dict[str, Any] | None:
         "url": str(item.get("url") or f"https://www.clevelandart.org/art/{acc or oid}"),
         "licence": "CC0 1.0 Universal (Cleveland Museum of Art)",
     }
+    images: list[dict[str, str]] = []
+    if item.get("share_license_status") in (None, "", "CC0"):
+        imgs_obj = item.get("images")
+        web_url = str(((imgs_obj.get("web") or {}).get("url") if isinstance(imgs_obj, Mapping) else "") or "").strip()
+        if web_url.startswith("http://"):
+            web_url = "https://" + web_url[7:]
+        if web_url.startswith("https://"):
+            images.append({
+                "file": "",
+                "url": web_url,
+                "caption": title,
+                "source": source["name"],
+                "rights": "CC0 1.0 Public Domain",
+            })
     return {
         "id": f"cma_open:{oid}", "kind": "cleveland_open", "kind_label": "Cleveland Museum of Art record",
         "title": title, "artist": artist, "source": source, "fields": fields,
-        "numbers": [], "size": dims,
+        "numbers": [], "size": dims, "images": images,
     }
 
 
@@ -266,10 +282,20 @@ def parse_aic_item(item: Mapping[str, Any]) -> dict[str, Any] | None:
         "url": f"https://www.artic.edu/artworks/{oid}",
         "licence": "CC0 1.0 Universal (Art Institute of Chicago; CC BY description omitted)",
     }
+    images: list[dict[str, str]] = []
+    image_id = str(item.get("image_id") or "").strip()
+    if image_id and item.get("is_public_domain") is True:
+        images.append({
+            "file": "",
+            "url": f"https://www.artic.edu/iiif/2/{image_id}/full/600,/0/default.jpg",
+            "caption": title,
+            "source": source["name"],
+            "rights": "CC0 1.0 Public Domain",
+        })
     return {
         "id": f"aic_open:{oid}", "kind": "aic_open", "kind_label": "Art Institute of Chicago record",
         "title": title, "artist": artist, "source": source, "fields": fields,
-        "numbers": [], "size": dims,
+        "numbers": [], "size": dims, "images": images,
     }
 
 
@@ -301,10 +327,24 @@ def parse_smk_item(item: Mapping[str, Any]) -> dict[str, Any] | None:
         "url": f"https://open.smk.dk/artwork/image/{oid}",
         "licence": "CC0 / Public Domain (SMK Copenhagen, public_domain=true)",
     }
+    images: list[dict[str, str]] = []
+    img_url = str(item.get("image_thumbnail") or "").strip()
+    if not img_url and item.get("image_iiif_info"):
+        img_url = str(item["image_iiif_info"]).replace("/info.json", "/full/!600,600/0/default.jpg").strip()
+    if img_url.startswith("http://"):
+        img_url = "https://" + img_url[7:]
+    if img_url.startswith("https://"):
+        images.append({
+            "file": "",
+            "url": img_url,
+            "caption": title,
+            "source": "SMK — Statens Museum for Kunst",
+            "rights": "CC0 1.0 Public Domain",
+        })
     return {
         "id": f"smk_open:{oid}", "kind": "smk_open", "kind_label": "SMK Copenhagen artwork",
         "title": title, "artist": artist, "source": source, "fields": fields,
-        "numbers": [], "size": "",
+        "numbers": [], "size": "", "images": images,
     }
 
 
@@ -367,6 +407,7 @@ class MetOpenAccessSource:
                             rid=rec["id"], kind=rec["kind"], kind_label=rec["kind_label"],
                             title=rec["title"], artist=rec["artist"], source=rec["source"],
                             fields=rec["fields"], numbers=rec["numbers"], rev=rev, size=rec["size"],
+                            images=rec.get("images"),
                         )
 
         return dataclasses.replace(
@@ -466,6 +507,7 @@ class AicOpenAccessSource:
                             rid=rec["id"], kind=rec["kind"], kind_label=rec["kind_label"],
                             title=rec["title"], artist=rec["artist"], source=rec["source"],
                             fields=rec["fields"], numbers=rec["numbers"], rev=rev, size=rec["size"],
+                            images=rec.get("images"),
                         )
 
         return dataclasses.replace(
@@ -518,6 +560,7 @@ class SmkPublicDomainSource:
                             rid=rec["id"], kind=rec["kind"], kind_label=rec["kind_label"],
                             title=rec["title"], artist=rec["artist"], source=rec["source"],
                             fields=rec["fields"], numbers=rec["numbers"], rev=rev, size=rec["size"],
+                            images=rec.get("images"),
                         )
 
         return dataclasses.replace(

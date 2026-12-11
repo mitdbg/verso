@@ -32,6 +32,7 @@ from . import workfilter as WF
 import unicodedata
 
 _NET_CACHE_LOCK = threading.Lock()
+_NET_INFLIGHT: dict[tuple[Any, ...], threading.Lock] = {}
 _EXTRA_FOLD = str.maketrans({"ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "ł": "l", "đ": "d", "ı": "i"})
 _HIGHLIGHT_START = "\u0002"
 _HIGHLIGHT_END = "\u0003"
@@ -179,15 +180,23 @@ def _build_work_match(row: dict[str, Any], terms: list[str], *, exact: bool = Fa
 
 
 class PgDatabase:
-    """Thin wrapper around a psycopg ConnectionPool."""
+    """Thin wrapper around a psycopg ConnectionPool hardened for multi-user scale."""
 
-    def __init__(self, dsn: str, *, min_size: int = 2, max_size: int = 12):
+    def __init__(self, dsn: str, *, min_size: int = 4, max_size: int | None = None):
         self.dsn = dsn
+        pool_max = max_size if max_size is not None else max(8, int(os.environ.get("VERSO_PG_POOL_MAX", "20")))
+        stmt_ms = max(2000, int(os.environ.get("VERSO_PG_STATEMENT_TIMEOUT_MS", "15000")))
         self.pool = ConnectionPool(
             conninfo=dsn,
-            min_size=min_size,
-            max_size=max_size,
-            kwargs={"row_factory": dict_row, "autocommit": True},
+            min_size=min(min_size, pool_max),
+            max_size=pool_max,
+            timeout=15.0,
+            max_idle=300.0,
+            kwargs={
+                "row_factory": dict_row,
+                "autocommit": True,
+                "options": f"-c statement_timeout={stmt_ms}",
+            },
             open=True,
         )
 
@@ -729,6 +738,28 @@ class PgPlaceStore:
         with _NET_CACHE_LOCK:
             if cache_key in self._net_cache:
                 return self._net_cache[cache_key]
+            key_lock = _NET_INFLIGHT.setdefault(cache_key, threading.Lock())
+            if len(_NET_INFLIGHT) > 256:
+                _NET_INFLIGHT.clear()
+                _NET_INFLIGHT[cache_key] = key_lock
+
+        with key_lock:
+            with _NET_CACHE_LOCK:
+                if cache_key in self._net_cache:
+                    return self._net_cache[cache_key]
+            return self._compute_network(cache_key, y0=y0, y1=y1, layer=layer, kind=kind, focus=focus, limit=limit)
+
+    def _compute_network(
+        self,
+        cache_key: tuple[Any, ...],
+        *,
+        y0: Optional[int],
+        y1: Optional[int],
+        layer: Optional[str],
+        kind: Optional[str],
+        focus: Optional[str],
+        limit: int,
+    ) -> dict[str, Any]:
 
         # Compute LEAD() over ALL stops in step order BEFORE filtering so an unresolved or
         # out-of-window middle stop breaks adjacency rather than fabricating an A -> B edge.
@@ -864,7 +895,7 @@ class PgPlaceStore:
             },
         }
         with _NET_CACHE_LOCK:
-            if len(self._net_cache) >= 64:
+            if len(self._net_cache) >= 128:
                 self._net_cache.clear()
             self._net_cache[cache_key] = res
         return res
@@ -1018,12 +1049,19 @@ class PgWorkFinder:
             return []
         wanted = W.parse_query(q_clean)
         ids: list[str] = []
-        # 1. Exact work or record ID (indexed via works_pkey + idx_vs_works_record_ids)
-        direct = conn.execute(
-            "SELECT id FROM verso_serve.works WHERE id = %s OR record_ids @> ARRAY[%s]::text[] LIMIT 25",
-            (q_clean, q_clean),
+        # 1. Exact work or record ID (two separate indexed queries — avoids PG OR+LIMIT Seq Scan on 2.18M rows!)
+        direct_pk = conn.execute(
+            "SELECT id FROM verso_serve.works WHERE id = %s",
+            (q_clean,),
         ).fetchall()
-        ids.extend(str(r["id"]) for r in direct)
+        ids.extend(str(r["id"]) for r in direct_pk)
+        if not direct_pk:
+            # Omit SQL LIMIT so planner always uses GIN idx_vs_works_record_ids (~0.1ms vs 2,780ms Seq Scan)
+            direct_gin = conn.execute(
+                "SELECT id FROM verso_serve.works WHERE record_ids @> ARRAY[%s]::text[]",
+                (q_clean,),
+            ).fetchall()
+            ids.extend(str(r["id"]) for r in direct_gin[:25])
         # 2. Exact collecting-point / inventory number (two fast indexed queries — avoids works seq scan!)
         if wanted["value"]:
             n_clauses = ["norm = %s", "how <> 'link'"]
@@ -1038,10 +1076,10 @@ class PgWorkFinder:
             rec_ids = [str(r["record_id"]) for r in rec_rows]
             if rec_ids:
                 wrows = conn.execute(
-                    "SELECT id FROM verso_serve.works WHERE record_ids && %s::text[] LIMIT 150",
+                    "SELECT id FROM verso_serve.works WHERE record_ids && %s::text[]",
                     (rec_ids,),
                 ).fetchall()
-                ids.extend(str(r["id"]) for r in wrows)
+                ids.extend(str(r["id"]) for r in wrows[:150])
         return list(dict.fromkeys(ids))
 
     def answer(
@@ -1523,6 +1561,9 @@ class PgWorkIndex:
         self._finder = PgWorkFinder(db, records)
         self._english: WF_FILE.English | None = None
         self._english_lock = threading.Lock()
+        self._work_cache: collections.OrderedDict[str, tuple[float, dict[str, Any] | None]] = collections.OrderedDict()
+        self._work_cache_lock = threading.Lock()
+        self._ocr_summary_cache: tuple[float, dict[str, int]] | None = None
 
     def available(self) -> bool:
         return True
@@ -1771,23 +1812,50 @@ class PgWorkIndex:
         }
 
     def work(self, record_id: str) -> dict[str, Any] | None:
+        now = time.monotonic()
+        with self._work_cache_lock:
+            cached = self._work_cache.get(record_id)
+            if cached is not None and now - cached[0] < 60.0:
+                self._work_cache.move_to_end(record_id)
+                return cached[1]
+
+        result = self._load_work(record_id)
+        with self._work_cache_lock:
+            self._work_cache[record_id] = (now, result)
+            self._work_cache.move_to_end(record_id)
+            while len(self._work_cache) > 256:
+                self._work_cache.popitem(last=False)
+        return result
+
+    def _load_work(self, record_id: str) -> dict[str, Any] | None:
         with self.pg.pool.connection() as conn:
+            # 1. Fast PK lookup first (~0.4ms). Only fall back to GIN array containment without SQL LIMIT
+            # so Postgres never picks a 2.18M-row Seq Scan on OR + LIMIT 1 (~2,800ms -> ~1ms).
             wrow = conn.execute(
-                "SELECT * FROM verso_serve.works WHERE id = %s OR record_ids @> ARRAY[%s]::text[] LIMIT 1",
-                (record_id, record_id),
+                "SELECT * FROM verso_serve.works WHERE id = %s",
+                (record_id,),
             ).fetchone()
+            if wrow is None:
+                wrow = conn.execute(
+                    "SELECT * FROM verso_serve.works WHERE record_ids @> ARRAY[%s]::text[]",
+                    (record_id,),
+                ).fetchone()
             if wrow:
                 member_ids = list(wrow["record_ids"])
                 work_id = wrow["id"]
                 is_work = bool(wrow["is_work"])
                 kind_label = wrow["kind_label"]
             else:
-                if self.records.body(record_id) is None:
+                direct_rec = conn.execute(
+                    "SELECT id, kind, kind_label, title, artist, source, thumb, body FROM verso_serve.records WHERE id = %s",
+                    (record_id,),
+                ).fetchone()
+                if direct_rec is None:
                     return None
                 member_ids = [record_id]
                 work_id = record_id
                 is_work = True
-                kind_label = ""
+                kind_label = str(direct_rec["kind_label"] or "")
 
             rec_rows = conn.execute(
                 "SELECT id, kind, kind_label, title, artist, source, thumb, body FROM verso_serve.records WHERE id = ANY(%s)",
@@ -1814,37 +1882,44 @@ class PgWorkIndex:
                 (member_ids, member_ids),
             ).fetchall()
 
-        reasons_by_rec: dict[str, list[str]] = collections.defaultdict(list)
-        for jr in join_rows:
-            reasons_by_rec[jr["a"]].append(jr["why"])
-            reasons_by_rec[jr["b"]].append(jr["why"])
+            reasons_by_rec: dict[str, list[str]] = collections.defaultdict(list)
+            for jr in join_rows:
+                reasons_by_rec[jr["a"]].append(jr["why"])
+                reasons_by_rec[jr["b"]].append(jr["why"])
 
-        # Build shared-number others via Postgres indexed lookup
-        shared_others: list[dict[str, Any]] = []
-        seen_other_ids = set(member_ids)
-        with self.pg.pool.connection() as conn:
+            # Build shared-number others via single batched Postgres indexed lookup
+            shared_others: list[dict[str, Any]] = []
+            seen_other_ids = set(member_ids)
             num_pairs: list[tuple[str, str, str]] = []
             for b in ordered_bodies:
                 for n in b.get("numbers") or []:
                     if n.get("kind") in WF_FILE.SHARED and n.get("how") != "link":
                         num_pairs.append((n["kind"], n["norm"], n.get("verbatim") or n["norm"]))
+            unique_pairs = list(dict.fromkeys(num_pairs))[:12]
             shares_by_id: dict[str, list[str]] = collections.defaultdict(list)
             other_meta: dict[str, dict[str, Any]] = {}
-            for nkind, nnorm, nverb in list(dict.fromkeys(num_pairs))[:12]:
+            if unique_pairs:
+                verb_map = {(nk, nn): nv for nk, nn, nv in unique_pairs}
+                nkinds = [nk for nk, _nn, _nv in unique_pairs]
+                nnorms = [nn for _nk, nn, _nv in unique_pairs]
                 rows = conn.execute(
                     """
-                    SELECT DISTINCT r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb
-                    FROM verso_serve.numbers n
+                    SELECT DISTINCT n.kind AS nkind, n.norm AS nnorm,
+                           r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb
+                    FROM unnest(%s::text[], %s::text[]) AS q(kind, norm)
+                    JOIN verso_serve.numbers n ON n.kind = q.kind AND n.norm = q.norm
                     JOIN verso_serve.records r ON r.id = n.record_id
-                    WHERE n.kind = %s AND n.norm = %s AND NOT (n.record_id = ANY(%s)) AND n.how <> 'link'
-                    LIMIT 15
+                    WHERE NOT (n.record_id = ANY(%s)) AND n.how <> 'link'
+                    LIMIT 60
                     """,
-                    (nkind, nnorm, member_ids),
+                    (nkinds, nnorms, member_ids),
                 ).fetchall()
                 for r in rows:
                     oid = r["id"]
                     if oid in seen_other_ids:
                         continue
+                    nkind, nnorm = r["nkind"], r["nnorm"]
+                    nverb = verb_map.get((nkind, nnorm), nnorm)
                     shares_by_id[oid].append(f"{W.number_name(nkind)} {nverb}")
                     other_meta[oid] = self.records.row(r)
 
@@ -2099,6 +2174,7 @@ class PgWorkIndex:
         q: str = "",
         offset: int = 0,
         limit: int = 25,
+        reviewer_user_id: str = "",
     ) -> dict[str, Any]:
         """Return structured LoRA OCR records joined with human review status for keyboard triage."""
         clauses = ["(r.body->'fields' @> '[{\"label\": \"OCR adapter\"}]'::jsonb)"]
@@ -2108,6 +2184,9 @@ class PgWorkIndex:
         elif status in ("verified", "corrected", "flagged"):
             clauses.append("rev.status = %s")
             params.append(status)
+        if reviewer_user_id:
+            clauses.append("rev.user_id = %s")
+            params.append(reviewer_user_id)
         if q:
             tsq = _parse_tsquery(q)
             if tsq:
@@ -2119,38 +2198,70 @@ class PgWorkIndex:
         where = " AND ".join(clauses)
 
         with self.pg.pool.connection() as conn:
-            summary_row = conn.execute(
-                """
-                SELECT
-                    count(*) AS total_ocr,
-                    count(*) FILTER (WHERE rev.record_id IS NULL) AS unreviewed,
-                    count(*) FILTER (WHERE rev.status = 'verified') AS verified,
-                    count(*) FILTER (WHERE rev.status = 'corrected') AS corrected,
-                    count(*) FILTER (WHERE rev.status = 'flagged') AS flagged
-                FROM verso_serve.records r
-                LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
-                WHERE (r.body->'fields' @> '[{"label": "OCR adapter"}]'::jsonb)
-                """
-            ).fetchone()
-            matched_row = conn.execute(
-                f"""
-                SELECT count(*) AS n
-                FROM verso_serve.records r
-                LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
-                WHERE {where}
-                """,
-                params,
-            ).fetchone()
+            conn.execute("ALTER TABLE verso_app.ocr_reviews ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT ''")
+            now = time.monotonic()
+            cached_sum = self._ocr_summary_cache
+            if cached_sum is not None and now - cached_sum[0] < 15.0:
+                summary_counts = dict(cached_sum[1])
+            else:
+                summary_row = conn.execute(
+                    """
+                    SELECT
+                        count(*) AS total_ocr,
+                        count(*) FILTER (WHERE rev.record_id IS NULL) AS unreviewed,
+                        count(*) FILTER (WHERE rev.status = 'verified') AS verified,
+                        count(*) FILTER (WHERE rev.status = 'corrected') AS corrected,
+                        count(*) FILTER (WHERE rev.status = 'flagged') AS flagged
+                    FROM verso_serve.records r
+                    LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
+                    WHERE (r.body->'fields' @> '[{"label": "OCR adapter"}]'::jsonb)
+                    """
+                ).fetchone()
+                summary_counts = {
+                    "total_ocr": int(summary_row["total_ocr"]) if summary_row else 0,
+                    "unreviewed": int(summary_row["unreviewed"]) if summary_row else 0,
+                    "verified": int(summary_row["verified"]) if summary_row else 0,
+                    "corrected": int(summary_row["corrected"]) if summary_row else 0,
+                    "flagged": int(summary_row["flagged"]) if summary_row else 0,
+                }
+                self._ocr_summary_cache = (now, summary_counts)
+
+            if not q and not reviewer_user_id and status in ("all", "unreviewed", "verified", "corrected", "flagged"):
+                total_matched = summary_counts["total_ocr"] if status == "all" else summary_counts[status]
+            else:
+                matched_row = conn.execute(
+                    f"""
+                    SELECT count(*) AS n
+                    FROM verso_serve.records r
+                    LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
+                    WHERE {where}
+                    """,
+                    params,
+                ).fetchone()
+                total_matched = int(matched_row["n"]) if matched_row else 0
+
+            # Avoid sorting 23k+ rows by (rev.record_id IS NOT NULL) when status already fixes it;
+            # lets Postgres stream directly from partial index idx_vs_records_ocr_sort (has_image DESC, id).
+            order_sql = (
+                "ORDER BY rev.updated_at DESC NULLS LAST, r.id"
+                if reviewer_user_id
+                else (
+                    "ORDER BY r.has_image DESC, r.id"
+                    if status in ("unreviewed", "verified", "corrected", "flagged")
+                    else "ORDER BY (rev.record_id IS NOT NULL), r.has_image DESC, r.id"
+                )
+            )
             rows = conn.execute(
                 f"""
                 SELECT r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb, r.body,
                        rev.status AS review_status, rev.fields AS review_fields,
                        rev.note AS review_note, rev.adapter AS review_adapter,
+                       rev.reviewer AS review_reviewer, rev.user_id AS review_user_id,
                        rev.updated_at AS review_updated_at
                 FROM verso_serve.records r
                 LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
                 WHERE {where}
-                ORDER BY (rev.record_id IS NOT NULL), r.has_image DESC, r.id
+                {order_sql}
                 LIMIT %s OFFSET %s
                 """,
                 params + [limit, offset],
@@ -2188,6 +2299,8 @@ class PgWorkIndex:
                     "fields": rf,
                     "note": r["review_note"] or "",
                     "adapter": r["review_adapter"] or adapter,
+                    "reviewer": r["review_reviewer"] or "",
+                    "user_id": r["review_user_id"] or "",
                     "updated_at": r["review_updated_at"].strftime("%Y-%m-%dT%H:%M:%SZ") if r["review_updated_at"] else "",
                 }
             items.append({
@@ -2206,16 +2319,10 @@ class PgWorkIndex:
             })
 
         return {
-            "total": int(matched_row["n"]) if matched_row else 0,
+            "total": total_matched,
             "offset": offset,
             "limit": limit,
-            "summary": {
-                "total_ocr": int(summary_row["total_ocr"]) if summary_row else 0,
-                "unreviewed": int(summary_row["unreviewed"]) if summary_row else 0,
-                "verified": int(summary_row["verified"]) if summary_row else 0,
-                "corrected": int(summary_row["corrected"]) if summary_row else 0,
-                "flagged": int(summary_row["flagged"]) if summary_row else 0,
-            },
+            "summary": summary_counts,
             "items": items,
         }
 
@@ -2334,9 +2441,30 @@ class PgFindingsStore:
             "records": meta.get("records") or {},
         }
 
-    def findings(self, *, check: str = "", q: str = "", offset: int = 0, limit: int = 25) -> dict[str, Any]:
+    def findings(
+        self,
+        *,
+        check: str = "",
+        q: str = "",
+        offset: int = 0,
+        limit: int = 25,
+        status: str = "",
+        reviewer_user_id: str = "",
+    ) -> dict[str, Any]:
         meta = self._bundle_meta()
         with self.pg.pool.connection() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS verso_app.finding_reviews (
+                    finding_id TEXT PRIMARY KEY,
+                    decision TEXT NOT NULL CHECK (decision IN ('unreviewed', 'confirmed', 'needs_research', 'not_applicable')),
+                    note TEXT NOT NULL DEFAULT '',
+                    reviewer TEXT NOT NULL DEFAULT '',
+                    user_id TEXT NOT NULL DEFAULT '',
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                )
+                """
+            )
             checks, _ = self._effective_checks(conn, meta)
             slug_to_key = {c.get("slug"): c.get("key") for c in checks if isinstance(c, dict)}
             valid_keys = {c.get("key") for c in checks if isinstance(c, dict)}
@@ -2349,34 +2477,85 @@ class PgFindingsStore:
             clauses: list[str] = []
             params: list[Any] = []
             if check_key:
-                clauses.append("check_key = %s")
+                clauses.append("f.check_key = %s")
                 params.append(check_key)
+            st_clean = status.strip().lower()
+            if st_clean in ("unreviewed", "confirmed", "needs_research", "not_applicable"):
+                clauses.append("coalesce(fr.decision, 'unreviewed') = %s")
+                params.append(st_clean)
+            if reviewer_user_id:
+                clauses.append("fr.user_id = %s")
+                params.append(reviewer_user_id)
             tsq = _parse_tsquery(q) if q else ""
             if tsq:
-                clauses.append("(search_vec @@ to_tsquery('simple', %s) OR title ILIKE %s OR summary ILIKE %s)")
+                clauses.append("(f.search_vec @@ to_tsquery('simple', %s) OR f.title ILIKE %s OR f.summary ILIKE %s)")
                 params.extend([tsq, f"%{q}%", f"%{q}%"])
             where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
 
-            tot_row = conn.execute(f"SELECT count(*) AS n FROM verso_serve.findings {where}", params).fetchone()
+            tot_row = conn.execute(
+                f"SELECT count(*) AS n FROM verso_serve.findings f LEFT JOIN verso_app.finding_reviews fr ON fr.finding_id = f.id {where}",
+                params,
+            ).fetchone()
+            order_sql = "ORDER BY fr.updated_at DESC NULLS LAST, f.id" if reviewer_user_id else "ORDER BY f.id"
             rows = conn.execute(
-                f"SELECT id, check_key, artifact, title, artist, summary FROM verso_serve.findings {where} ORDER BY id LIMIT %s OFFSET %s",
+                f"""
+                SELECT f.id, f.check_key, f.artifact, f.title, f.artist, f.summary,
+                       coalesce(fr.decision, 'unreviewed') AS decision,
+                       coalesce(fr.reviewer, '') AS reviewer,
+                       coalesce(fr.user_id, '') AS user_id,
+                       coalesce(fr.note, '') AS review_note,
+                       fr.updated_at AS review_updated_at
+                FROM verso_serve.findings f
+                LEFT JOIN verso_app.finding_reviews fr ON fr.finding_id = f.id
+                {where}
+                {order_sql}
+                LIMIT %s OFFSET %s
+                """,
                 params + [limit, offset],
             ).fetchall()
-            # Preserve per-check counts for the search query (without check filter) so tabs stay accurate!
-            q_clauses = [c for c in clauses if c != "check_key = %s"]
-            q_params = params[1:] if check_key else params
+            q_clauses: list[str] = []
+            q_params: list[Any] = []
+            if st_clean in ("unreviewed", "confirmed", "needs_research", "not_applicable"):
+                q_clauses.append("coalesce(fr.decision, 'unreviewed') = %s")
+                q_params.append(st_clean)
+            if reviewer_user_id:
+                q_clauses.append("fr.user_id = %s")
+                q_params.append(reviewer_user_id)
+            if tsq:
+                q_clauses.append("(f.search_vec @@ to_tsquery('simple', %s) OR f.title ILIKE %s OR f.summary ILIKE %s)")
+                q_params.extend([tsq, f"%{q}%", f"%{q}%"])
             q_where = f"WHERE {' AND '.join(q_clauses)}" if q_clauses else ""
             by_check_rows = conn.execute(
-                f"SELECT check_key, count(*) AS n FROM verso_serve.findings {q_where} GROUP BY check_key",
+                f"SELECT f.check_key, count(*) AS n FROM verso_serve.findings f LEFT JOIN verso_app.finding_reviews fr ON fr.finding_id = f.id {q_where} GROUP BY f.check_key",
                 q_params,
+            ).fetchall()
+
+            d_clauses: list[str] = []
+            d_params: list[Any] = []
+            if check_key:
+                d_clauses.append("f.check_key = %s")
+                d_params.append(check_key)
+            if tsq:
+                d_clauses.append("(f.search_vec @@ to_tsquery('simple', %s) OR f.title ILIKE %s OR f.summary ILIKE %s)")
+                d_params.extend([tsq, f"%{q}%", f"%{q}%"])
+            d_where = f"WHERE {' AND '.join(d_clauses)}" if d_clauses else ""
+            by_dec_rows = conn.execute(
+                f"SELECT coalesce(fr.decision, 'unreviewed') AS dec, count(*) AS n FROM verso_serve.findings f LEFT JOIN verso_app.finding_reviews fr ON fr.finding_id = f.id {d_where} GROUP BY dec",
+                d_params,
             ).fetchall()
 
         total = int(tot_row["n"]) if tot_row else 0
         matched = sum(int(r["n"]) for r in by_check_rows)
+        by_decision = {"unreviewed": 0, "confirmed": 0, "needs_research": 0, "not_applicable": 0}
+        for dr in by_dec_rows:
+            dk = str(dr["dec"])
+            if dk in by_decision:
+                by_decision[dk] = int(dr["n"])
         return {
             "total": total,
             "matched": matched,
             "by_check": {r["check_key"]: int(r["n"]) for r in by_check_rows},
+            "by_decision": by_decision,
             "items": [
                 {
                     "id": r["id"],
@@ -2385,6 +2564,11 @@ class PgFindingsStore:
                     "title": r["title"],
                     "artist": r["artist"],
                     "summary": r["summary"],
+                    "decision": r["decision"],
+                    "reviewer": r["reviewer"],
+                    "user_id": r["user_id"],
+                    "review_note": r["review_note"],
+                    "review_updated_at": r["review_updated_at"].isoformat() if r["review_updated_at"] is not None else None,
                 }
                 for r in rows
             ],
@@ -2393,10 +2577,32 @@ class PgFindingsStore:
     def finding(self, finding_id: str) -> dict[str, Any] | None:
         meta = self._bundle_meta()
         with self.pg.pool.connection() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS verso_app.finding_reviews (
+                    finding_id TEXT PRIMARY KEY,
+                    decision TEXT NOT NULL CHECK (decision IN ('unreviewed', 'confirmed', 'needs_research', 'not_applicable')),
+                    note TEXT NOT NULL DEFAULT '',
+                    reviewer TEXT NOT NULL DEFAULT '',
+                    user_id TEXT NOT NULL DEFAULT '',
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                )
+                """
+            )
             checks, _ = self._effective_checks(conn, meta)
             checks_by_key = {c.get("key"): c for c in checks if isinstance(c, dict)}
             row = conn.execute(
-                "SELECT id, check_key, artifact, title, artist, summary, body FROM verso_serve.findings WHERE id = %s",
+                """
+                SELECT f.id, f.check_key, f.artifact, f.title, f.artist, f.summary, f.body,
+                       coalesce(fr.decision, 'unreviewed') AS decision,
+                       coalesce(fr.note, '') AS review_note,
+                       coalesce(fr.reviewer, '') AS reviewer,
+                       coalesce(fr.user_id, '') AS user_id,
+                       fr.updated_at AS review_updated_at
+                FROM verso_serve.findings f
+                LEFT JOIN verso_app.finding_reviews fr ON fr.finding_id = f.id
+                WHERE f.id = %s
+                """,
                 (finding_id,),
             ).fetchone()
             if not row:
@@ -2432,6 +2638,16 @@ class PgFindingsStore:
                             "source": str(src.get("name") or rrow["kind_label"] or ""),
                             "rights": str(src.get("licence") or ""),
                         })
+                    else:
+                        for bimg in (rbody.get("images") or [])[:1]:
+                            if isinstance(bimg, dict) and (bimg.get("url") or bimg.get("file")):
+                                imgs.append({
+                                    "file": str(bimg.get("file") or ""),
+                                    "url": str(bimg.get("url") or ""),
+                                    "caption": str(bimg.get("caption") or rrow["title"] or rec_id),
+                                    "source": str(bimg.get("source") or src.get("name") or rrow["kind_label"] or ""),
+                                    "rights": str(bimg.get("rights") or src.get("licence") or ""),
+                                })
                     sides = [
                         {
                             "label": str(rrow["kind_label"] or rrow["kind"] or "Source record"),
@@ -2467,6 +2683,13 @@ class PgFindingsStore:
             "artist": artist,
             "summary": summary,
             "sides": sides,
+            "review": {
+                "decision": str(row["decision"]),
+                "note": str(row["review_note"] or ""),
+                "reviewer": str(row["reviewer"] or ""),
+                "user_id": str(row["user_id"] or ""),
+                "updated_at": row["review_updated_at"].isoformat() if row["review_updated_at"] is not None else None,
+            },
             "check_info": chk_info,
         }
 
@@ -2588,6 +2811,7 @@ class PgOcrReviewStore:
             "note": r["note"] or "",
             "adapter": r["adapter"] or "",
             "reviewer": r["reviewer"] or "",
+            "user_id": str(r.get("user_id") or ""),
             "updated_at": r["updated_at"].strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
 
@@ -2639,22 +2863,25 @@ class PgOcrReviewStore:
 
         adapter = str(data.get("adapter") or "").strip()[:120]
         reviewer = str(data.get("reviewer") or "").strip()[:120]
+        user_id = str(data.get("user_id") or "").strip()[:120]
 
         with self.pg.pool.connection() as conn:
+            conn.execute("ALTER TABLE verso_app.ocr_reviews ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT ''")
             row = conn.execute(
                 """
-                INSERT INTO verso_app.ocr_reviews (record_id, status, fields, note, adapter, reviewer, updated_at)
-                VALUES (%s, %s, %s::jsonb, %s, %s, %s, now())
+                INSERT INTO verso_app.ocr_reviews (record_id, status, fields, note, adapter, reviewer, user_id, updated_at)
+                VALUES (%s, %s, %s::jsonb, %s, %s, %s, %s, now())
                 ON CONFLICT (record_id) DO UPDATE SET
                     status = EXCLUDED.status,
                     fields = EXCLUDED.fields,
                     note = EXCLUDED.note,
                     adapter = EXCLUDED.adapter,
                     reviewer = EXCLUDED.reviewer,
+                    user_id = EXCLUDED.user_id,
                     updated_at = now()
                 RETURNING *
                 """,
-                (record_id, status, json.dumps(clean_fields, ensure_ascii=False), note.strip(), adapter, reviewer),
+                (record_id, status, json.dumps(clean_fields, ensure_ascii=False), note.strip(), adapter, reviewer, user_id),
             ).fetchone()
         assert row is not None
         return self._fmt(row)

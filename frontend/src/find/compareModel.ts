@@ -51,8 +51,14 @@ export const shownRows = (rows: CompareRow[], differ: boolean) => differ ? rows.
 export const checkedFindings = (head: Pick<CompareHead, "checks">): RecordCheck[] => head.checks.filter(c => c.outcome === "finding" && c.check in DIFFERS_LABELS);
 export const anyFindings = (answer: CompareAnswer) => answer.records.some(r => checkedFindings(r).length > 0);
 
-/** Where an image is: a file of the export, or the holder's own address. */
-export const imageSrc = (image: RecordImage): string => image.file ? `/api/atlas/provenance/images/${encodeURIComponent(image.file)}` : image.url || "";
+/** Where an image is: a file of the export, an allowlisted same-origin proxy for ORB-blocked museum IIIF hosts, or the holder's own address. */
+export const imageSrc = (image: RecordImage): string => {
+  if (image.file) return `/api/atlas/provenance/images/${encodeURIComponent(image.file)}`;
+  if (image.url && image.url.startsWith("https://www.artic.edu/")) {
+    return `/api/atlas/provenance/ext-image?url=${encodeURIComponent(image.url)}`;
+  }
+  return image.url || "";
+};
 
 /* The records a reader has ticked in Find, kept for the visit so that going to Compare and back does not lose them. */
 const KEY = "atlas-find-selection";

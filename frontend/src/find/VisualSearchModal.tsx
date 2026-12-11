@@ -6,19 +6,37 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { fmt, works, type VisualSearchAnswer } from "../provenanceWorks";
 import { fileUrl } from "./recordModel";
+import { openAuthModal, useAuth } from "./authStore";
 import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 
 const imageUrl = (file: string) => `/api/atlas/provenance/images/${encodeURIComponent(file)}`;
 
-export function VisualSearchModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export interface VisualSearchSeedRecord {
+  recordId: string;
+  title: string;
+  previewSrc: string;
+}
+
+export function VisualSearchModal({
+  open,
+  onClose,
+  seedRecord = null,
+}: {
+  open: boolean;
+  onClose: () => void;
+  seedRecord?: VisualSearchSeedRecord | null;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isBlobPreview, setIsBlobPreview] = useState(false);
   const [fileName, setFileName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VisualSearchAnswer | null>(null);
   const { items: caseItems } = useCaseStore();
+  const auth = useAuth();
+  const uploadNeedsLogin = !seedRecord && auth.aiRequiresLogin && !auth.authenticated;
 
   useEffect(() => {
     if (!open) return;
@@ -31,9 +49,35 @@ export function VisualSearchModal({ open, onClose }: { open: boolean; onClose: (
 
   useEffect(() => {
     return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      if (previewUrl && isBlobPreview) URL.revokeObjectURL(previewUrl);
     };
-  }, [previewUrl]);
+  }, [previewUrl, isBlobPreview]);
+
+  // Auto-run fast by-record multi-vector search (~20ms) when opened from a record dossier
+  useEffect(() => {
+    if (!open || !seedRecord) return;
+    const ctrl = new AbortController();
+    setPreviewUrl(seedRecord.previewSrc);
+    setIsBlobPreview(false);
+    setFileName(seedRecord.title || seedRecord.recordId);
+    setError(null);
+    setResult(null);
+    setLoading(true);
+    works
+      .visualSearchByRecord(seedRecord.recordId, 18, ctrl.signal)
+      .then(res => {
+        if (!ctrl.signal.aborted) setResult(res);
+      })
+      .catch(err => {
+        if (!ctrl.signal.aborted) {
+          setError(err instanceof Error ? err.message : "Visual search failed.");
+        }
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setLoading(false);
+      });
+    return () => ctrl.abort();
+  }, [open, seedRecord]);
 
   if (!open) return null;
 
@@ -42,8 +86,9 @@ export function VisualSearchModal({ open, onClose }: { open: boolean; onClose: (
       setError("Choose a JPEG, PNG, or WebP photograph.");
       return;
     }
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (previewUrl && isBlobPreview) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(URL.createObjectURL(file));
+    setIsBlobPreview(true);
     setFileName(file.name);
     setError(null);
     setResult(null);
@@ -76,15 +121,31 @@ export function VisualSearchModal({ open, onClose }: { open: boolean; onClose: (
       <div className="pv-modal pv-vis-modal">
         <div className="pv-modal-head">
           <div>
-            <h2>Search by photograph</h2>
+            <h2>{seedRecord ? "Visually similar photographs" : "Search by photograph"}</h2>
             <p className="pv-meta">
-              Compares an uploaded artwork photo against 98,187 Munich CCP, museum, and Wikidata images using multi-vector patch matching and geometric keypoint verification.
+              Compares this artwork against 100,000+ Munich CCP, NARA card, museum, and Wikidata images using multi-vector patch matching and geometric keypoint verification.
             </p>
           </div>
           <button type="button" className="pv-x" aria-label="Close" onClick={onClose}>×</button>
         </div>
 
         <div className="pv-modal-body">
+          {uploadNeedsLogin ? (
+            <div className="pv-vis-login-gate">
+              <h3>Sign in to search by uploaded photograph</h3>
+              <p className="pv-meta">
+                Uploading a custom photograph runs DINOv2 multi-vector AI encoding on the server and requires a free Verso account.
+                Browsing precomputed visually similar photographs on any record dossier remains open without signing in.
+              </p>
+              <button
+                type="button"
+                className="pv-btn is-primary"
+                onClick={() => openAuthModal("Sign in with a free Verso account to upload a photograph for AI visual search.")}
+              >
+                Sign in or create account
+              </button>
+            </div>
+          ) : (
           <div
             className={`pv-vis-drop${dragging ? " is-drag" : ""}${previewUrl ? " has-preview" : ""}`}
             onDragOver={e => { e.preventDefault(); setDragging(true); }}
@@ -129,6 +190,7 @@ export function VisualSearchModal({ open, onClose }: { open: boolean; onClose: (
               </div>
             )}
           </div>
+          )}
 
           {error && <p className="pv-problem" role="alert" style={{ marginTop: 12 }}>{error}</p>}
 
@@ -156,6 +218,8 @@ export function VisualSearchModal({ open, onClose }: { open: boolean; onClose: (
                       <a href={fileUrl(it.record_id)} className="pv-vis-card-img-link" onClick={onClose}>
                         {it.picture_file ? (
                           <img src={imageUrl(it.picture_file)} alt={it.title} loading="lazy" />
+                        ) : it.image_url ? (
+                          <img src={it.image_url} alt={it.title} loading="lazy" referrerPolicy="no-referrer" />
                         ) : (
                           <span className="pv-vis-noimg">No open image</span>
                         )}

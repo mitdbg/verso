@@ -18,6 +18,8 @@ import logging
 import os
 import re
 import threading
+import time
+from collections import deque
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -30,6 +32,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from . import actor_network as ANET
+from . import auth as USER_AUTH
 from . import authorities as AUTH
 from . import dossier as DOS
 from . import findings as PF
@@ -42,6 +45,7 @@ from . import visual_search as VS
 from . import workbench as W
 from . import workfilter as WF
 from . import works as WK
+from . import workspaces as WS
 from .edge import Edge, EdgeSettings, edge_of, reader_of
 
 MAX_PAGE = 100
@@ -231,13 +235,25 @@ def create_app(
 
     @app.get("/api/atlas/provenance/findings")
     def provenance_findings(
+        request: Request,
         check: str = Query("", max_length=40),
         q: str = Query("", max_length=200),
+        status: str = Query("", max_length=24),
+        mine: bool = Query(False),
         offset: int = OFFSET(),
         limit: int = LIMIT(),
     ) -> dict[str, Any]:
+        reviewer_uid = ""
+        if mine:
+            user = USER_AUTH.get_current_user(pg_db, request)
+            if not user:
+                return {"total": 0, "matched": 0, "by_check": {}, "by_decision": {"unreviewed": 0, "confirmed": 0, "needs_research": 0, "not_applicable": 0}, "items": []}
+            reviewer_uid = user["id"]
+
         def read(s: PF.FindingsStore) -> dict[str, Any]:
             try:
+                if pg_db is not None and type(s).__name__ == "PgFindingsStore":
+                    return s.findings(check=check, q=q, offset=offset, limit=limit, status=status, reviewer_user_id=reviewer_uid)  # type: ignore[call-arg]
                 return s.findings(check=check, q=q, offset=offset, limit=limit)
             except PF.UnknownCheck:
                 raise HTTPException(422, f"Unknown check {check!r}.")
@@ -249,6 +265,81 @@ def create_app(
         if found is None:
             raise HTTPException(404, "No finding with this identifier.")
         return found
+
+    _FINDING_REVIEW_DECISIONS = frozenset({"unreviewed", "confirmed", "needs_research", "not_applicable"})
+
+    @app.post("/api/atlas/provenance/findings/{finding_id:path}/review")
+    def provenance_finding_review(
+        finding_id: str,
+        request: Request,
+        data: dict[str, Any] = Body(...),
+    ) -> JSONResponse:
+        if pg_db is None:
+            raise HTTPException(503, "Finding reviews require PostgreSQL.")
+        origin = request.headers.get("origin")
+        if (
+            not origin
+            or urlsplit(origin).netloc != request.headers.get("host", "")
+            or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"
+        ):
+            raise HTTPException(403, "Finding reviews take changes only from Verso's own pages.")
+        if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
+            raise HTTPException(415, "Send the finding review as JSON.")
+
+        user = USER_AUTH.get_current_user(pg_db, request)
+        if USER_AUTH.auth_required_for_ai() and user is None:
+            raise HTTPException(401, "Sign in with a free Verso account to record curatorial determinations.")
+
+        decision = str(data.get("decision") or "").strip().lower()
+        if decision not in _FINDING_REVIEW_DECISIONS:
+            raise HTTPException(422, f"Invalid decision {decision!r}; expected one of {sorted(_FINDING_REVIEW_DECISIONS)}.")
+        note = str(data.get("note") or "").strip()[:1000]
+        reviewer = (user["display_name"] if user else str(data.get("reviewer") or "").strip())[:120]
+        user_id = user["id"] if user else ""
+
+        with pg_db.pool.connection() as conn:
+            _ensure_triage_tables(conn)
+            frow = conn.execute("SELECT id, title FROM verso_serve.findings WHERE id = %s", (finding_id,)).fetchone()
+            if not frow:
+                raise HTTPException(404, f"Finding {finding_id!r} was not found.")
+            saved = conn.execute(
+                """
+                INSERT INTO verso_app.finding_reviews (finding_id, decision, note, reviewer, user_id, updated_at)
+                VALUES (%s, %s, %s, %s, %s, now())
+                ON CONFLICT (finding_id) DO UPDATE SET
+                    decision = EXCLUDED.decision,
+                    note = EXCLUDED.note,
+                    reviewer = EXCLUDED.reviewer,
+                    user_id = EXCLUDED.user_id,
+                    updated_at = now()
+                RETURNING finding_id, decision, note, reviewer, user_id, updated_at
+                """,
+                (finding_id, decision, note, reviewer, user_id),
+            ).fetchone()
+            _record_triage_event(
+                conn,
+                queue_kind="finding",
+                target_id=finding_id,
+                decision=decision,
+                note=note,
+                user_id=user_id,
+                reviewer_name=reviewer,
+            )
+            conn.commit()
+        return JSONResponse(
+            {
+                "ok": True,
+                "review": {
+                    "finding_id": str(saved["finding_id"]),
+                    "decision": str(saved["decision"]),
+                    "note": str(saved["note"] or ""),
+                    "reviewer": str(saved["reviewer"] or ""),
+                    "user_id": str(saved["user_id"] or ""),
+                    "updated_at": saved["updated_at"].isoformat() if saved["updated_at"] is not None else None,
+                },
+            },
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/atlas/provenance/artifacts/{artifact_id}")
     def provenance_artifact(artifact_id: str) -> dict[str, Any]:
@@ -268,6 +359,59 @@ def create_app(
             raise HTTPException(404, "No image with this name.")
         path, media_type = found
         return FileResponse(path, media_type=media_type, headers={"Cache-Control": IMMUTABLE})
+
+    # Allowlisted same-origin proxy for CC0 open-museum IIIF thumbnails (prevents browser ORB
+    # blocks on e.g. Art Institute of Chicago IIIF URLs without exposing an open SSRF proxy).
+    _ALLOWED_EXT_IMAGE_HOSTS = frozenset({
+        "www.artic.edu",
+        "openaccess-cdn.clevelandart.org",
+        "images.metmuseum.org",
+        "iip.smk.dk",
+        "iip-thumb.smk.dk",
+        "upload.wikimedia.org",
+        "lh3.googleusercontent.com",
+        "iiif.micr.io",
+        "digi.ub.uni-heidelberg.de",
+    })
+    _ext_img_cache: dict[str, tuple[bytes, str]] = {}
+    _ext_img_lock = threading.Lock()
+
+    @app.get("/api/atlas/provenance/ext-image")
+    def provenance_ext_image(url: str = Query(..., max_length=600)) -> Response:
+        parts = urlsplit(url.strip())
+        if parts.scheme != "https" or (parts.hostname or "").lower() not in _ALLOWED_EXT_IMAGE_HOSTS:
+            raise HTTPException(400, "External image host is not on the Verso CC0 museum allowlist.")
+        clean_url = parts.geturl()
+        with _ext_img_lock:
+            cached = _ext_img_cache.get(clean_url)
+        if cached is not None:
+            return Response(
+                cached[0],
+                media_type=cached[1],
+                headers={"Cache-Control": "public, max-age=604800, immutable", "Cross-Origin-Resource-Policy": "same-origin"},
+            )
+        try:
+            import urllib.request as _urlreq
+
+            req = _urlreq.Request(clean_url, headers={"User-Agent": "VersoMuseumProxy/1.0 (MIT CSAIL; CC0 research)"})
+            with _urlreq.urlopen(req, timeout=12) as resp:
+                ct = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip().lower()
+                if not ct.startswith("image/"):
+                    raise HTTPException(502, "Upstream did not return an image.")
+                raw = resp.read(8_000_000)
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(502, "Could not fetch open-museum image.")
+        with _ext_img_lock:
+            if len(_ext_img_cache) >= 256:
+                _ext_img_cache.pop(next(iter(_ext_img_cache)))
+            _ext_img_cache[clean_url] = (raw, ct)
+        return Response(
+            raw,
+            media_type=ct,
+            headers={"Cache-Control": "public, max-age=604800, immutable", "Cross-Origin-Resource-Policy": "same-origin"},
+        )
 
     # -- provenance workbench (workbench.py) ------------------------------------------
 
@@ -417,6 +561,18 @@ def create_app(
             limit=limit,
         )
 
+    @app.get("/api/atlas/provenance/actors/{actor_id:path}")
+    def provenance_actor_dossier(
+        actor_id: str,
+        limit: int = Query(80, ge=1, le=200),
+    ) -> dict[str, Any]:
+        if pg_db is None:
+            raise HTTPException(503, "Actor dossiers require the PostgreSQL serving backend.")
+        dossier = ANET.query_actor_dossier_pg(pg_db.pool, actor_id, limit=limit)
+        if dossier is None:
+            raise HTTPException(404, f"Actor {actor_id!r} was not found.")
+        return dossier
+
     @app.get("/api/atlas/provenance/frameworks")
     def provenance_frameworks(
         q: str = Query("", max_length=200),
@@ -443,9 +599,16 @@ def create_app(
             limit=limit,
         )
 
+    _kb_stats_lock = threading.Lock()
+    _kb_stats_cache: dict[str, Any] = {"at": 0.0, "data": None}
+
     @app.get("/api/atlas/provenance/kb-stats")
     def provenance_kb_stats() -> dict[str, Any]:
         if pg_db is not None:
+            now = time.monotonic()
+            with _kb_stats_lock:
+                if _kb_stats_cache["data"] is not None and now - _kb_stats_cache["at"] < 300.0:
+                    return _kb_stats_cache["data"]
             with pg_db.pool.connection() as conn:
                 wrow = conn.execute(
                     """
@@ -478,9 +641,22 @@ def create_app(
                         "SELECT key, value FROM verso_serve.meta WHERE key IN ('akmon_store', 'akmon_generation_id', 'akmon_nodes', 'akmon_edges')"
                     ).fetchall()
                 }
-            return {
-                "akmon_store": meta_rows.get("akmon_store") or None,
-                "akmon_generation_id": meta_rows.get("akmon_generation_id") or None,
+                live_gen: str | None = None
+                has_vgen = conn.execute("SELECT to_regclass('okg.v_generations') AS reg").fetchone()
+                if has_vgen and has_vgen["reg"]:
+                    grow = conn.execute(
+                        """
+                        SELECT id FROM okg.v_generations
+                        WHERE deployment_name = 'provenance' AND status = 'published'
+                        ORDER BY published_at DESC NULLS LAST
+                        LIMIT 1
+                        """
+                    ).fetchone()
+                    if grow and grow["id"]:
+                        live_gen = str(grow["id"])
+            res = {
+                "akmon_store": meta_rows.get("akmon_store") or ("chronos" if live_gen else None),
+                "akmon_generation_id": live_gen or meta_rows.get("akmon_generation_id") or None,
                 "akmon_nodes": int(meta_rows["akmon_nodes"]) if meta_rows.get("akmon_nodes", "").isdigit() else 0,
                 "akmon_edges": int(meta_rows["akmon_edges"]) if meta_rows.get("akmon_edges", "").isdigit() else 0,
                 "bm25_enabled": True,
@@ -495,6 +671,10 @@ def create_app(
                 "actors": int(act_row["actors"]) if act_row else 0,
                 "event_claims": int(act_row["events"]) if act_row else 0,
             }
+            with _kb_stats_lock:
+                _kb_stats_cache["at"] = now
+                _kb_stats_cache["data"] = res
+            return res
         # SQLite fallback
         auths = AUTH.load_authority_seed_yaml()
         by_scheme: dict[str, int] = {}
@@ -871,13 +1051,33 @@ def create_app(
 
     @app.get("/api/atlas/provenance/ocr-queue")
     def provenance_ocr_queue(
+        request: Request,
         status: str = Query("unreviewed", pattern="^(unreviewed|all|verified|corrected|flagged)$"),
         q: str = Query("", max_length=200),
+        mine: bool = Query(False),
         offset: int = Query(0, ge=0, le=1_000_000),
         limit: int = Query(25, ge=1, le=100),
     ) -> JSONResponse:
+        reviewer_uid = ""
+        if mine:
+            user = USER_AUTH.get_current_user(pg_db, request)
+            if not user:
+                return JSONResponse(
+                    {
+                        "enabled": ocr_review_store is not None,
+                        "total": 0,
+                        "offset": offset,
+                        "limit": limit,
+                        "summary": {"total_ocr": 0, "unreviewed": 0, "verified": 0, "corrected": 0, "flagged": 0},
+                        "items": [],
+                    },
+                    headers={"Cache-Control": "no-store"},
+                )
+            reviewer_uid = user["id"]
         if work_index is not None and hasattr(work_index, "ocr_queue"):
-            payload = work_answer(lambda w: w.ocr_queue(status=status, q=q.strip(), offset=offset, limit=limit))
+            payload = work_answer(
+                lambda w: w.ocr_queue(status=status, q=q.strip(), offset=offset, limit=limit, reviewer_user_id=reviewer_uid)
+            )
             return JSONResponse(
                 {"enabled": ocr_review_store is not None, **payload},
                 headers={"Cache-Control": "no-store"},
@@ -1020,12 +1220,37 @@ def create_app(
             raise HTTPException(403, "OCR reviews take changes only from Verso's own pages.")
         if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
             raise HTTPException(415, "Send the OCR review as JSON.")
+        user = USER_AUTH.get_current_user(pg_db, request)
+        if pg_db is not None and USER_AUTH.auth_required_for_ai() and user is None:
+            raise HTTPException(401, "Sign in with a free Verso account to save OCR verifications.")
+        payload = dict(data)
+        if user is not None:
+            payload["reviewer"] = user["display_name"]
+            payload["user_id"] = user["id"]
         try:
-            saved = store.save(data, record_store if record_store is not None and record_store.available() else None)
+            saved = store.save(payload, record_store if record_store is not None and record_store.available() else None)
         except ValueError as error:
             raise HTTPException(422, str(error))
         except OCR.OcrReviewError as error:
             raise HTTPException(500, f"OCR review could not be saved: {error}.")
+        if work_index is not None and hasattr(work_index, "_ocr_summary_cache"):
+            work_index._ocr_summary_cache = None
+        if pg_db is not None:
+            try:
+                with pg_db.pool.connection() as conn:
+                    _ensure_triage_tables(conn)
+                    _record_triage_event(
+                        conn,
+                        queue_kind="ocr",
+                        target_id=str(saved.get("record_id") or ""),
+                        decision=str(saved.get("status") or ""),
+                        note=str(saved.get("note") or ""),
+                        user_id=user["id"] if user else "",
+                        reviewer_name=str(saved.get("reviewer") or ""),
+                    )
+                    conn.commit()
+            except Exception:
+                pass
         return JSONResponse({"ok": True, "review": saved}, headers={"Cache-Control": "no-store"})
 
     # -- Visual & Candidate Match Review Queue (unmerged leads + Akmon write-back) -----
@@ -1033,8 +1258,13 @@ def create_app(
     _LINK_REVIEW_DECISIONS = frozenset({"unreviewed", "verified", "rejected", "disputed"})
     _MATCH_QUEUE_TYPES = ("visual_candidate", "candidate_match")
     _FORBIDDEN_LINK_ATTRS = frozenset({"match_score", "score", "internal_mv_sim", "persecuted"})
+    _triage_schema_ready = False
 
-    def _ensure_link_reviews_table(conn: Any) -> None:
+    def _ensure_triage_tables(conn: Any) -> None:
+        nonlocal _triage_schema_ready
+        if _triage_schema_ready:
+            return
+        conn.execute("CREATE SCHEMA IF NOT EXISTS verso_app")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS verso_app.link_reviews (
@@ -1042,16 +1272,66 @@ def create_app(
                 decision TEXT NOT NULL CHECK (decision IN ('unreviewed', 'verified', 'rejected', 'disputed')),
                 note TEXT NOT NULL DEFAULT '',
                 reviewer TEXT NOT NULL DEFAULT '',
+                user_id TEXT NOT NULL DEFAULT '',
                 akmon_synced BOOLEAN NOT NULL DEFAULT FALSE,
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
             )
             """
         )
+        conn.execute("ALTER TABLE verso_app.link_reviews ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT ''")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS verso_app.finding_reviews (
+                finding_id TEXT PRIMARY KEY,
+                decision TEXT NOT NULL CHECK (decision IN ('unreviewed', 'confirmed', 'needs_research', 'not_applicable')),
+                note TEXT NOT NULL DEFAULT '',
+                reviewer TEXT NOT NULL DEFAULT '',
+                user_id TEXT NOT NULL DEFAULT '',
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS verso_app.triage_events (
+                id BIGSERIAL PRIMARY KEY,
+                queue_kind TEXT NOT NULL,
+                target_id TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT '',
+                user_id TEXT NOT NULL DEFAULT '',
+                reviewer_name TEXT NOT NULL DEFAULT '',
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+            """
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_va_triage_events_user ON verso_app.triage_events (user_id, created_at DESC)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_va_triage_events_target ON verso_app.triage_events (queue_kind, target_id, created_at DESC)")
+        _triage_schema_ready = True
+
+    def _record_triage_event(
+        conn: Any,
+        *,
+        queue_kind: str,
+        target_id: str,
+        decision: str,
+        note: str,
+        user_id: str,
+        reviewer_name: str,
+    ) -> None:
+        conn.execute(
+            """
+            INSERT INTO verso_app.triage_events (queue_kind, target_id, decision, note, user_id, reviewer_name)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            (queue_kind, target_id, decision, note[:1000], user_id, reviewer_name[:120]),
+        )
 
     def _compact_record_side(row_id: str, kind: str, kind_label: str, title: str, artist: str,
                              source: Any, picture_file: str, body: Any) -> dict[str, Any]:
         src = source if isinstance(source, dict) else {}
-        raw_fields = (body.get("fields") if isinstance(body, dict) else None) or []
+        body_dict = body if isinstance(body, dict) else {}
+        raw_fields = body_dict.get("fields") or []
         fields: list[dict[str, str]] = []
         for f in raw_fields:
             if not isinstance(f, dict):
@@ -1063,6 +1343,16 @@ def create_app(
             fields.append({"label": lbl, "value": val[:500]})
             if len(fields) >= 8:
                 break
+        pic = picture_file or ""
+        image_url = ""
+        for img in (body_dict.get("images") or []):
+            if isinstance(img, dict):
+                if not pic and img.get("file"):
+                    pic = str(img["file"])
+                if not image_url and img.get("url"):
+                    image_url = str(img["url"])
+                if pic or image_url:
+                    break
         return {
             "id": row_id,
             "kind": kind or "",
@@ -1075,14 +1365,124 @@ def create_app(
                 "url": str(src.get("url") or ""),
                 "licence": str(src.get("licence") or ""),
             },
-            "picture_file": picture_file or "",
+            "picture_file": pic,
+            "image_url": image_url,
             "fields": fields,
         }
 
+    @app.get("/api/atlas/provenance/triage/my-activity")
+    def provenance_triage_my_activity(request: Request) -> JSONResponse:
+        if pg_db is None:
+            return JSONResponse(
+                {"signed_in": False, "user": None, "counts": {"visual_candidate": 0, "candidate_match": 0, "finding": 0, "ocr": 0, "total": 0}, "recent": []},
+                headers={"Cache-Control": "no-store"},
+            )
+        user = USER_AUTH.get_current_user(pg_db, request)
+        if user is None:
+            return JSONResponse(
+                {"signed_in": False, "user": None, "counts": {"visual_candidate": 0, "candidate_match": 0, "finding": 0, "ocr": 0, "total": 0}, "recent": []},
+                headers={"Cache-Control": "no-store"},
+            )
+        uid = user["id"]
+        with pg_db.pool.connection() as conn:
+            _ensure_triage_tables(conn)
+            conn.execute("ALTER TABLE verso_app.ocr_reviews ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT ''")
+            conn.commit()
+            link_counts = conn.execute(
+                """
+                SELECT l.link_type, count(*) AS n
+                FROM verso_app.link_reviews lr
+                JOIN verso_serve.record_links l ON l.id = lr.link_id
+                WHERE lr.user_id = %s AND lr.decision <> 'unreviewed'
+                GROUP BY l.link_type
+                """,
+                (uid,),
+            ).fetchall()
+            vis_n = 0
+            cand_n = 0
+            for r in link_counts:
+                if r["link_type"] == "visual_candidate":
+                    vis_n = int(r["n"])
+                elif r["link_type"] == "candidate_match":
+                    cand_n = int(r["n"])
+            find_n = int(
+                conn.execute(
+                    "SELECT count(*) AS n FROM verso_app.finding_reviews WHERE user_id = %s AND decision <> 'unreviewed'",
+                    (uid,),
+                ).fetchone()["n"]
+            )
+            ocr_n = int(
+                conn.execute(
+                    "SELECT count(*) AS n FROM verso_app.ocr_reviews WHERE user_id = %s",
+                    (uid,),
+                ).fetchone()["n"]
+            )
+            ev_rows = conn.execute(
+                """
+                SELECT e.id, e.queue_kind, e.target_id, e.decision, e.note, e.created_at,
+                       coalesce(f.title, r.title, rb.title, ra.title, e.target_id) AS title,
+                       coalesce(f.artist, r.artist, rb.artist, ra.artist, '') AS artist
+                FROM verso_app.triage_events e
+                LEFT JOIN verso_serve.findings f ON e.queue_kind = 'finding' AND f.id = e.target_id
+                LEFT JOIN verso_serve.records r ON e.queue_kind = 'ocr' AND r.id = e.target_id
+                LEFT JOIN verso_serve.record_links l ON e.queue_kind IN ('visual_candidate', 'candidate_match') AND l.id = e.target_id
+                LEFT JOIN verso_serve.records ra ON ra.id = l.a
+                LEFT JOIN verso_serve.records rb ON rb.id = l.b
+                WHERE e.user_id = %s
+                ORDER BY e.created_at DESC
+                LIMIT 30
+                """,
+                (uid,),
+            ).fetchall()
+
+        recent = [
+            {
+                "id": int(r["id"]),
+                "queue_kind": str(r["queue_kind"]),
+                "target_id": str(r["target_id"]),
+                "decision": str(r["decision"]),
+                "note": str(r["note"] or ""),
+                "title": str(r["title"] or r["target_id"]),
+                "artist": str(r["artist"] or ""),
+                "created_at": r["created_at"].isoformat() if r["created_at"] is not None else None,
+            }
+            for r in ev_rows
+        ]
+        return JSONResponse(
+            {
+                "signed_in": True,
+                "user": user,
+                "counts": {
+                    "visual_candidate": vis_n,
+                    "candidate_match": cand_n,
+                    "finding": find_n,
+                    "ocr": ocr_n,
+                    "total": vis_n + cand_n + find_n + ocr_n,
+                },
+                "recent": recent,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    _PAIR_GROUP_SQL = {
+        "cross_museum": (
+            "(ra.kind IN ('museum','cleveland_open','aic_open','met_open','smk_open') "
+            "OR rb.kind IN ('museum','cleveland_open','aic_open','met_open','smk_open')) "
+            "AND (ra.kind IN ('photo','card','err_card','notice','belgium_looted') "
+            "OR rb.kind IN ('photo','card','err_card','notice','belgium_looted'))"
+        ),
+        "auction_lot": "(ra.kind = 'sale_lot' OR rb.kind = 'sale_lot')",
+        "dealer_museum": "(ra.kind = 'knoedler' OR rb.kind = 'knoedler')",
+        "wartime_wikidata": "(ra.kind IN ('wikidata','wikidata_entry') OR rb.kind IN ('wikidata','wikidata_entry'))",
+    }
+
     @app.get("/api/atlas/provenance/match-queue")
     def provenance_match_queue(
+        request: Request,
         kind: str = Query("all", max_length=32),
         decision: str = Query("all", max_length=24),
+        pair: str = Query("all", max_length=32),
+        mine: bool = Query(False),
         q: str = Query("", max_length=200),
         offset: int = Query(0, ge=0),
         limit: int = Query(30, ge=1, le=100),
@@ -1096,6 +1496,7 @@ def create_app(
                     "limit": limit,
                     "counts_by_kind": {"visual_candidate": 0, "candidate_match": 0},
                     "counts_by_decision": {"unreviewed": 0, "verified": 0, "rejected": 0, "disputed": 0},
+                    "counts_by_pair": {},
                     "items": [],
                 },
                 headers={"Cache-Control": "no-store"},
@@ -1106,13 +1507,30 @@ def create_app(
         dec_clean = decision.strip().lower()
         if dec_clean not in ("all", "unreviewed", "verified", "rejected", "disputed"):
             dec_clean = "all"
+        pair_clean = pair.strip().lower()
+        if pair_clean not in ("all", *_PAIR_GROUP_SQL.keys()):
+            pair_clean = "all"
         q_clean = q.strip()
+        user = USER_AUTH.get_current_user(pg_db, request) if mine else None
+        if mine and user is None:
+            return JSONResponse(
+                {
+                    "enabled": True,
+                    "total": 0,
+                    "offset": offset,
+                    "limit": limit,
+                    "counts_by_kind": {"visual_candidate": 0, "candidate_match": 0},
+                    "counts_by_decision": {"unreviewed": 0, "verified": 0, "rejected": 0, "disputed": 0},
+                    "counts_by_pair": {},
+                    "items": [],
+                },
+                headers={"Cache-Control": "no-store"},
+            )
 
         with pg_db.pool.connection() as conn:
-            _ensure_link_reviews_table(conn)
+            _ensure_triage_tables(conn)
             conn.commit()
 
-            # Summary counts (respecting kind filter for decision counts, and overall kind counts)
             kind_rows = conn.execute(
                 """
                 SELECT link_type, count(*) AS n
@@ -1126,14 +1544,19 @@ def create_app(
             for kr in kind_rows:
                 counts_by_kind[str(kr["link_type"])] = int(kr["n"])
 
+            active_types = list(_MATCH_QUEUE_TYPES) if kind_clean == "all" else [kind_clean]
             dec_sql = """
                 SELECT coalesce(lr.decision, CASE WHEN l.disputed THEN 'disputed' ELSE 'unreviewed' END) AS dec,
                        count(*) AS n
                 FROM verso_serve.record_links l
+                LEFT JOIN verso_serve.records ra ON ra.id = l.a
+                LEFT JOIN verso_serve.records rb ON rb.id = l.b
                 LEFT JOIN verso_app.link_reviews lr ON lr.link_id = l.id
                 WHERE l.link_type = ANY(%s)
             """
-            dec_params: list[Any] = [list(_MATCH_QUEUE_TYPES) if kind_clean == "all" else [kind_clean]]
+            dec_params: list[Any] = [active_types]
+            if pair_clean in _PAIR_GROUP_SQL:
+                dec_sql += f" AND ({_PAIR_GROUP_SQL[pair_clean]})"
             dec_sql += " GROUP BY dec"
             counts_by_decision = {"unreviewed": 0, "verified": 0, "rejected": 0, "disputed": 0}
             for dr in conn.execute(dec_sql, dec_params).fetchall():
@@ -1141,13 +1564,37 @@ def create_app(
                 if dkey in counts_by_decision:
                     counts_by_decision[dkey] = int(dr["n"])
 
+            pair_row = conn.execute(
+                f"""
+                SELECT
+                    count(*) FILTER (WHERE {_PAIR_GROUP_SQL['cross_museum']}) AS cross_museum,
+                    count(*) FILTER (WHERE {_PAIR_GROUP_SQL['auction_lot']}) AS auction_lot,
+                    count(*) FILTER (WHERE {_PAIR_GROUP_SQL['dealer_museum']}) AS dealer_museum,
+                    count(*) FILTER (WHERE {_PAIR_GROUP_SQL['wartime_wikidata']}) AS wartime_wikidata
+                FROM verso_serve.record_links l
+                LEFT JOIN verso_serve.records ra ON ra.id = l.a
+                LEFT JOIN verso_serve.records rb ON rb.id = l.b
+                WHERE l.link_type = ANY(%s)
+                """,
+                (active_types,),
+            ).fetchone()
+            counts_by_pair = {
+                k: int(pair_row[k]) if pair_row and pair_row[k] is not None else 0
+                for k in ("cross_museum", "auction_lot", "dealer_museum", "wartime_wikidata")
+            }
+
             where_clauses = ["l.link_type = ANY(%s)"]
-            params: list[Any] = [list(_MATCH_QUEUE_TYPES) if kind_clean == "all" else [kind_clean]]
+            params: list[Any] = [active_types]
             if dec_clean != "all":
                 where_clauses.append(
                     "coalesce(lr.decision, CASE WHEN l.disputed THEN 'disputed' ELSE 'unreviewed' END) = %s"
                 )
                 params.append(dec_clean)
+            if pair_clean in _PAIR_GROUP_SQL:
+                where_clauses.append(f"({_PAIR_GROUP_SQL[pair_clean]})")
+            if mine and user is not None:
+                where_clauses.append("lr.user_id = %s")
+                params.append(user["id"])
             if q_clean:
                 like = f"%{q_clean}%"
                 where_clauses.append(
@@ -1171,6 +1618,10 @@ def create_app(
                 ).fetchone()["n"]
             )
 
+            # High-value curatorial ranking:
+            # 1. Unreviewed/disputed first
+            # 2. Cross-museum / forced-sale / ERR / MNR leads prioritized above generic wikidata-only pairs
+            # 3. Highest RootSIFT/MAGSAC geometric keypoint inlier count DESC when present
             rows = conn.execute(
                 f"""
                 SELECT
@@ -1179,6 +1630,7 @@ def create_app(
                     coalesce(lr.decision, CASE WHEN l.disputed THEN 'disputed' ELSE 'unreviewed' END) AS decision,
                     coalesce(lr.note, '') AS note,
                     coalesce(lr.reviewer, '') AS reviewer,
+                    coalesce(lr.user_id, '') AS user_id,
                     coalesce(lr.akmon_synced, FALSE) AS akmon_synced,
                     lr.updated_at,
                     ra.kind AS a_kind, ra.kind_label AS a_kind_label, ra.title AS a_title,
@@ -1191,9 +1643,26 @@ def create_app(
                 LEFT JOIN verso_app.link_reviews lr ON lr.link_id = l.id
                 WHERE {where_sql}
                 ORDER BY
-                    CASE l.link_type WHEN 'visual_candidate' THEN 0 ELSE 1 END,
-                    CASE coalesce(lr.decision, 'unreviewed')
+                    CASE coalesce(lr.decision, CASE WHEN l.disputed THEN 'disputed' ELSE 'unreviewed' END)
                         WHEN 'unreviewed' THEN 0 WHEN 'disputed' THEN 1 WHEN 'verified' THEN 2 ELSE 3 END,
+                    CASE
+                        WHEN l.link_type = 'visual_candidate' AND (
+                            ra.kind IN ('museum','cleveland_open','aic_open','met_open','smk_open')
+                            OR rb.kind IN ('museum','cleveland_open','aic_open','met_open','smk_open')
+                        ) THEN 0
+                        WHEN l.link_type = 'candidate_match' AND (
+                            ra.kind IN ('sale_lot','err_card','belgium_looted','notice')
+                            OR rb.kind IN ('sale_lot','err_card','belgium_looted','notice')
+                        ) THEN 0
+                        ELSE 1
+                    END,
+                    CASE
+                        WHEN l.identifier_value ~ '^inliers:[0-9]+$'
+                        THEN -substring(l.identifier_value FROM '^inliers:([0-9]+)$')::int
+                        WHEN l.why ~ '([0-9]+) RootSIFT/MAGSAC'
+                        THEN -substring(l.why FROM '([0-9]+) RootSIFT/MAGSAC')::int
+                        ELSE 0
+                    END,
                     l.id
                 OFFSET %s LIMIT %s
                 """,
@@ -1212,6 +1681,7 @@ def create_app(
                 "decision": str(r["decision"]),
                 "note": str(r["note"] or ""),
                 "reviewer": str(r["reviewer"] or ""),
+                "user_id": str(r["user_id"] or ""),
                 "akmon_synced": bool(r["akmon_synced"]),
                 "updated_at": r["updated_at"].isoformat() if r["updated_at"] is not None else None,
                 "a": _compact_record_side(
@@ -1235,6 +1705,7 @@ def create_app(
                 "limit": limit,
                 "counts_by_kind": counts_by_kind,
                 "counts_by_decision": counts_by_decision,
+                "counts_by_pair": counts_by_pair,
                 "items": items,
             },
             headers={"Cache-Control": "no-store"},
@@ -1258,15 +1729,20 @@ def create_app(
         if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
             raise HTTPException(415, "Send the match review decision as JSON.")
 
+        user = USER_AUTH.get_current_user(pg_db, request)
+        if USER_AUTH.auth_required_for_ai() and user is None:
+            raise HTTPException(401, "Sign in with a free Verso account to record curatorial determinations.")
+
         decision = str(data.get("decision") or "").strip().lower()
         if decision not in _LINK_REVIEW_DECISIONS:
             raise HTTPException(422, f"Invalid decision {decision!r}; expected one of {sorted(_LINK_REVIEW_DECISIONS)}.")
         note = str(data.get("note") or "").strip()[:1000]
-        reviewer = str(data.get("reviewer") or "").strip()[:120]
+        reviewer = (user["display_name"] if user else str(data.get("reviewer") or "").strip())[:120]
+        user_id = user["id"] if user else ""
 
         akmon_synced = False
         with pg_db.pool.connection() as conn:
-            _ensure_link_reviews_table(conn)
+            _ensure_triage_tables(conn)
             link_row = conn.execute(
                 "SELECT id, a, b, link_type FROM verso_serve.record_links WHERE id = %s",
                 (link_id,),
@@ -1293,6 +1769,7 @@ def create_app(
                             "disputed": "true" if decision == "disputed" else "false",
                             "review_note": note,
                             "reviewed_by": reviewer,
+                            "reviewed_by_user_id": user_id,
                         },
                         ensure_ascii=False,
                     )
@@ -1317,18 +1794,28 @@ def create_app(
             )
             saved = conn.execute(
                 """
-                INSERT INTO verso_app.link_reviews (link_id, decision, note, reviewer, akmon_synced, updated_at)
-                VALUES (%s, %s, %s, %s, %s, now())
+                INSERT INTO verso_app.link_reviews (link_id, decision, note, reviewer, user_id, akmon_synced, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, now())
                 ON CONFLICT (link_id) DO UPDATE SET
                     decision = EXCLUDED.decision,
                     note = EXCLUDED.note,
                     reviewer = EXCLUDED.reviewer,
+                    user_id = EXCLUDED.user_id,
                     akmon_synced = EXCLUDED.akmon_synced,
                     updated_at = now()
-                RETURNING link_id, decision, note, reviewer, akmon_synced, updated_at
+                RETURNING link_id, decision, note, reviewer, user_id, akmon_synced, updated_at
                 """,
-                (link_id, decision, note, reviewer, akmon_synced),
+                (link_id, decision, note, reviewer, user_id, akmon_synced),
             ).fetchone()
+            _record_triage_event(
+                conn,
+                queue_kind=str(link_row["link_type"]),
+                target_id=link_id,
+                decision=decision,
+                note=note,
+                user_id=user_id,
+                reviewer_name=reviewer,
+            )
             conn.commit()
 
         return JSONResponse(
@@ -1339,6 +1826,7 @@ def create_app(
                     "decision": str(saved["decision"]),
                     "note": str(saved["note"] or ""),
                     "reviewer": str(saved["reviewer"] or ""),
+                    "user_id": str(saved["user_id"] or ""),
                     "akmon_synced": bool(saved["akmon_synced"]),
                     "updated_at": saved["updated_at"].isoformat() if saved["updated_at"] is not None else None,
                 },
@@ -1357,10 +1845,15 @@ def create_app(
 
     @app.post("/api/atlas/provenance/visual-search")
     async def provenance_visual_search(
+        request: Request,
         file: UploadFile = File(...),
         limit: int = Query(18, ge=1, le=40),
         verify: bool = Query(True),
     ) -> JSONResponse:
+        if USER_AUTH.auth_required_for_ai() and pg_db is not None:
+            if USER_AUTH.get_current_user(pg_db, request) is None:
+                raise HTTPException(status_code=401, detail="Sign in with a free Verso account to upload photos for AI visual search.")
+        USER_AUTH._enforce_rate_limit(request, "visual_upload", limit=12, window_s=60.0)
         st = visual_engine.status()
         if not st["available"]:
             raise HTTPException(status_code=503, detail=st.get("reason") or "Visual search is not enabled on this server.")
@@ -1369,15 +1862,57 @@ def create_app(
             raise HTTPException(status_code=400, detail="Uploaded image is empty.")
         if len(raw) > VS.MAX_UPLOAD_BYTES:
             raise HTTPException(status_code=413, detail="Uploaded image exceeds the 12 MB size limit.")
+        import anyio
+
         try:
-            res = visual_engine.search_image(raw, limit=limit, verify_geometry=verify)
+            res = await anyio.to_thread.run_sync(lambda: visual_engine.search_image(raw, limit=limit, verify_geometry=verify))
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         except Exception as exc:
             logging.getLogger("uvicorn.error").exception("visual-search failed")
             raise HTTPException(status_code=500, detail=f"Visual search failed ({type(exc).__name__}).") from exc
 
         # Enrich with live record metadata (kind_label, canonical title/artist) when available
+        if record_store is not None and record_store.available() and res.get("items"):
+            rids = [it["record_id"] for it in res["items"]]
+            held = await anyio.to_thread.run_sync(lambda: record_store.titles(rids))
+            for it in res["items"]:
+                row = held.get(it["record_id"])
+                if row:
+                    it["kind"] = row.get("kind") or it["kind"]
+                    it["kind_label"] = row.get("kind_label") or it["kind"]
+                    it["title"] = row.get("title") or it["title"]
+                    it["artist"] = row.get("artist") or it["artist"]
+        return JSONResponse(res, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/atlas/provenance/visual-search/by-record/{record_id:path}")
+    def provenance_visual_search_by_record(
+        record_id: str,
+        limit: int = Query(18, ge=1, le=40),
+        verify: bool = Query(True),
+    ) -> JSONResponse:
+        st = visual_engine.status()
+        if not st["available"]:
+            raise HTTPException(status_code=503, detail=st.get("reason") or "Visual search is not enabled on this server.")
+        pic_file: str | None = None
+        if pg_db is not None:
+            with pg_db.pool.connection() as conn:
+                prow = conn.execute(
+                    "SELECT picture_file FROM verso_serve.records WHERE id = %s",
+                    (record_id,),
+                ).fetchone()
+                if prow and prow.get("picture_file"):
+                    pic_file = str(prow["picture_file"])
+        try:
+            res = visual_engine.search_by_record(record_id, picture_file=pic_file, limit=limit, verify_geometry=verify)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            logging.getLogger("uvicorn.error").exception("visual-search/by-record failed")
+            raise HTTPException(status_code=500, detail=f"Visual search failed ({type(exc).__name__}).") from exc
+
         if record_store is not None and record_store.available() and res.get("items"):
             rids = [it["record_id"] for it in res["items"]]
             held = record_store.titles(rids)
@@ -1448,7 +1983,232 @@ def create_app(
                     out[cited]["part"] = extra_parts[cited]
                 elif term is not None and term not in WHOLE:
                     out[cited]["part"] = term
+        # Resolve remaining actor/collector authority citations (e.g. actor:*, provrec:rkd_collector:2534)
+        missing = [c for c in ids if c not in out]
+        if pg_db is not None and missing:
+            try:
+                out.update(ANET.resolve_actor_citations_pg(pg_db.pool, missing))
+            except Exception:
+                pass
         return out
+
+    # -- User Accounts (OAuth2 + Email/Password) & Per-User Workspaces / Briefs --------
+    app.include_router(USER_AUTH.auth_router(pg_db))
+    app.include_router(WS.workspaces_router(pg_db))
+
+    # -- Built-in upgraded Ask agent tools (trace_work_gaps + visual_leads_for_record) --
+    def _build_extra_ask_tools() -> dict[str, tuple[dict[str, Any], Any]]:
+        tools: dict[str, tuple[dict[str, Any], Any]] = {}
+        if pg_db is not None:
+            def _trace_work_gaps(args: dict[str, Any]) -> tuple[str, bool]:
+                wid = str(args.get("work_id") or args.get("record_id") or "").strip()
+                if wid.startswith("provrec:"):
+                    wid = wid.removeprefix("provrec:")
+                elif wid.startswith("provwork:"):
+                    wid = wid.removeprefix("provwork:")
+                if not wid:
+                    return "Provide a work_id or record_id (e.g. notice:MNR00234).", True
+                with pg_db.pool.connection() as conn:
+                    wrow = conn.execute(
+                        "SELECT id, title, artist, record_ids, source_kinds, min_year, max_year, has_differs "
+                        "FROM verso_serve.works WHERE id = %s",
+                        (wid,),
+                    ).fetchone()
+                    if wrow is None:
+                        wrow = conn.execute(
+                            "SELECT id, title, artist, record_ids, source_kinds, min_year, max_year, has_differs "
+                            "FROM verso_serve.works WHERE record_ids @> ARRAY[%s]::text[]",
+                            (wid,),
+                        ).fetchone()
+                    member_ids = list(wrow["record_ids"]) if wrow and wrow.get("record_ids") else [wid]
+                    recs = conn.execute(
+                        "SELECT id, kind, kind_label, title, artist FROM verso_serve.records WHERE id = ANY(%s)",
+                        (member_ids,),
+                    ).fetchall()
+                    if not recs:
+                        return f"No work or record found for {wid!r}.", True
+                    stops = conn.execute(
+                        """
+                        SELECT s.record_id, s.y0, s.y1, s.layer, s.status, s.place_id, p.name AS place_name
+                        FROM verso_serve.stops s
+                        LEFT JOIN verso_serve.places p ON p.id = s.place_id
+                        WHERE s.record_id = ANY(%s)
+                        ORDER BY s.y0 NULLS LAST, s.step
+                        LIMIT 40
+                        """,
+                        (member_ids,),
+                    ).fetchall()
+                    events = conn.execute(
+                        """
+                        SELECT ec.kind, ec.duress, ec.date_words, ec.y0, ec.y1,
+                               ce.record_id, a.id AS actor_id, a.label AS actor_label, ep.role
+                        FROM verso_serve.claim_evidence ce
+                        JOIN verso_serve.event_claims ec ON ec.evidence_id = ce.id
+                        LEFT JOIN verso_serve.event_parties ep ON ep.event_id = ec.id AND ep.actor_id IS NOT NULL
+                        LEFT JOIN verso_serve.actors a ON a.id = ep.actor_id
+                        WHERE ce.record_id = ANY(%s)
+                        ORDER BY ec.y0 NULLS LAST, ec.source_order
+                        LIMIT 40
+                        """,
+                        (member_ids,),
+                    ).fetchall()
+                    cand_links = conn.execute(
+                        """
+                        SELECT id, a, b, link_type, label, review_state
+                        FROM verso_serve.record_links
+                        WHERE a = ANY(%s) OR b = ANY(%s)
+                        LIMIT 20
+                        """,
+                        (member_ids, member_ids),
+                    ).fetchall()
+
+                # Detect explicit undocumented wartime intervals (1933-1945) without bridging them
+                documented_years = sorted({
+                    y for s in stops for y in (s.get("y0"), s.get("y1")) if isinstance(y, int)
+                } | {
+                    y for e in events for y in (e.get("y0"), e.get("y1")) if isinstance(y, int)
+                })
+                wartime_years = [y for y in documented_years if 1933 <= y <= 1945]
+                gaps: list[str] = []
+                if not wartime_years:
+                    gaps.append("No documented provenance stop or event dated between 1933 and 1945 in linked records.")
+                else:
+                    if min(wartime_years) > 1933:
+                        gaps.append(f"Undocumented interval from 1933 to {min(wartime_years)}.")
+                    for y_a, y_b in zip(wartime_years, wartime_years[1:]):
+                        if y_b - y_a >= 3:
+                            gaps.append(f"Undocumented multi-year gap between {y_a} and {y_b}.")
+                    if max(wartime_years) < 1945:
+                        gaps.append(f"Undocumented interval from {max(wartime_years)} to 1945.")
+
+                payload = {
+                    "work_id": str(wrow["id"]) if wrow else wid,
+                    "title": str(wrow["title"]) if wrow else str(recs[0]["title"] or wid),
+                    "artist": str(wrow["artist"]) if wrow else str(recs[0]["artist"] or ""),
+                    "linked_records": [
+                        {"node_id": f"provrec:{r['id']}", "kind": r["kind_label"] or r["kind"], "title": r["title"]}
+                        for r in recs
+                    ],
+                    "documented_wartime_gaps": gaps,
+                    "stops": [
+                        {
+                            "record": f"provrec:{s['record_id']}",
+                            "place": s["place_name"] or s["place_id"] or "Unplaced",
+                            "y0": s["y0"],
+                            "y1": s["y1"],
+                            "layer": s["layer"],
+                        }
+                        for s in stops[:25]
+                    ],
+                    "event_claims": [
+                        {
+                            "record": f"provrec:{e['record_id']}",
+                            "kind": e["kind"],
+                            "duress": e["duress"],
+                            "date": e["date_words"] or e["y0"],
+                            "actor": e["actor_label"],
+                            "actor_id": e["actor_id"],
+                            "role": e["role"],
+                        }
+                        for e in events[:25]
+                    ],
+                    "unmerged_candidate_links": [
+                        {
+                            "link_id": l["id"],
+                            "a": f"provrec:{l['a']}",
+                            "b": f"provrec:{l['b']}",
+                            "type": l["link_type"],
+                            "label": l["label"],
+                            "review_state": l["review_state"],
+                        }
+                        for l in cand_links
+                    ],
+                }
+                return json.dumps(payload, ensure_ascii=False), False
+
+            tools["trace_work_gaps"] = (
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "trace_work_gaps",
+                        "description": (
+                            "Trace a work or record's full linked archival dossier, chronological stops, "
+                            "source-attributed event claims, undocumented 1933-1945 gaps (never bridged), "
+                            "and unmerged candidate/visual links."
+                        ),
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "work_id": {
+                                    "type": "string",
+                                    "description": "Work or record ID, e.g. 'notice:MNR00234' or 'card:167367408'.",
+                                }
+                            },
+                            "required": ["work_id"],
+                        },
+                    },
+                },
+                _trace_work_gaps,
+            )
+
+        if visual_engine.status().get("available"):
+            def _visual_leads(args: dict[str, Any]) -> tuple[str, bool]:
+                rid = str(args.get("record_id") or "").strip()
+                if rid.startswith("provrec:"):
+                    rid = rid.removeprefix("provrec:")
+                if not rid:
+                    return "Provide a record_id (e.g. 'museum:barberini:MB-Ren-01' or 'photo:naid-167756148').", True
+                pic_file = None
+                if pg_db is not None:
+                    with pg_db.pool.connection() as conn:
+                        prow = conn.execute("SELECT picture_file FROM verso_serve.records WHERE id = %s", (rid,)).fetchone()
+                        if prow and prow.get("picture_file"):
+                            pic_file = str(prow["picture_file"])
+                res = visual_engine.search_by_record(rid, picture_file=pic_file, limit=8, verify_geometry=True)
+                clean_leads = [
+                    {
+                        "rank": it["rank"],
+                        "node_id": f"provrec:{it['record_id']}",
+                        "title": it["title"],
+                        "artist": it["artist"],
+                        "match_band": it["match_band"],
+                        "geometric_verified": it["geometric_verified"],
+                        "inliers": it["inliers"],
+                        "note": it["note"],
+                    }
+                    for it in res.get("items", [])
+                ]
+                return json.dumps({
+                    "query_record": f"provrec:{rid}",
+                    "total_indexed_images": res.get("total_indexed"),
+                    "leads": clean_leads,
+                    "epistemic_note": "Ordered unmerged visual leads only; never treat as automated identifications.",
+                }, ensure_ascii=False), False
+
+            tools["visual_leads_for_record"] = (
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "visual_leads_for_record",
+                        "description": (
+                            "Look up ordered multi-vector visual leads and RootSIFT/MAGSAC geometric keypoint "
+                            "matches for an illustrated Verso record across 100,000+ indexed artwork photos."
+                        ),
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "record_id": {
+                                    "type": "string",
+                                    "description": "Record ID of an illustrated artwork, e.g. 'museum:barberini:MB-Ren-01'.",
+                                }
+                            },
+                            "required": ["record_id"],
+                        },
+                    },
+                },
+                _visual_leads,
+            )
+        return tools
 
     if provenance_chat is _FROM_ENV:
         from .chat import routes as chat_routes
@@ -1471,9 +2231,53 @@ def create_app(
             provenance_cfg,
             proxy=edge.secret is not None,
             profile=chat_routes.provenance_profile(cited_records),
+            user_resolver=(lambda req: USER_AUTH.get_current_user(pg_db, req)) if pg_db is not None else None,
+            require_login=USER_AUTH.auth_required_for_ai() and pg_db is not None,
+            extra_tools=_build_extra_ask_tools(),
         )
     if provenance_chat is not None:
         app.include_router(provenance_chat)
+
+    # -- Lightweight structured request telemetry + /ops/metrics ----------------------
+
+    _metrics_lock = threading.Lock()
+    _metrics_started = time.time()
+    _metrics_total = 0
+    _metrics_errors = 0
+    _metrics_slow = 0
+    _metrics_latencies: deque[float] = deque(maxlen=500)
+
+    @app.get("/api/atlas/provenance/ops/metrics")
+    def provenance_ops_metrics() -> JSONResponse:
+        with _metrics_lock:
+            lats = sorted(_metrics_latencies)
+            n = len(lats)
+            p50 = round(lats[int(n * 0.50)], 1) if n else 0.0
+            p95 = round(lats[min(n - 1, int(n * 0.95))], 1) if n else 0.0
+            snap = {
+                "uptime_s": round(time.time() - _metrics_started, 1),
+                "requests_total": _metrics_total,
+                "errors_5xx": _metrics_errors,
+                "slow_over_1s": _metrics_slow,
+                "recent_sample_n": n,
+                "latency_ms_p50": p50,
+                "latency_ms_p95": p95,
+            }
+        pool_info: dict[str, Any] | None = None
+        if pg_db is not None:
+            try:
+                st = pg_db.pool.get_stats()
+                pool_info = {
+                    "pool_size": st.get("pool_size"),
+                    "pool_available": st.get("pool_available"),
+                    "requests_waiting": st.get("requests_waiting"),
+                }
+            except Exception:
+                pool_info = None
+        return JSONResponse(
+            {"ok": True, "pid": os.getpid(), "http": snap, "pg_pool": pool_info},
+            headers={"Cache-Control": "no-store"},
+        )
 
     # -- Static frontend (built SPA) --------------------------------------------------
 
@@ -1529,6 +2333,62 @@ def create_app(
             if candidate.is_file() and candidate.is_relative_to(dist.resolve()):
                 return FileResponse(candidate)
             return spa_page(request, full_path)
+
+    # HTTP Cache-Control headers for immutable read-only provenance API endpoints
+    _PUBLIC_CACHE_PREFIXES = (
+        "/api/atlas/provenance/works/work/",
+        "/api/atlas/provenance/works/config",
+        "/api/atlas/provenance/kb-stats",
+        "/api/atlas/provenance/network",
+        "/api/atlas/provenance/actors/",
+        "/api/atlas/provenance/frameworks",
+    )
+
+    @app.middleware("http")
+    async def api_cache_headers(request: Request, call_next):
+        nonlocal _metrics_total, _metrics_errors, _metrics_slow
+        t0 = time.perf_counter()
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+        finally:
+            dt_ms = (time.perf_counter() - t0) * 1000.0
+            path = request.url.path
+            if path.startswith("/api/"):
+                with _metrics_lock:
+                    _metrics_total += 1
+                    if status_code >= 500:
+                        _metrics_errors += 1
+                    if dt_ms >= 1000.0:
+                        _metrics_slow += 1
+                    _metrics_latencies.append(dt_ms)
+                if dt_ms >= 1000.0:
+                    logging.getLogger("uvicorn.error").warning(
+                        "slow_api_request method=%s path=%s status=%d ms=%.1f", request.method, path, status_code, dt_ms
+                    )
+        if request.method == "GET" and response.status_code == 200 and "cache-control" not in response.headers:
+            path = request.url.path
+            if path.startswith("/api/atlas/provenance/images/"):
+                response.headers["Cache-Control"] = "public, max-age=86400, immutable"
+            elif any(path.startswith(p) for p in _PUBLIC_CACHE_PREFIXES):
+                response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+        return response
+
+    # Pre-warm static read caches in background on boot so first visitors never see cold latencies
+    if pg_db is not None and os.environ.get("VERSO_SKIP_PREWARM", "") != "1":
+        def _prewarm_caches() -> None:
+            try:
+                provenance_kb_stats()
+                if work_index is not None:
+                    work_index.finder().config()
+                if place_store is not None and getattr(place_store, "is_pg", False):
+                    place_store.network(y0=1933, y1=1945, limit=80)  # type: ignore[attr-defined]
+                ANET.query_actor_network_pg(pg_db.pool, source="err_card", limit=60)
+            except Exception:
+                pass
+
+        threading.Thread(target=_prewarm_caches, daemon=True, name="verso-prewarm").start()
 
     return app
 

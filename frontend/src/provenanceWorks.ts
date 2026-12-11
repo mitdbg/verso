@@ -82,6 +82,7 @@ export interface VisualSearchItem {
   title: string;
   artist: string;
   picture_file: string;
+  image_url?: string;
   is_crop: boolean;
   geometric_verified: boolean;
   inliers: number | null;
@@ -128,6 +129,7 @@ export interface OcrReviewEntry {
   note: string;
   adapter: string;
   reviewer: string;
+  user_id?: string;
   updated_at: string;
 }
 export interface OcrReviewAnswer {
@@ -249,6 +251,64 @@ export interface AuthoritiesAnswer {
   total?: number;
   status?: string;
 }
+export interface ActorDossierAuthority {
+  scheme: string;
+  external_id: string;
+  label: string;
+  uri: string;
+  basis: string;
+  review_state: string;
+  explanation: string;
+}
+export interface ActorDossierEvent {
+  event_id: string;
+  kind: string;
+  stance: string;
+  duress: string;
+  attributed_to: string;
+  date_words: string;
+  y0: number | null;
+  y1: number | null;
+  role: string;
+  written: string;
+  record_id: string;
+  source_family: string;
+  record_title: string;
+  record_artist: string;
+  record_kind: string;
+  record_kind_label: string;
+  picture_file: string;
+  excerpt: string;
+}
+export interface ActorDossierAnswer {
+  actor: {
+    id: string;
+    label: string;
+    entity_kind: string;
+    kinds: string[];
+    aliu_listed: boolean;
+    aliu_notice: string | null;
+    disclaimer: string;
+  };
+  authorities: ActorDossierAuthority[];
+  variants: { id: string; label: string; entity_kind: string }[];
+  stats: {
+    claims: number;
+    records: number;
+    places: number;
+    co_actors: number;
+    first_year: number | null;
+    last_year: number | null;
+    by_event_kind: Record<string, number>;
+    by_role: Record<string, number>;
+    by_duress: Record<string, number>;
+  };
+  timeline: ActorDossierEvent[];
+  co_actors: { id: string; label: string; entity_kind: string; shared_records: number }[];
+  places: { id: string; name: string; kind: string; country: string; records: number }[];
+  works: { id: string; title: string; artist: string; kind: string; kind_label: string; picture: string | null }[];
+}
+
 export interface KbStatsAnswer {
   akmon_store?: string | null;
   akmon_generation_id?: string | null;
@@ -309,6 +369,10 @@ export const works = {
     fetchJson<NetworkAnswer>(`/api/atlas/provenance/network?${qs(opts)}`, signal),
   actorNetwork: (opts: { source?: string; role?: string; event_kind?: string; q?: string; focus?: string; limit?: number }, signal?: AbortSignal) =>
     fetchJson<ActorNetworkAnswer>(`/api/atlas/provenance/network/actors?${qs(opts)}`, signal),
+  actor: (id: string, limit = 100, signal?: AbortSignal) =>
+    fetchJson<ActorDossierAnswer>(`/api/atlas/provenance/actors/${id.split("/").map(encodeURIComponent).join("/")}?limit=${limit}`, signal),
+  visualSearchByRecord: (recordId: string, limit = 18, signal?: AbortSignal) =>
+    fetchJson<VisualSearchAnswer>(`/api/atlas/provenance/visual-search/by-record/${recordId.split("/").map(encodeURIComponent).join("/")}?limit=${limit}&verify=true`, signal),
   frameworks: (opts: { q?: string; jurisdiction?: string } = {}, signal?: AbortSignal) =>
     fetchJson<FrameworksAnswer>(`/api/atlas/provenance/frameworks?${qs(opts)}`, signal),
   authorities: (opts: { q?: string; scheme?: string; entity_class?: string; place_id?: string; actor_id?: string; limit?: number } = {}, signal?: AbortSignal) =>
@@ -322,6 +386,7 @@ export const works = {
     fd.append("file", file);
     const res = await fetch(`/api/atlas/provenance/visual-search?limit=${limit}&verify=true`, {
       method: "POST",
+      credentials: "same-origin",
       headers: { Accept: "application/json" },
       body: fd,
     });
@@ -341,7 +406,7 @@ export const works = {
     fetchJson<LeadsAnswer>(`/api/atlas/provenance/works/work/${id.split("/").map(encodeURIComponent).join("/")}/leads?limit=${limit}`, signal),
   ocrReview: (recordId: string, signal?: AbortSignal) =>
     fetchJson<OcrReviewAnswer>(`/api/atlas/provenance/ocr-reviews?record_id=${encodeURIComponent(recordId)}`, signal),
-  ocrQueue: (opts: { status?: string; q?: string; offset?: number; limit?: number }, signal?: AbortSignal) =>
+  ocrQueue: (opts: { status?: string; q?: string; mine?: number; offset?: number; limit?: number }, signal?: AbortSignal) =>
     fetchJson<OcrQueueAnswer>(`/api/atlas/provenance/ocr-queue?${qs(opts)}`, signal),
   saveOcrReview: async (payload: { record_id: string; status: "verified" | "corrected" | "flagged"; fields: Record<string, string>; note?: string; adapter?: string }): Promise<OcrReviewEntry> => {
     const res = await fetch("/api/atlas/provenance/ocr-reviews", {
@@ -350,8 +415,15 @@ export const works = {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      const msg = await res.text().catch(() => "");
-      throw new Error(msg || `HTTP ${res.status}`);
+      let detail = `HTTP ${res.status}`;
+      try {
+        const j = (await res.json()) as { detail?: string };
+        if (j?.detail) detail = j.detail;
+      } catch {
+        const msg = await res.text().catch(() => "");
+        if (msg) detail = msg;
+      }
+      throw new Error(detail);
     }
     const body = (await res.json()) as { review: OcrReviewEntry };
     return body.review;
@@ -364,6 +436,7 @@ export const ocrExportHref = "/api/atlas/provenance/ocr-reviews/export.jsonl";
 
 /** A record's work on the map: the record pages link here. */
 export const workUrl = (record: string) => `/provenance/work/${record.split("/").map(encodeURIComponent).join("/")}`;
+export const actorUrl = (id: string) => `/provenance/actor/${id.split("/").map(encodeURIComponent).join("/")}`;
 export const fmt = (n: number) => n.toLocaleString("en-US");
 export const worksWord = (n: number) => `${fmt(n)} ${n === 1 ? "work" : "works"}`;
 

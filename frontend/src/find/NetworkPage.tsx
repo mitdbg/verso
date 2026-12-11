@@ -17,10 +17,11 @@ import {
   type PeriodPreset,
 } from "./networkModel";
 import { Empty, ExploreSwitch, Filters, ListHead, ListSkeleton, Problem, Tabs } from "./parts";
-import { placeUrl, typeOne } from "./placesModel";
+import { actorUrl, placeUrl, typeOne } from "./placesModel";
 import { PvHeader } from "./PvHeader";
 import { fileUrl } from "./recordModel";
 import { NAV_EVENT } from "./router";
+import { TimelineReplay } from "./TimelineReplay";
 import "./find.css";
 
 const PERIOD_TABS: { key: PeriodPreset; label: string }[] = [
@@ -72,6 +73,7 @@ export function NetworkPage() {
   const [actorRole, setActorRole] = useState("");
   const [actorQuery, setActorQuery] = useState("");
   const [actorFocus, setActorFocus] = useState("");
+  const [replayRange, setReplayRange] = useState<[number, number] | null>(null);
   const stateRef = useRef(state);
   useEffect(() => { document.title = mode === "actors" ? "Human trail & ERR network · Verso" : "Movement network · Verso"; }, [mode]);
 
@@ -98,9 +100,11 @@ export function NetworkPage() {
   }, []);
 
   const bounds = periodBounds(state.period);
+  const activeY0 = replayRange ? replayRange[0] : bounds.y0;
+  const activeY1 = replayRange ? replayRange[1] : bounds.y1;
   const net = useLoad<NetworkAnswer>(
-    mode === "places" ? `prov-net-${state.period}-${state.kind}-${state.hub}` : null,
-    s => works.network({ y0: bounds.y0, y1: bounds.y1, kind: state.kind || undefined, focus: state.hub || undefined, limit: 80 }, s),
+    mode === "places" ? `prov-net-${activeY0}-${activeY1}-${state.kind}-${state.hub}` : null,
+    s => works.network({ y0: activeY0, y1: activeY1, kind: state.kind || undefined, focus: state.hub || undefined, limit: 80 }, s),
   );
   const actorNet = useLoad<ActorNetworkAnswer>(
     mode === "actors" ? `prov-actors-${actorSource}-${actorRole}-${actorQuery}-${actorFocus}` : null,
@@ -275,9 +279,14 @@ export function NetworkPage() {
                 <section aria-labelledby="actor-detail">
                   {actorNet.data.focus_actor ? (
                     <>
-                      <h2 id="actor-detail">
-                        Event claims for {actorNet.data.focus_actor.label}
-                        <span className="pv-h2n">{fmt(actorNet.data.focus_events.length)} shown</span>
+                      <h2 id="actor-detail" style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+                        <span>
+                          Event claims for {actorNet.data.focus_actor.label}
+                          <span className="pv-h2n">{fmt(actorNet.data.focus_events.length)} shown</span>
+                        </span>
+                        <a className="pv-btn pv-btn-sm" href={actorUrl(actorNet.data.focus_actor.id)}>
+                          Open full dossier →
+                        </a>
                       </h2>
                       <div className="pv-scroll">
                         <table className="pv-plain pv-wide">
@@ -361,7 +370,15 @@ export function NetworkPage() {
           tabs={PERIOD_TABS.map(t => ({ key: t.key, label: t.label }))}
           current={state.period}
           hrefOf={k => networkUrl({ ...state, period: k as PeriodPreset })}
-          onPick={k => go({ period: k as PeriodPreset })}
+          onPick={k => { setReplayRange(null); go({ period: k as PeriodPreset }); }}
+        />
+
+        <TimelineReplay
+          from={replayRange ? replayRange[0] : null}
+          to={replayRange ? replayRange[1] : null}
+          onChange={(y0, y1) => setReplayRange([y0, y1])}
+          onReset={() => setReplayRange(null)}
+          caption="Consecutive documented movement corridors only — undocumented gaps are never bridged."
         />
 
         <Filters set={activeCount} onClearAll={() => go({ kind: "", hub: "", minWeight: 1 })}>

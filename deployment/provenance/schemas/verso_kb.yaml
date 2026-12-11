@@ -220,11 +220,127 @@ classes:
       okg_title_from: heading
       okg_searchable_text_fields: heading,excerpt,section_ref
 
+  Person:
+    description: |-
+      Individual human named in archival or museum provenance records: artists,
+      collectors, art dealers, curators, heirs, or historical officials. Roles
+      always live on edges (attributed_to, actor_participates_in, affiliated_with),
+      never as flat perpetrator or victim labels on the person node.
+    class_uri: verso:Person
+    attributes:
+      person_id:
+        required: true
+      canonical_name:
+        required: true
+      birth_year:
+      death_year:
+      nationality:
+      aliases_json:
+      source_actor_id:
+    annotations:
+      archetype: agent
+      transient: 'false'
+      okg_title_from: canonical_name
+      okg_searchable_text_fields: canonical_name,aliases_json,nationality
+
+  Organization:
+    description: |-
+      Institution, firm, gallery, museum, auction house, bank, shipper, archival
+      repository, wartime agency, or postwar restitution body. Separated cleanly
+      from geographic ProvenancePlace nodes (connected via located_at).
+    class_uri: verso:Organization
+    attributes:
+      org_id:
+        required: true
+      canonical_name:
+        required: true
+      org_kind:
+        required: true
+      founded_year:
+      dissolved_year:
+      aliases_json:
+      source_actor_id:
+    annotations:
+      archetype: agent
+      transient: 'false'
+      okg_title_from: canonical_name
+      okg_searchable_text_fields: canonical_name,org_kind,aliases_json
+
+  Collection:
+    description: |-
+      Named historical art collection, estate, wartime confiscation pool, or
+      postwar national recuperation reserve (e.g. Rothschild, Schloss,
+      David-Weill, Goudstikker, Sonderauftrag Linz, MNR, NK-Collectie).
+    class_uri: verso:Collection
+    attributes:
+      collection_id:
+        required: true
+      name:
+        required: true
+      collection_kind:
+      err_code:
+      note:
+    annotations:
+      archetype: resource
+      transient: 'false'
+      okg_title_from: name
+      okg_searchable_text_fields: name,err_code,collection_kind,note
+
+  SaleEvent:
+    description: |-
+      Historical auction sale or forced-liquidation catalogue event uniting its
+      auction lots, auction house Organization, sale city ProvenancePlace, and
+      optional dispersed Collection.
+    class_uri: verso:SaleEvent
+    attributes:
+      sale_id:
+        required: true
+      title:
+        required: true
+      catalog_number:
+      sale_code:
+      sale_date:
+      year:
+      auction_house:
+      city:
+      country:
+      source_name:
+      record_id:
+    annotations:
+      archetype: event
+      transient: 'false'
+      okg_title_from: title
+      okg_searchable_text_fields: title,catalog_number,sale_code,auction_house,city,sale_date
+
+  ArchivalUnit:
+    description: |-
+      Archival container grouping records: dealer stock books (Goupil, Knoedler),
+      NARA microfilm series and rolls, ERR photograph albums, diplomatic archive
+      cotes (209SUP), loss-claim volumes, and museum/registry fonds.
+    class_uri: verso:ArchivalUnit
+    attributes:
+      unit_id:
+        required: true
+      title:
+        required: true
+      unit_kind:
+        required: true
+      repository:
+      level:
+      date_words:
+      parent_unit_id:
+      handle:
+    annotations:
+      archetype: artifact
+      transient: 'false'
+      okg_title_from: title
+      okg_searchable_text_fields: title,unit_id,unit_kind,repository
+
   ProvenanceActor:
     description: |-
-      Source-attributed person, dealer, collector, gallery, museum, or wartime
-      agency named in archival records. Never carries flat perpetrator/victim
-      accusation labels.
+      Legacy compatibility actor subtype retained for prior generations; new and
+      reconciled agents are modeled distinctly as Person or Organization. Never
+      carries flat perpetrator/victim accusation labels.
     class_uri: verso:ProvenanceActor
     attributes:
       actor_id:

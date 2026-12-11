@@ -30,6 +30,8 @@ MODEL_NAME = "facebook/dinov2-base"
 _GRID_SIZE = 4
 _GEOM_MIN_INLIERS = 25
 _GEOM_MIN_RATIO = 0.35
+_ENCODE_MAX_CONCURRENT = max(1, int(os.environ.get("VERSO_VISUAL_MAX_CONCURRENT", "2")))
+_ENCODE_SEM = threading.Semaphore(_ENCODE_MAX_CONCURRENT)
 
 
 class VisualSearchEngine:
@@ -52,6 +54,7 @@ class VisualSearchEngine:
         self._global_f32: np.ndarray | None = None
         self._patches_mmap: np.ndarray | None = None
         self._meta: list[dict[str, Any]] | None = None
+        self._by_record: dict[str, list[int]] | None = None
         self._processor: Any = None
         self._model: Any = None
         self._runtime_checked = False
@@ -113,11 +116,34 @@ class VisualSearchEngine:
             "geometry_enabled": ok and self.images_dir is not None and self.images_dir.is_dir(),
         }
 
-    def _ensure_loaded(self) -> None:
-        if self._model is not None and self._global_f32 is not None:
+    def _ensure_index_loaded(self) -> None:
+        if self._global_f32 is not None and self._patches_mmap is not None and self._meta is not None:
             return
         with self._lock:
-            if self._model is not None and self._global_f32 is not None:
+            if self._global_f32 is not None and self._patches_mmap is not None and self._meta is not None:
+                return
+            if not self._index_files_present():
+                raise RuntimeError("Visual search index is not configured on this server.")
+            assert self.index_dir is not None
+            g16 = np.load(self.index_dir / "global_f16.npy")
+            g32 = g16.astype(np.float32)
+            g32 /= np.maximum(np.linalg.norm(g32, axis=1, keepdims=True), 1e-6)
+            self._global_f32 = g32
+            self._patches_mmap = np.load(self.index_dir / "patches_f16.npy", mmap_mode="r")
+            self._meta = json.loads((self.index_dir / "meta.json").read_text(encoding="utf-8"))
+            by_rec: dict[str, list[int]] = {}
+            for idx, m in enumerate(self._meta):
+                rid = str(m.get("record_id") or "")
+                if rid:
+                    by_rec.setdefault(rid, []).append(idx)
+            self._by_record = by_rec
+
+    def _ensure_loaded(self) -> None:
+        self._ensure_index_loaded()
+        if self._model is not None:
+            return
+        with self._lock:
+            if self._model is not None:
                 return
             ok, reason = self._check_runtime()
             if not ok:
@@ -144,13 +170,6 @@ class VisualSearchEngine:
                     self._processor = AutoImageProcessor.from_pretrained(MODEL_NAME)
                     self._model = AutoModel.from_pretrained(MODEL_NAME)
             self._model.eval()
-
-            g16 = np.load(self.index_dir / "global_f16.npy")
-            g32 = g16.astype(np.float32)
-            g32 /= np.maximum(np.linalg.norm(g32, axis=1, keepdims=True), 1e-6)
-            self._global_f32 = g32
-            self._patches_mmap = np.load(self.index_dir / "patches_f16.npy", mmap_mode="r")
-            self._meta = json.loads((self.index_dir / "meta.json").read_text(encoding="utf-8"))
 
     def _encode_image(self, image_bytes: bytes) -> tuple[np.ndarray, np.ndarray]:
         """Return L2-normalized (global_vec [768], patch_vecs [16, 768]) float32."""
@@ -224,6 +243,155 @@ class VisualSearchEngine:
         except Exception:
             return False, 0
 
+    def _rank_vectors(
+        self,
+        q_global: np.ndarray,
+        q_patches: np.ndarray,
+        *,
+        limit: int = 20,
+        exclude_ids: set[str] | None = None,
+        q_gray: np.ndarray | None = None,
+        verify_geometry: bool = True,
+        t0: float,
+        t_enc: float,
+    ) -> dict[str, Any]:
+        assert self._global_f32 is not None and self._patches_mmap is not None and self._meta is not None
+        skip = exclude_ids or set()
+        sims = self._global_f32 @ q_global
+        k_short = min(180, len(sims))
+        top_idx = np.argpartition(sims, -k_short)[-k_short:]
+        top_idx = top_idx[np.argsort(-sims[top_idx])]
+
+        cand_patches = np.array(self._patches_mmap[top_idx], dtype=np.float32)
+        norms = np.linalg.norm(cand_patches, axis=-1, keepdims=True)
+        cand_patches /= np.maximum(norms, 1e-6)
+        sim_mat = np.einsum("qd,kgd->kqg", q_patches, cand_patches)
+        maxsim = sim_mat.max(axis=2).mean(axis=1)
+        combined = 0.65 * maxsim + 0.35 * sims[top_idx]
+
+        best_by_rec: dict[str, tuple[float, int]] = {}
+        for local_i, vec_idx in enumerate(top_idx):
+            rid = self._meta[int(vec_idx)]["record_id"]
+            if rid in skip:
+                continue
+            val = float(combined[local_i])
+            if rid not in best_by_rec or val > best_by_rec[rid][0]:
+                best_by_rec[rid] = (val, int(vec_idx))
+
+        ranked = sorted(best_by_rec.values(), key=lambda pair: -pair[0])[: max(1, min(limit, 40))]
+
+        geom_results: dict[str, tuple[bool, int]] = {}
+        if verify_geometry and q_gray is not None and self.images_dir and self.images_dir.is_dir():
+            try:
+                top8 = [(self._meta[vidx]["record_id"], self._meta[vidx].get("file") or "") for _val, vidx in ranked[:8]]
+                with ThreadPoolExecutor(max_workers=4) as pool:
+                    futs = {rid: pool.submit(self._verify_pair_geometry, q_gray, fn) for rid, fn in top8 if fn}
+                    for rid, fut in futs.items():
+                        geom_results[rid] = fut.result()
+            except Exception:
+                pass
+
+        items: list[dict[str, Any]] = []
+        for rank_idx, (internal_val, vec_idx) in enumerate(ranked, start=1):
+            m = self._meta[vec_idx]
+            rid = m["record_id"]
+            g_ok, g_inliers = geom_results.get(rid, (False, 0))
+            if g_ok:
+                band = "Geometric match"
+                note = f"Verified by {g_inliers} RootSIFT/MAGSAC keypoints — awaiting human review"
+            elif internal_val >= 0.72:
+                band = "Strong visual lead"
+                note = "Multi-vector DINOv2 patch match — inspect composition side by side"
+            else:
+                band = "Visual lead"
+                note = "Multi-vector DINOv2 patch lead — visual similarity only, not an identification"
+            items.append({
+                "record_id": rid,
+                "kind": m.get("kind") or "",
+                "title": m.get("title") or rid,
+                "artist": m.get("artist") or "",
+                "picture_file": m.get("file") or "",
+                "image_url": m.get("image_url") or "",
+                "is_crop": bool(m.get("is_crop")),
+                "geometric_verified": g_ok,
+                "inliers": g_inliers if g_ok else None,
+                "match_band": band,
+                "note": note,
+                "_sort_key": (0 if g_ok else 1, -g_inliers if g_ok else 0, rank_idx),
+            })
+
+        items.sort(key=lambda x: x["_sort_key"])
+        for rank_out, it in enumerate(items, start=1):
+            it.pop("_sort_key", None)
+            it["rank"] = rank_out
+
+        return {
+            "total_indexed": len(self._meta),
+            "elapsed_ms": round((time.monotonic() - t0) * 1000.0, 1),
+            "encode_ms": round((t_enc - t0) * 1000.0, 1),
+            "items": items,
+        }
+
+    def search_by_record(
+        self,
+        record_id: str,
+        *,
+        picture_file: str | None = None,
+        limit: int = 18,
+        verify_geometry: bool = True,
+    ) -> dict[str, Any]:
+        """Find visually similar records for an existing Verso record in ~20ms using its precomputed
+        multi-vector descriptor (falling back to on-disk image encoding if not yet indexed)."""
+        t0 = time.monotonic()
+        self._ensure_index_loaded()
+        assert self._global_f32 is not None and self._patches_mmap is not None and self._meta is not None
+        assert self._by_record is not None
+
+        vec_indices = self._by_record.get(record_id) or []
+        q_file = picture_file or ""
+        if vec_indices:
+            chosen = next((i for i in vec_indices if not self._meta[i].get("is_crop")), vec_indices[0])
+            q_global = self._global_f32[chosen]
+            q_patches = np.array(self._patches_mmap[chosen], dtype=np.float32)
+            q_patches /= np.maximum(np.linalg.norm(q_patches, axis=-1, keepdims=True), 1e-6)
+            if not q_file:
+                q_file = str(self._meta[chosen].get("file") or "")
+            t_enc = time.monotonic()
+        elif q_file and self.images_dir and (self.images_dir / q_file).is_file():
+            self._ensure_loaded()
+            raw = (self.images_dir / q_file).read_bytes()
+            q_global, q_patches = self._encode_image(raw)
+            t_enc = time.monotonic()
+        else:
+            raise KeyError(f"No indexed visual descriptor or archival image found for {record_id!r}.")
+
+        q_gray = None
+        if verify_geometry and q_file and self.images_dir and (self.images_dir / q_file).is_file():
+            try:
+                self._ensure_pylib()
+                import cv2
+
+                q_gray = cv2.imread(str(self.images_dir / q_file), cv2.IMREAD_GRAYSCALE)
+                if q_gray is not None and max(q_gray.shape) > 800:
+                    sc = 800.0 / max(q_gray.shape)
+                    q_gray = cv2.resize(q_gray, (int(q_gray.shape[1] * sc), int(q_gray.shape[0] * sc)), interpolation=cv2.INTER_AREA)
+            except Exception:
+                q_gray = None
+
+        res = self._rank_vectors(
+            q_global,
+            q_patches,
+            limit=limit,
+            exclude_ids={record_id},
+            q_gray=q_gray,
+            verify_geometry=verify_geometry,
+            t0=t0,
+            t_enc=t_enc,
+        )
+        res["query_record_id"] = record_id
+        res["query_picture_file"] = q_file or None
+        return res
+
     def search_image(self, image_bytes: bytes, *, limit: int = 20, verify_geometry: bool = True) -> dict[str, Any]:
         """Rank top visual leads for an uploaded image without exposing raw numeric similarity scores."""
         if not image_bytes or len(image_bytes) > MAX_UPLOAD_BYTES:
@@ -232,7 +400,12 @@ class VisualSearchEngine:
         self._ensure_loaded()
         assert self._global_f32 is not None and self._patches_mmap is not None and self._meta is not None
 
-        q_global, q_patches = self._encode_image(image_bytes)
+        if not _ENCODE_SEM.acquire(timeout=12.0):
+            raise RuntimeError("Visual search encoder is busy; please try again in a few seconds.")
+        try:
+            q_global, q_patches = self._encode_image(image_bytes)
+        finally:
+            _ENCODE_SEM.release()
         t_enc = time.monotonic()
 
         # Stage 1: Global cosine shortlist (top 180 vectors)
@@ -301,6 +474,7 @@ class VisualSearchEngine:
                 "title": m.get("title") or rid,
                 "artist": m.get("artist") or "",
                 "picture_file": m.get("file") or "",
+                "image_url": m.get("image_url") or "",
                 "is_crop": bool(m.get("is_crop")),
                 "geometric_verified": g_ok,
                 "inliers": g_inliers if g_ok else None,

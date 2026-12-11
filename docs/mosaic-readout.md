@@ -66,8 +66,8 @@ Archival B&W photographs frequently differ from modern museum photography in cro
 
 | Model | Score | Q1 | Q2 | Q3 | Q4 | Q5 (Abstain) | Q6 (Abstain) | Key observation |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| `openai:gpt-4.1` | **6/6** | PASS | PASS | PASS | PASS | PASS | PASS | **100% pass** (1.1–3.2 s/question); live Verso Ask model; clean inline `[id]` citations and calibrated abstentions. |
-| `openai:gpt-6-luna` | **6/6** | PASS | PASS | PASS | PASS | PASS | PASS | **100% pass** (1.6–11.7 s/question); calibrated `partial_abstain` on Q1–Q4 and clean abstentions on Q5–Q6. |
+| `openai:gpt-6-luna` | **6/6** | PASS | PASS | PASS | PASS | PASS | PASS | **100% pass** (1.6–11.7 s/question); live Verso production Ask model; calibrated `partial_abstain` on Q1–Q4 and clean abstentions on Q5–Q6. |
+| `openai:gpt-4.1` | **6/6** | PASS | PASS | PASS | PASS | PASS | PASS | **100% pass** (1.1–3.2 s/question); fastest baseline; clean inline `[id]` citations and calibrated abstentions. |
 | `openai:gpt-5` | **5/6** | PASS | PASS | PASS | FAIL | PASS | PASS | Strong grounded Q1–Q3 & Q5–Q6; returned non-JSON prose on Q4 (10–32 s/question). |
 | `openai:gpt-4.1-mini` | **5/6** | PASS | PASS | PASS | PASS | PASS | FAIL | Clean grounded Q1–Q5; abstained on Q6 without naming the missing `'russian'` inventory. |
 

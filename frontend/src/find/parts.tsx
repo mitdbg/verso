@@ -286,8 +286,8 @@ export function ExploreSwitch({
   );
 }
 
-/** Unified reference switcher shared across Data (Sources & Akmon KB, Legal Frameworks). */
-export function DataSwitch({ current }: { current: "sources" | "frameworks" }) {
+/** Unified reference & QA switcher shared across Data (Sources & Coverage, Frameworks & Authorities, OCR Verification). */
+export function DataSwitch({ current }: { current: "sources" | "frameworks" | "ocr" }) {
   return (
     <div className="pv-seg pv-seg-words pv-explore-switch" role="group" aria-label="Data section">
       <a href="/provenance/sources" className={current === "sources" ? "is-on" : undefined} aria-current={current === "sources" ? "page" : undefined}>
@@ -295,6 +295,9 @@ export function DataSwitch({ current }: { current: "sources" | "frameworks" }) {
       </a>
       <a href="/provenance/frameworks" className={current === "frameworks" ? "is-on" : undefined} aria-current={current === "frameworks" ? "page" : undefined}>
         Frameworks &amp; Authorities
+      </a>
+      <a href="/provenance/ocr-queue" className={current === "ocr" ? "is-on" : undefined} aria-current={current === "ocr" ? "page" : undefined}>
+        OCR Verification
       </a>
     </div>
   );

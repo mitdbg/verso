@@ -24,6 +24,7 @@ import { compareUrl, imageSrc } from "./compareModel";
 import { EMPTY_FIND, findUrl, plainWords } from "./findModel";
 import { citeText, compareIds, dedupePlaceLines, fileUrl, identLabel, parseProvenanceTimeline, placeLines, kindWord } from "./recordModel";
 import { PvHeader } from "./PvHeader";
+import { VisualSearchModal, type VisualSearchSeedRecord } from "./VisualSearchModal";
 import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 import { MAP_VIEW, OCR_QUEUE_PATH } from "./placesModel";
 import "./find.css";
@@ -613,6 +614,7 @@ function File({ w }: { w: WorkAnswer }) {
 
   const [heroIdx, setHeroIdx] = useState(0);
   const [tab, setTab] = useState<DossierTab>("overview");
+  const [similarSeed, setSimilarSeed] = useState<VisualSearchSeedRecord | null>(null);
   const [selectedRecId, setSelectedRecId] = useState(() => focal?.id || w.file.records[0]?.id || "");
   const [showAllTitles, setShowAllTitles] = useState(false);
   const [showAllStops, setShowAllStops] = useState(false);
@@ -706,13 +708,22 @@ function File({ w }: { w: WorkAnswer }) {
               </button>
               <figcaption>
                 <span>{activeHero.sourceLabel}</span>
-                <button
-                  type="button"
-                  className="pv-link pv-link-flush"
-                  onClick={() => setLightbox({ src: activeHero.src, caption: activeHero.caption })}
-                >
-                  Zoom ↗
-                </button>
+                <span style={{ display: "inline-flex", gap: "0.75rem", alignItems: "center" }}>
+                  <button
+                    type="button"
+                    className="pv-link pv-link-flush"
+                    onClick={() => setSimilarSeed({ recordId: activeHero.recordId, title, previewSrc: activeHero.src })}
+                  >
+                    Similar photos
+                  </button>
+                  <button
+                    type="button"
+                    className="pv-link pv-link-flush"
+                    onClick={() => setLightbox({ src: activeHero.src, caption: activeHero.caption })}
+                  >
+                    Zoom ↗
+                  </button>
+                </span>
               </figcaption>
             </figure>
 
@@ -767,6 +778,15 @@ function File({ w }: { w: WorkAnswer }) {
               </a>
             )}
             <a className="pv-btn" href={askHref}>Ask Verso</a>
+            {activeHero && (
+              <button
+                type="button"
+                className="pv-btn"
+                onClick={() => setSimilarSeed({ recordId: activeHero.recordId, title, previewSrc: activeHero.src })}
+              >
+                Similar photos
+              </button>
+            )}
             <details className="pv-export-menu">
               <summary className="pv-btn">Export &amp; Cite ▾</summary>
               <div className="pv-export-pop">
@@ -1152,6 +1172,11 @@ function File({ w }: { w: WorkAnswer }) {
       </div>
 
       {lightbox && <ScanLightbox src={lightbox.src} caption={lightbox.caption} onClose={() => setLightbox(null)} />}
+      <VisualSearchModal
+        open={similarSeed !== null}
+        seedRecord={similarSeed}
+        onClose={() => setSimilarSeed(null)}
+      />
     </div>
   );
 }

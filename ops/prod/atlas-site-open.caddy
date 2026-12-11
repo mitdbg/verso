@@ -1,0 +1,51 @@
+# Verso production site (open to collaborators without Basic Auth).
+# Backed by Akmon-native verso.service on 127.0.0.1:4176.
+(atlas_site) {
+	log {
+		output stdout
+		format json
+	}
+
+	header X-Robots-Tag "noindex, nofollow, noarchive"
+	header ?X-Content-Type-Options nosniff
+	header ?X-Frame-Options DENY
+	header ?Referrer-Policy strict-origin-when-cross-origin
+
+	route {
+		request_header -X-Atlas-Proxy-Secret
+		request_header -X-Atlas-Reader-Address
+		request_header -Authorization
+
+		@robots path /robots.txt
+		respond @robots <<TXT
+			User-agent: *
+			Disallow: /
+			TXT 200
+
+		@private path /openapi.json /docs /docs/* /redoc /api/atlas/chat/access /api/atlas/provenance/chat/access /labelling /labelling/* /api/atlas/labelling /api/atlas/labelling/*
+		respond @private 404
+
+		# Allow up to 14MB photograph uploads ONLY on reverse image search; keep 512KB cap everywhere else.
+		handle /api/atlas/provenance/visual-search {
+			request_body {
+				max_size 14MB
+			}
+			reverse_proxy 127.0.0.1:4176 {
+				header_up X-Atlas-Proxy-Secret "caddy:{file.{$CREDENTIALS_DIRECTORY}/atlas-proxy-secret}"
+				header_up X-Atlas-Reader-Address {remote_host}
+				flush_interval -1
+			}
+		}
+
+		handle {
+			request_body {
+				max_size 512KB
+			}
+			reverse_proxy 127.0.0.1:4176 {
+				header_up X-Atlas-Proxy-Secret "caddy:{file.{$CREDENTIALS_DIRECTORY}/atlas-proxy-secret}"
+				header_up X-Atlas-Reader-Address {remote_host}
+				flush_interval -1
+			}
+		}
+	}
+}

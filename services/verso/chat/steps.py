@@ -114,4 +114,10 @@ def label(tool: str, args: dict[str, Any]) -> str:
         return f"Counted {what}" + (f" by {by_text}" if by_text else "")
     if tool == "map":
         return f"Listed {sub or 'records'}"
+    if tool == "trace_work_gaps":
+        wid = args.get("work_id") or args.get("record_id") or "work"
+        return f"Traced provenance gaps & leads for {_short(wid, 45)}"
+    if tool == "visual_leads_for_record":
+        rid = args.get("record_id") or "record"
+        return f"Checked multi-vector visual leads for {_short(rid, 45)}"
     return f"Called {tool}"
