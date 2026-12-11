@@ -167,14 +167,15 @@ def run_live_suite(
     akmon_gen = (cfg or {}).get("akmon_generation_id") if isinstance(cfg, dict) else None
     akmon_nodes = int((cfg or {}).get("akmon_nodes") or 0) if isinstance(cfg, dict) else 0
     akmon_edges = int((cfg or {}).get("akmon_edges") or 0) if isinstance(cfg, dict) else 0
+    edge_ratio = round(akmon_edges / max(akmon_nodes, 1), 2)
     record(
         "live_t0_akmon_canonical_store",
         "Tier-0",
         "Invariants",
-        bool(st == 200 and akmon_gen and akmon_nodes > 1_000_000),
-        f"generation={akmon_gen}, nodes={akmon_nodes:,}, edges={akmon_edges:,}",
+        bool(st == 200 and akmon_gen and akmon_nodes > 1_000_000 and akmon_edges >= 6_000_000 and edge_ratio >= 1.5),
+        f"generation={akmon_gen}, nodes={akmon_nodes:,}, edges={akmon_edges:,} ({edge_ratio:.2f} edges/node)",
         ms,
-        {"generation_id": akmon_gen, "nodes": akmon_nodes, "edges": akmon_edges},
+        {"generation_id": akmon_gen, "nodes": akmon_nodes, "edges": akmon_edges, "edges_per_node": edge_ratio},
     )
 
     # Tier-0 forbidden keys & accusation strings across live endpoints

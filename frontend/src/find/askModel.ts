@@ -29,7 +29,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
  * An answer's text with each citation turned into its number, and the cited ids in order of first mention.
  * "[card:1; wikidata:Q2]" reads "[1][2]"; a record cited again keeps its number. Code is left as written.
  */
-const BACKTICK_RECORD_ID = /^`((?:provrec|provwork|provstop|evclaim|provactor|actor):[^`\s,;]+)`$/;
+const BACKTICK_RECORD_ID = /^`((?:provrec|provwork|provstop|evclaim|provactor|actor|person|org|collection|sale_event|archival_unit):[^`\s,;]+)`$/;
 
 export function numberCitations(text: string): { text: string; ids: string[] } {
   const ids: string[] = [];

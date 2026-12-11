@@ -172,7 +172,7 @@ def main() -> int:
             nodes_to_add.append(
                 NodeFact(
                     node_id=cnid,
-                    subtype="provenance_event_claim",
+                    subtype="event_claim",
                     attrs={
                         "event_id": ecid,
                         "evidence_id": str(r[1]),

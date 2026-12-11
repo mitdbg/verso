@@ -21,11 +21,29 @@ classes:
         contains: contains
         work_includes_record: contains
         record_has_stop: contains
+        lot_in_sale: contains
+        record_in_unit: contains
+        part_of_unit: contains
+        part_of_place: contains
+        in_collection: contains
         passage_of_framework: references
         stop_at_place: references
         claim_documented_in: references
+        claim_in_sale: references
         actor_participates_in: references
+        attributed_to: references
+        held_by: references
+        conducted_by: references
+        disperses_collection: references
+        owned_by: references
+        affiliated_with: references
+        associated_with: references
+        located_at: references
+        occurred_at: references
         linked_to_authority: references
+        classified_as: references
+        cites_framework: references
+        applies_to_place: references
         finding_references_record: references
         same_munich_number: references
         same_wikidata_qid: references
@@ -34,16 +52,159 @@ classes:
         same_err_number: references
         same_nk_number: references
         same_goering_number: references
+        same_goupil_object: references
+        same_lostart_id: references
+        same_jdp_number: references
+        same_accession_number: references
         record_twin: references
         candidate_match: references
         visual_candidate: references
     attributes:
+      # -- Work & Archival Containment ----------------------------------------
       work_includes_record:
         description: A clustered ProvenanceWork includes this ProvenanceRecord.
         annotations:
           edge_archetype: work_includes_record
           src_subtypes: ProvenanceWork
           dst_subtypes: ProvenanceRecord
+      record_lot_in_sale:
+        description: An auction lot ProvenanceRecord belongs to this SaleEvent catalogue.
+        annotations:
+          edge_archetype: lot_in_sale
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: SaleEvent
+      record_in_archival_unit:
+        description: A ProvenanceRecord belongs to this ArchivalUnit (stock book, series, roll, album, cote, or volume).
+        annotations:
+          edge_archetype: record_in_unit
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ArchivalUnit
+      unit_part_of_unit:
+        description: A child ArchivalUnit is contained within a parent ArchivalUnit.
+        annotations:
+          edge_archetype: part_of_unit
+          src_subtypes: ArchivalUnit
+          dst_subtypes: ArchivalUnit
+      place_part_of_place:
+        description: A geographic ProvenancePlace lies within a broader ProvenancePlace (e.g. depot -> city -> country).
+        annotations:
+          edge_archetype: part_of_place
+          src_subtypes: ProvenancePlace
+          dst_subtypes: ProvenancePlace
+      record_in_collection:
+        description: A ProvenanceRecord documents an object belonging to or seized from a named Collection.
+        annotations:
+          edge_archetype: in_collection
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: Collection
+      work_in_collection:
+        description: A ProvenanceWork is associated with a named Collection.
+        annotations:
+          edge_archetype: in_collection
+          src_subtypes: ProvenanceWork
+          dst_subtypes: Collection
+
+      # -- Creator, Custody & Institutional Structure -------------------------
+      record_attributed_to_person:
+        description: A ProvenanceRecord attributes creation of the object to this Person (carrying qualifier attribute).
+        annotations:
+          edge_archetype: attributed_to
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: Person
+      work_attributed_to_person:
+        description: A ProvenanceWork attributes creation to this Person.
+        annotations:
+          edge_archetype: attributed_to
+          src_subtypes: ProvenanceWork
+          dst_subtypes: Person
+      record_held_by_organization:
+        description: A ProvenanceRecord is held or published by this holding museum or archival Organization.
+        annotations:
+          edge_archetype: held_by
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: Organization
+      work_held_by_organization:
+        description: A ProvenanceWork is currently held by this museum Organization.
+        annotations:
+          edge_archetype: held_by
+          src_subtypes: ProvenanceWork
+          dst_subtypes: Organization
+      unit_held_by_organization:
+        description: An ArchivalUnit is held by this archival repository or institution Organization.
+        annotations:
+          edge_archetype: held_by
+          src_subtypes: ArchivalUnit
+          dst_subtypes: Organization
+      sale_conducted_by_organization:
+        description: A SaleEvent was conducted by this auction house or dealer Organization.
+        annotations:
+          edge_archetype: conducted_by
+          src_subtypes: SaleEvent
+          dst_subtypes: Organization
+      sale_disperses_collection:
+        description: A SaleEvent dispersed items from this named Collection.
+        annotations:
+          edge_archetype: disperses_collection
+          src_subtypes: SaleEvent
+          dst_subtypes: Collection
+      collection_owned_by_person:
+        description: A named Collection is documented as owned or assembled by this Person.
+        annotations:
+          edge_archetype: owned_by
+          src_subtypes: Collection
+          dst_subtypes: Person
+      collection_owned_by_organization:
+        description: A named Collection or recuperation pool is administered or held by this Organization.
+        annotations:
+          edge_archetype: owned_by
+          src_subtypes: Collection
+          dst_subtypes: Organization
+
+      # -- Human, Institutional & Geographic Web ------------------------------
+      person_affiliated_with_organization:
+        description: A Person is documented as affiliated with this Organization (dealer gallery, museum, agency).
+        annotations:
+          edge_archetype: affiliated_with
+          src_subtypes: Person
+          dst_subtypes: Organization
+      organization_affiliated_with_organization:
+        description: An Organization is a branch, sub-office, or documented affiliate of another Organization.
+        annotations:
+          edge_archetype: affiliated_with
+          src_subtypes: Organization
+          dst_subtypes: Organization
+      person_associated_with_person:
+        description: Two Persons have a documented archival association (e.g. joint owners or AGORHA documented associates).
+        annotations:
+          edge_archetype: associated_with
+          src_subtypes: Person
+          dst_subtypes: Person
+      organization_located_at_place:
+        description: An Organization is located or operated at this geographic ProvenancePlace.
+        annotations:
+          edge_archetype: located_at
+          src_subtypes: Organization
+          dst_subtypes: ProvenancePlace
+      person_located_at_place:
+        description: A Person is documented as active at this geographic ProvenancePlace.
+        annotations:
+          edge_archetype: located_at
+          src_subtypes: Person
+          dst_subtypes: ProvenancePlace
+      sale_occurred_at_place:
+        description: A SaleEvent occurred in this geographic ProvenancePlace.
+        annotations:
+          edge_archetype: occurred_at
+          src_subtypes: SaleEvent
+          dst_subtypes: ProvenancePlace
+      claim_occurred_at_place:
+        description: An EventClaim occurred at this geographic ProvenancePlace.
+        annotations:
+          edge_archetype: occurred_at
+          src_subtypes: EventClaim
+          dst_subtypes: ProvenancePlace
+
+      # -- Provenance Stops & Event Claims ------------------------------------
       record_has_stop:
         description: A ProvenanceRecord states this ordered ProvenanceStop.
         annotations:
@@ -62,29 +223,79 @@ classes:
           edge_archetype: claim_documented_in
           src_subtypes: EventClaim
           dst_subtypes: ProvenanceRecord
+      claim_in_sale:
+        description: An EventClaim (sale, consignment, purchase) took place within this SaleEvent.
+        annotations:
+          edge_archetype: claim_in_sale
+          src_subtypes: EventClaim
+          dst_subtypes: SaleEvent
+      person_participates_in_claim:
+        description: A Person participates in this EventClaim under a source-stated role.
+        annotations:
+          edge_archetype: actor_participates_in
+          src_subtypes: Person
+          dst_subtypes: EventClaim
+      organization_participates_in_claim:
+        description: An Organization participates in this EventClaim under a source-stated role.
+        annotations:
+          edge_archetype: actor_participates_in
+          src_subtypes: Organization
+          dst_subtypes: EventClaim
       actor_participates_in:
-        description: A ProvenanceActor participates in this EventClaim under a source-stated role.
+        description: Legacy ProvenanceActor participation in an EventClaim under a source-stated role.
         annotations:
           edge_archetype: actor_participates_in
           src_subtypes: ProvenanceActor
           dst_subtypes: EventClaim
+
+      # -- Authorities, Object Classification & Legal Frameworks --------------
+      person_linked_to_authority:
+        description: A Person links to a canonical AuthorityEntity (ULAN, GND, Austrian Lexikon, RKD, Wikidata).
+        annotations:
+          edge_archetype: linked_to_authority
+          src_subtypes: Person
+          dst_subtypes: AuthorityEntity
+      organization_linked_to_authority:
+        description: An Organization links to a canonical AuthorityEntity (ULAN, GND, Austrian Lexikon, Wikidata).
+        annotations:
+          edge_archetype: linked_to_authority
+          src_subtypes: Organization
+          dst_subtypes: AuthorityEntity
       place_linked_to_authority:
-        description: A ProvenancePlace links to a canonical AuthorityEntity (e.g. TGN/Wikidata).
+        description: A ProvenancePlace links to a canonical AuthorityEntity (e.g. TGN, GND, Wikidata).
         annotations:
           edge_archetype: linked_to_authority
           src_subtypes: ProvenancePlace
           dst_subtypes: AuthorityEntity
       actor_linked_to_authority:
-        description: A ProvenanceActor links to a canonical AuthorityEntity (e.g. ULAN/GND).
+        description: A legacy ProvenanceActor links to a canonical AuthorityEntity (e.g. ULAN/GND).
         annotations:
           edge_archetype: linked_to_authority
           src_subtypes: ProvenanceActor
           dst_subtypes: AuthorityEntity
       record_linked_to_authority:
-        description: A ProvenanceRecord links to a canonical AuthorityEntity (e.g. ULAN/AAT).
+        description: A ProvenanceRecord links to a canonical AuthorityEntity (e.g. Wikidata item or ULAN).
         annotations:
           edge_archetype: linked_to_authority
           src_subtypes: ProvenanceRecord
+          dst_subtypes: AuthorityEntity
+      collection_linked_to_authority:
+        description: A named Collection links to a canonical AuthorityEntity.
+        annotations:
+          edge_archetype: linked_to_authority
+          src_subtypes: Collection
+          dst_subtypes: AuthorityEntity
+      record_classified_as_authority:
+        description: A ProvenanceRecord is classified under this Getty AAT object-type or medium AuthorityEntity.
+        annotations:
+          edge_archetype: classified_as
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: AuthorityEntity
+      work_classified_as_authority:
+        description: A ProvenanceWork is classified under this Getty AAT object-type AuthorityEntity.
+        annotations:
+          edge_archetype: classified_as
+          src_subtypes: ProvenanceWork
           dst_subtypes: AuthorityEntity
       passage_of_framework:
         description: A LegalPassage belongs to its parent LegalFramework.
@@ -92,6 +303,26 @@ classes:
           edge_archetype: passage_of_framework
           src_subtypes: LegalPassage
           dst_subtypes: LegalFramework
+      record_cites_framework:
+        description: A ProvenanceRecord (such as a commission ruling or report) cites or operates under this LegalFramework.
+        annotations:
+          edge_archetype: cites_framework
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: LegalFramework
+      claim_cites_framework:
+        description: An EventClaim occurred under or cites this dated LegalFramework.
+        annotations:
+          edge_archetype: cites_framework
+          src_subtypes: EventClaim
+          dst_subtypes: LegalFramework
+      framework_applies_to_place:
+        description: A LegalFramework applies within this geographic ProvenancePlace jurisdiction.
+        annotations:
+          edge_archetype: applies_to_place
+          src_subtypes: LegalFramework
+          dst_subtypes: ProvenancePlace
+
+      # -- Concord QA & Cross-Record Correspondence ---------------------------
       finding_references_record:
         description: A ConcordFinding references a ProvenanceRecord.
         annotations:
@@ -138,6 +369,30 @@ classes:
         description: Two ProvenanceRecords share a normalized Göring RM inventory number.
         annotations:
           edge_archetype: same_goering_number
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_same_goupil_object:
+        description: Two Goupil stock-book entries share Getty's curated goupil_object_ID.
+        annotations:
+          edge_archetype: same_goupil_object
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_same_lostart_id:
+        description: Two ProvenanceRecords share an exact LostArt.de identifier.
+        annotations:
+          edge_archetype: same_lostart_id
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_same_jdp_number:
+        description: Two ProvenanceRecords share an exact Jeu de Paume / ERR inventory code.
+        annotations:
+          edge_archetype: same_jdp_number
+          src_subtypes: ProvenanceRecord
+          dst_subtypes: ProvenanceRecord
+      record_same_accession_number:
+        description: Two museum records from the same institution share an exact normalized accession number.
+        annotations:
+          edge_archetype: same_accession_number
           src_subtypes: ProvenanceRecord
           dst_subtypes: ProvenanceRecord
       record_twin:

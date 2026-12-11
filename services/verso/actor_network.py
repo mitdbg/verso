@@ -1260,7 +1260,27 @@ def resolve_actor_citations_pg(pool: Any, missing_ids: list[str]) -> dict[str, d
             if not nr:
                 continue
             attrs = nr["attrs"] if isinstance(nr["attrs"], dict) else {}
-            raw_lbl = str(attrs.get("title") or attrs.get("name") or attrs.get("label") or "").strip()
+            direct_aid = str(attrs.get("source_actor_id") or "").strip()
+            raw_lbl = str(
+                attrs.get("canonical_name")
+                or attrs.get("title")
+                or attrs.get("name")
+                or attrs.get("label")
+                or ""
+            ).strip()
+            if direct_aid:
+                arow_direct = conn.execute(
+                    "SELECT id, label FROM verso_serve.actors WHERE id = %s",
+                    (direct_aid,),
+                ).fetchone()
+                if arow_direct:
+                    out[orig] = {
+                        "actor": str(arow_direct["id"]),
+                        "title": str(arow_direct["label"]),
+                        "artist": "",
+                        "kind": "actor",
+                    }
+                    continue
             if not raw_lbl:
                 continue
             # Try exact actor match first, then flipped "Last, First" <-> "First Last"

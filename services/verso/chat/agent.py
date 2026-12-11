@@ -129,7 +129,7 @@ def not_checked_note(trace: Trace, max_calls: int) -> str:
             f"not run: {listed}. What depends on them is not confirmed.")
 
 
-_BACKTICK_REC_ID = re.compile(r"`((?:provrec|provwork|provstop|evclaim|provactor|actor):[^`\s,;]+)`")
+_BACKTICK_REC_ID = re.compile(r"`((?:provrec|provwork|provstop|evclaim|provactor|actor|person|org|collection|sale_event|archival_unit):[^`\s,;]+)`")
 
 
 def citations(text: str) -> list[str]:
