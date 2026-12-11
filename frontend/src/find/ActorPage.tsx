@@ -199,12 +199,12 @@ export function ActorPage({ id }: { id: string }) {
               )}
 
               {/* Single-row section tabs */}
-              <div className="pv-tabs" role="tablist" aria-label="Actor dossier sections">
+              <div className="pv-dossier-tabs" role="tablist" aria-label="Actor dossier sections">
                 <button
                   type="button"
                   role="tab"
                   aria-selected={tab === "timeline"}
-                  className={`pv-tab${tab === "timeline" ? " is-on" : ""}`}
+                  className={`pv-dossier-tab${tab === "timeline" ? " is-on" : ""}`}
                   onClick={() => setTab("timeline")}
                 >
                   Chronological claims ({fmt(data.timeline.length)})
@@ -213,7 +213,7 @@ export function ActorPage({ id }: { id: string }) {
                   type="button"
                   role="tab"
                   aria-selected={tab === "works"}
-                  className={`pv-tab${tab === "works" ? " is-on" : ""}`}
+                  className={`pv-dossier-tab${tab === "works" ? " is-on" : ""}`}
                   onClick={() => setTab("works")}
                 >
                   Attributed records ({fmt(data.works.length)})
@@ -222,7 +222,7 @@ export function ActorPage({ id }: { id: string }) {
                   type="button"
                   role="tab"
                   aria-selected={tab === "network"}
-                  className={`pv-tab${tab === "network" ? " is-on" : ""}`}
+                  className={`pv-dossier-tab${tab === "network" ? " is-on" : ""}`}
                   onClick={() => setTab("network")}
                 >
                   Co-occurring actors &amp; places ({fmt(data.co_actors.length + data.places.length)})

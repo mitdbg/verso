@@ -2999,6 +2999,27 @@
   margin: 0 auto;
   padding: 20px 24px 56px;
 }
+.pv-actor-wrap .pv-crumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.pv-actor-wrap .pv-dossier-tabs {
+  margin-bottom: 18px;
+}
+.pv-actor-wrap .pv-vis-thumb {
+  height: 170px;
+  overflow: hidden;
+  background: var(--pv-tint, #f4f2ec);
+}
+.pv-actor-wrap .pv-vis-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
 .pv-actor-hero {
   display: flex;
   align-items: flex-start;

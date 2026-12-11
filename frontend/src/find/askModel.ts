@@ -29,12 +29,21 @@ const fmt = (n: number) => n.toLocaleString("en-US");
  * An answer's text with each citation turned into its number, and the cited ids in order of first mention.
  * "[card:1; wikidata:Q2]" reads "[1][2]"; a record cited again keeps its number. Code is left as written.
  */
+const BACKTICK_RECORD_ID = /^`((?:provrec|provwork|provstop|evclaim|provactor|actor):[^`\s,;]+)`$/;
+
 export function numberCitations(text: string): { text: string; ids: string[] } {
   const ids: string[] = [];
   const numberOf = (id: string) => { let at = ids.indexOf(id); if (at < 0) { ids.push(id); at = ids.length - 1; } return at + 1; };
   const parts = text.split(/(```[\s\S]*?```|`[^`\n]*`)/);
-  const out = parts.map((part, i) => i % 2 ? part : part.replace(CITATION, (_m, group: string) =>
-    splitIds(group).map(id => `[${numberOf(id)}](${CITE_PREFIX}${encodeURIComponent(id)})`).join(""))).join("");
+  const out = parts.map((part, i) => {
+    if (i % 2) {
+      const m = BACKTICK_RECORD_ID.exec(part);
+      if (m) return `[${numberOf(m[1])}](${CITE_PREFIX}${encodeURIComponent(m[1])})`;
+      return part;
+    }
+    return part.replace(CITATION, (_m, group: string) =>
+      splitIds(group).map(id => `[${numberOf(id)}](${CITE_PREFIX}${encodeURIComponent(id)})`).join(""));
+  }).join("");
   return { text: out, ids };
 }
 
