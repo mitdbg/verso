@@ -41,16 +41,17 @@ ssh -o ConnectTimeout=20 -J "$JUMP" "$HOST" "
     echo '!!! Gate failed — rolling back to previous release:' \"\$PREV\"
     if [ -n \"\$PREV\" ] && [ -d \"\$PREV\" ]; then
       sudo ln -sfn \"\$PREV\" /srv/almagest/pgdata/verso/current
-      sudo systemctl restart verso.service
+      sudo systemctl restart verso.service verso-mcp.service
     fi
     exit 1
   }
 
   sudo ln -sfn \"\$REL\" /srv/almagest/pgdata/verso/current
-  sudo systemctl restart verso.service
+  sudo systemctl restart verso.service verso-mcp.service
 
-  for i in \$(seq 1 30); do
-    if curl -fsS http://127.0.0.1:4176/api/atlas/provenance/visual-search/status >/dev/null 2>&1; then
+  for i in \$(seq 1 45); do
+    if curl -fsS http://127.0.0.1:4176/api/atlas/provenance/visual-search/status >/dev/null 2>&1 \
+       && ss -tln | grep -q ':4217 '; then
       break
     fi
     sleep 1
