@@ -51,6 +51,22 @@ def ensure_workspaces_schema(conn: Any) -> None:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS verso_app.ask_conversations (
+            user_id TEXT NOT NULL REFERENCES verso_app.users(id) ON DELETE CASCADE,
+            id TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            answers INTEGER NOT NULL DEFAULT 0,
+            messages JSONB NOT NULL DEFAULT '[]'::jsonb,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            PRIMARY KEY (user_id, id)
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_va_ask_conv_user ON verso_app.ask_conversations (user_id, updated_at DESC)"
+    )
     _WS_SCHEMA_READY = True
 
 
@@ -354,5 +370,108 @@ def workspaces_router(pg_db: Any) -> APIRouter:
             },
             headers={"Cache-Control": "no-store"},
         )
+
+    # -- Per-user synced Ask conversation history ----------------------------------
+
+    @router.get("/ask/conversations")
+    def list_ask_conversations(request: Request) -> JSONResponse:
+        user = _require_user(pg_db, request)
+        with pg_db.pool.connection() as conn:
+            ensure_workspaces_schema(conn)
+            rows = conn.execute(
+                """
+                SELECT id, title, answers, updated_at
+                FROM verso_app.ask_conversations
+                WHERE user_id = %s
+                ORDER BY updated_at DESC
+                LIMIT 40
+                """,
+                (user["id"],),
+            ).fetchall()
+        items = [
+            {
+                "id": str(r["id"]),
+                "title": str(r["title"] or ""),
+                "answers": int(r["answers"] or 0),
+                "at": int(r["updated_at"].timestamp() * 1000) if r.get("updated_at") else 0,
+            }
+            for r in rows
+        ]
+        return JSONResponse({"conversations": items}, headers={"Cache-Control": "no-store"})
+
+    @router.get("/ask/conversations/{conv_id}")
+    def get_ask_conversation(conv_id: str, request: Request) -> JSONResponse:
+        user = _require_user(pg_db, request)
+        cid = conv_id.strip()[:64]
+        with pg_db.pool.connection() as conn:
+            ensure_workspaces_schema(conn)
+            row = conn.execute(
+                """
+                SELECT id, title, answers, messages, updated_at
+                FROM verso_app.ask_conversations
+                WHERE user_id = %s AND id = %s
+                """,
+                (user["id"], cid),
+            ).fetchone()
+        if not row:
+            raise HTTPException(404, "Conversation not found.")
+        msgs = row["messages"] if isinstance(row["messages"], list) else []
+        return JSONResponse(
+            {
+                "id": str(row["id"]),
+                "title": str(row["title"] or ""),
+                "answers": int(row["answers"] or 0),
+                "at": int(row["updated_at"].timestamp() * 1000) if row.get("updated_at") else 0,
+                "messages": msgs,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @router.put("/ask/conversations/{conv_id}")
+    def save_ask_conversation(conv_id: str, request: Request, data: dict[str, Any] = Body(...)) -> JSONResponse:
+        user = _require_user(pg_db, request)
+        cid = conv_id.strip()[:64]
+        if not cid:
+            raise HTTPException(422, "Conversation id is required.")
+        msgs = data.get("messages")
+        if not isinstance(msgs, list) or len(msgs) > 100:
+            raise HTTPException(422, "Invalid conversation messages.")
+        import json as _json
+
+        raw_json = _json.dumps(msgs, ensure_ascii=False)
+        if len(raw_json.encode("utf-8")) > 512 * 1024:
+            raise HTTPException(413, "Conversation payload exceeds 512 KB.")
+        title = str(data.get("title") or "").strip()[:240]
+        if not title:
+            first_user = next((m for m in msgs if isinstance(m, dict) and m.get("role") == "user"), None)
+            title = str((first_user or {}).get("text") or cid).strip()[:240]
+        answers = sum(1 for m in msgs if isinstance(m, dict) and m.get("role") == "assistant" and m.get("status") == "done")
+        with pg_db.pool.connection() as conn:
+            ensure_workspaces_schema(conn)
+            conn.execute(
+                """
+                INSERT INTO verso_app.ask_conversations (user_id, id, title, answers, messages, updated_at)
+                VALUES (%s, %s, %s, %s, %s::jsonb, now())
+                ON CONFLICT (user_id, id) DO UPDATE SET
+                    title = EXCLUDED.title,
+                    answers = EXCLUDED.answers,
+                    messages = EXCLUDED.messages,
+                    updated_at = now()
+                """,
+                (user["id"], cid, title, answers, raw_json),
+            )
+        return JSONResponse({"saved": True, "id": cid, "answers": answers}, headers={"Cache-Control": "no-store"})
+
+    @router.delete("/ask/conversations/{conv_id}")
+    def delete_ask_conversation(conv_id: str, request: Request) -> JSONResponse:
+        user = _require_user(pg_db, request)
+        cid = conv_id.strip()[:64]
+        with pg_db.pool.connection() as conn:
+            ensure_workspaces_schema(conn)
+            conn.execute(
+                "DELETE FROM verso_app.ask_conversations WHERE user_id = %s AND id = %s",
+                (user["id"], cid),
+            )
+        return JSONResponse({"deleted": True}, headers={"Cache-Control": "no-store"})
 
     return router

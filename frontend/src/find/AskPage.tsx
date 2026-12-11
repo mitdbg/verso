@@ -22,8 +22,12 @@ import { PvHeader } from "./PvHeader";
 import { NAV_EVENT } from "./router";
 import "./find.css";
 
-/** This page's conversations: kept apart from the Ancient world's, and sent to this knowledge base's Ask. */
-export const provenanceAsk = new AskStore({ key: ASK_STORE_KEY, stream: (body, onEvent, signal) => streamAsk(body, onEvent, signal, ASK_API) });
+/** This page's conversations: kept apart from the Ancient world's, synced per user when signed in. */
+export const provenanceAsk = new AskStore({
+  key: ASK_STORE_KEY,
+  remoteBase: "/api/atlas/provenance/ask/conversations",
+  stream: (body, onEvent, signal) => streamAsk(body, onEvent, signal, ASK_API),
+});
 
 const StoreContext = createContext<AskStore>(provenanceAsk);
 /** For the answer being drawn: its cited rows by id, and what the server could not check. */
@@ -99,10 +103,18 @@ export function AskPage({ store = provenanceAsk }: { store?: AskStore }) {
   useEffect(() => { store.setVisible(true); return () => store.setVisible(false); }, [store]);
   useEffect(() => { document.title = "Ask · Verso"; }, []);
 
+  useEffect(() => {
+    store.setRemoteSync(auth.authenticated);
+  }, [store, auth.authenticated, auth.user?.id]);
+
   // The address names the conversation in hand, so a kept one can be linked to and Back returns to the one before.
   const open = useCallback((id: string) => {
     if (!id) { store.reset(); setLost(""); return; }
-    setLost(store.load(id) ? "" : id);
+    if (store.load(id)) {
+      setLost("");
+      return;
+    }
+    void store.loadAsync(id).then(ok => setLost(ok ? "" : id));
   }, [store]);
   useEffect(() => {
     const sync = () => {

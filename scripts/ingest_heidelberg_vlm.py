@@ -5,16 +5,24 @@ extracted via Qwen2.5-VL-7B + Verso Archival LoRA into PostgreSQL ``verso_serve`
 Each extracted lot becomes:
 - an idempotent ``sale_lot:heidelberg:<sale_id>:<lot_no>`` row in ``verso_serve.records``
   with full source attribution, Heidelberg IIIF page scan URL, and ``OCR adapter`` field
-  (automatically enrolling it in Triage -> OCR Verification), and
-- a searchable row in ``verso_serve.works`` with BM25, trigram, and tsvector indexing.
+  (automatically enrolling it in Triage -> OCR Verification),
+- a searchable row in ``verso_serve.works`` with BM25, trigram, and tsvector indexing,
+- source-attributed ``actors``, ``claim_evidence``, ``event_claims``, and ``event_parties``
+  for the German forced-liquidation auction houses and liquidating firms (e.g. Paul Graupe,
+  Hans W. Lange, Math. Lempertz, Galerie van Diemen & Co., Altkunst Antiquitäten, Dr. Otto Burchard),
+- unmerged ``candidate_match`` rows in ``verso_serve.record_links`` (tier ``candidate_review``)
+  linking matching artist-surname + distinctive title-token lots against Munich CCP, ERR,
+  MNR, and museum records for side-by-side human review (zero auto-merges, zero raw scores).
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +31,14 @@ import psycopg
 SALE_META: dict[str, dict[str, Any]] = {
     "graupe1935_01_25": {
         "house": "Paul Graupe, Berlin",
+        "house_actor_id": "actor:heidelberg:paul-graupe",
+        "house_label": "Paul Graupe (Berlin)",
+        "liquidated_firms": [
+            ("actor:heidelberg:galerie-van-diemen", "Galerie van Diemen & Co. GmbH (in Liquidation)"),
+            ("actor:heidelberg:altkunst-antiquitaeten", "Altkunst Antiquitäten GmbH (in Liquidation)"),
+            ("actor:heidelberg:dr-otto-burchard", "Dr. Otto Burchard & Co. GmbH (in Liquidation)"),
+        ],
+        "duress": "reported",
         "date": "1935-01-25",
         "year": 1935,
         "city": "Berlin",
@@ -30,6 +46,10 @@ SALE_META: dict[str, dict[str, Any]] = {
     },
     "graupe1935_03_23": {
         "house": "Paul Graupe, Berlin",
+        "house_actor_id": "actor:heidelberg:paul-graupe",
+        "house_label": "Paul Graupe (Berlin)",
+        "liquidated_firms": [],
+        "duress": "unstated",
         "date": "1935-03-23",
         "year": 1935,
         "city": "Berlin",
@@ -37,6 +57,10 @@ SALE_META: dict[str, dict[str, Any]] = {
     },
     "lange1938_11_18": {
         "house": "Hans W. Lange, Berlin",
+        "house_actor_id": "actor:heidelberg:hans-w-lange",
+        "house_label": "Hans W. Lange (Berlin)",
+        "liquidated_firms": [],
+        "duress": "unstated",
         "date": "1938-11-18",
         "year": 1938,
         "city": "Berlin",
@@ -44,6 +68,10 @@ SALE_META: dict[str, dict[str, Any]] = {
     },
     "lange1940_04_12": {
         "house": "Hans W. Lange, Berlin",
+        "house_actor_id": "actor:heidelberg:hans-w-lange",
+        "house_label": "Hans W. Lange (Berlin)",
+        "liquidated_firms": [],
+        "duress": "unstated",
         "date": "1940-04-12",
         "year": 1940,
         "city": "Berlin",
@@ -51,6 +79,10 @@ SALE_META: dict[str, dict[str, Any]] = {
     },
     "lange1942_04_07": {
         "house": "Hans W. Lange, Berlin",
+        "house_actor_id": "actor:heidelberg:hans-w-lange",
+        "house_label": "Hans W. Lange (Berlin)",
+        "liquidated_firms": [],
+        "duress": "unstated",
         "date": "1942-04-07",
         "year": 1942,
         "city": "Berlin",
@@ -58,12 +90,64 @@ SALE_META: dict[str, dict[str, Any]] = {
     },
     "lempertz1940_05_24": {
         "house": "Math. Lempertz, Köln",
+        "house_actor_id": "actor:heidelberg:math-lempertz",
+        "house_label": "Kunsthaus Math. Lempertz (Köln)",
+        "liquidated_firms": [],
+        "duress": "unstated",
         "date": "1940-05-24",
         "year": 1940,
         "city": "Cologne",
         "place_id": "place:cologne",
     },
+    "lempertz1940_11_26": {
+        "house": "Math. Lempertz, Köln",
+        "house_actor_id": "actor:heidelberg:math-lempertz",
+        "house_label": "Kunsthaus Math. Lempertz (Köln)",
+        "liquidated_firms": [],
+        "duress": "unstated",
+        "date": "1940-11-26",
+        "year": 1940,
+        "city": "Cologne",
+        "place_id": "place:cologne",
+    },
 }
+
+STOPWORDS = frozenset({
+    "the", "and", "with", "from", "for", "of", "in", "on", "at", "to", "a", "an", "by", "or",
+    "der", "die", "das", "und", "mit", "von", "zu", "im", "am", "ein", "eine", "einer", "eines",
+    "des", "dem", "den", "auf", "aus", "vor", "nach", "ueber", "uber", "unter", "bei", "zum", "zur",
+    "le", "la", "les", "du", "de", "et", "un", "une", "au", "aux", "dans", "sur", "par", "avec",
+    "portrait", "study", "sketch", "painting", "untitled", "unknown", "anonymous", "school", "manner",
+    "circle", "follower", "after", "style", "workshop", "bildnis", "landschaft", "stilleben", "landscape",
+    "holz", "leinwand", "goldrahmen", "rahmen", "tafel", "links", "rechts", "vordergrund", "hintergrund",
+    "mannes", "frau", "herren", "dame", "kind", "meister", "schule", "art", "werk", "bild", "gemalde",
+})
+
+
+def _fold(text: str) -> str:
+    nfd = unicodedata.normalize("NFKD", text or "")
+    plain = "".join(ch for ch in nfd if not unicodedata.combining(ch)).lower()
+    return re.sub(r"[^a-z0-9]+", " ", plain).strip()
+
+
+def _surname(artist: str) -> str:
+    cleaned = re.sub(r"\b(?:um|bis|nach|vor|tatig|tätig|schule|art|werkstatt|meister|monogrammist)\b.*", "", artist or "", flags=re.I)
+    cleaned = re.sub(r"\d{3,4}.*", "", cleaned)
+    cleaned = re.sub(r"\([^)]*\)", " ", cleaned)
+    if "," in cleaned:
+        parts = [p for p in _fold(cleaned.split(",")[0]).split() if len(p) >= 3 and p not in STOPWORDS]
+        return parts[-1] if parts else ""
+    parts = [p for p in _fold(cleaned).split() if len(p) >= 4 and p not in STOPWORDS]
+    # Usually first 2-3 words are artist name before city (e.g. "Osias Beert Amsterdam" -> "beert")
+    if len(parts) >= 2:
+        return parts[1]
+    return parts[0] if parts else ""
+
+
+def _title_tokens(title: str) -> set[str]:
+    # Take the first sentence (actual title before long visual description)
+    head = (title or "").split(".")[0][:120]
+    return {t for t in _fold(head).split() if len(t) >= 4 and t not in STOPWORDS and not t.isdigit()}
 
 
 def _infer_sale_meta(sale_id: str, sale_title: str) -> dict[str, Any]:
@@ -73,6 +157,10 @@ def _infer_sale_meta(sale_id: str, sale_title: str) -> dict[str, Any]:
     yr = int(ym.group(1)) if ym else 1938
     return {
         "house": sale_id,
+        "house_actor_id": f"actor:heidelberg:{re.sub(r'[^a-z0-9]+', '-', sale_id.lower()).strip('-')}",
+        "house_label": sale_id,
+        "liquidated_firms": [],
+        "duress": "unstated",
         "date": f"{yr}",
         "year": yr,
         "city": "Germany",
@@ -187,6 +275,10 @@ def load_lots(jsonl_path: Path) -> list[dict[str, Any]]:
             search_text = " ".join(x for x in [short_title, artist, medium, dims, prov, consignor, sale_title, meta["house"], lot_no] if x)
             seen[rid] = {
                 "id": rid,
+                "sale_id": sale_id,
+                "sale_title": sale_title,
+                "lot_no": lot_no,
+                "page_label": page_label,
                 "kind": "sale_lot",
                 "kind_label": "Auction lot, 1930 to 1945",
                 "title": short_title,
@@ -197,6 +289,7 @@ def load_lots(jsonl_path: Path) -> list[dict[str, Any]]:
                 "provenance_text": prov,
                 "actors_text": " ".join(x for x in [artist, consignor, meta["house"]] if x),
                 "numbers_text": f"{sale_id} {lot_no}",
+                "meta": meta,
                 "year": meta["year"],
                 "city": meta["city"],
                 "place_id": meta["place_id"],
@@ -210,6 +303,7 @@ def main() -> int:
     ap.add_argument("jsonl", type=Path)
     ap.add_argument("--dsn", default=os.environ.get("VERSO_PG_DSN", ""))
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--skip-links", action="store_true")
     args = ap.parse_args()
 
     lots = load_lots(args.jsonl)
@@ -220,13 +314,17 @@ def main() -> int:
         print("ERROR: VERSO_PG_DSN not set", file=sys.stderr)
         return 2
 
+    actors_upserted: set[str] = set()
+    claims_upserted = 0
+    cand_links_upserted = 0
+
     with psycopg.connect(args.dsn) as conn:
         with conn.cursor() as cur:
-            # Resolve valid place IDs in verso_serve.places so we never insert dangling place refs
             cur.execute("SELECT id, name, kind FROM verso_serve.places WHERE id = ANY(%s)", (["place:berlin", "place:cologne"],))
             known_places = {r[0]: (r[1], r[2]) for r in cur.fetchall()}
 
             for it in lots:
+                meta = it["meta"]
                 p_id = it["place_id"] if it["place_id"] in known_places else ""
                 p_name, p_kind = known_places[p_id] if p_id else ("", "")
                 place_ids = [p_id] if p_id else []
@@ -303,8 +401,115 @@ def main() -> int:
                         it["provenance_text"],
                     ),
                 )
+
+                # Promote auction house + liquidated firms into actors & event_claims
+                house_aid = meta["house_actor_id"]
+                house_lbl = meta["house_label"]
+                for aid, albl in [(house_aid, house_lbl), *meta.get("liquidated_firms", [])]:
+                    if aid not in actors_upserted:
+                        cur.execute(
+                            """
+                            INSERT INTO verso_serve.actors (id, label, entity_kind)
+                            VALUES (%s, %s, 'organization')
+                            ON CONFLICT (id) DO UPDATE SET label = EXCLUDED.label
+                            """,
+                            (aid, albl),
+                        )
+                        actors_upserted.add(aid)
+
+                reading = f"{meta['house']} ({meta['date']}), lot {it['lot_no']}: {it['artist']} — {it['title']}"[:600]
+                r_sha = hashlib.sha256(reading.encode("utf-8")).hexdigest()
+                ev_id = f"evid:heidelberg:{it['sale_id']}:{it['lot_no']}"
+                ec_id = f"evclaim:heidelberg:{it['sale_id']}:{it['lot_no']}"
+                cur.execute(
+                    """
+                    INSERT INTO verso_serve.claim_evidence
+                        (id, record_id, source_family, source_revision, locator, reader, reading, reading_sha256, graph_public, public_excerpt)
+                    VALUES (%s, %s, 'sale_lot', 'heidelberg_v2', %s, 'qwen25-vl-7b-lora:v2', %s, %s, TRUE, %s)
+                    ON CONFLICT (id) DO UPDATE SET reading = EXCLUDED.reading, public_excerpt = EXCLUDED.public_excerpt
+                    """,
+                    (ev_id, it["id"], f"p.{it['page_label']} lot {it['lot_no']}", reading, r_sha, reading[:280]),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO verso_serve.event_claims
+                        (id, evidence_id, kind, stance, duress, attributed_to, date_words, y0, y1, source_order)
+                    VALUES (%s, %s, 'consignment', 'stated', %s, %s, %s, %s, %s, 1)
+                    ON CONFLICT (id) DO UPDATE SET duress = EXCLUDED.duress, date_words = EXCLUDED.date_words
+                    """,
+                    (ec_id, ev_id, meta.get("duress", "unstated"), "UB Heidelberg German Sales 1930–1945", meta["date"], it["year"], it["year"]),
+                )
+                claims_upserted += 1
+
+                cur.execute(
+                    """
+                    INSERT INTO verso_serve.event_parties
+                        (id, event_id, actor_id, role, written, stance, evidence_id)
+                    VALUES (%s, %s, %s, 'intermediary', %s, 'stated', %s)
+                    ON CONFLICT (id) DO NOTHING
+                    """,
+                    (f"ep:heidelberg:{it['sale_id']}:{it['lot_no']}:house", ec_id, house_aid, meta["house"], ev_id),
+                )
+                for f_idx, (f_aid, f_lbl) in enumerate(meta.get("liquidated_firms", [])):
+                    cur.execute(
+                        """
+                        INSERT INTO verso_serve.event_parties
+                            (id, event_id, actor_id, role, written, stance, evidence_id)
+                        VALUES (%s, %s, %s, 'seller', %s, 'stated', %s)
+                        ON CONFLICT (id) DO NOTHING
+                        """,
+                        (f"ep:heidelberg:{it['sale_id']}:{it['lot_no']}:firm{f_idx}", ec_id, f_aid, f_lbl, ev_id),
+                    )
+
+            # Cross-archive candidate matching (strictly unmerged candidate_match leads!)
+            if not args.skip_links:
+                TARGET_KINDS = ("card", "notice", "err_card", "museum", "wikidata", "cleveland_open", "aic_open", "met_open", "nga_open")
+                for it in lots:
+                    sn = _surname(it["artist"])
+                    ttoks = _title_tokens(it["title"])
+                    if len(sn) < 4 or not ttoks:
+                        continue
+                    top_toks = sorted(ttoks, key=len, reverse=True)[:2]
+                    tsq = " & ".join([sn, *top_toks])
+                    cur.execute(
+                        """
+                        SELECT id, kind, title, artist
+                        FROM verso_serve.records
+                        WHERE kind = ANY(%s)
+                          AND search_vec @@ to_tsquery('simple', %s)
+                        LIMIT 8
+                        """,
+                        (list(TARGET_KINDS), tsq),
+                    )
+                    for cid, ckind, ctitle, cartist in cur.fetchall():
+                        if sn not in _fold(cartist):
+                            continue
+                        overlap = ttoks & _title_tokens(ctitle)
+                        if not overlap:
+                            continue
+                        a_id, b_id = sorted([it["id"], cid])
+                        link_id = f"cand:heidelberg:{hashlib.sha1(f'{a_id}|{b_id}'.encode()).hexdigest()[:16]}"
+                        why = (
+                            f"Cross-archive candidate lead ({it['meta']['house']} {it['year']} lot {it['lot_no']} <-> {ckind}): "
+                            f"matching artist ({sn.title()}) and title terms ({', '.join(sorted(overlap)[:4])}) — awaiting human review"
+                        )
+                        cur.execute(
+                            """
+                            INSERT INTO verso_serve.record_links
+                                (id, a, b, link_type, identifier_kind, identifier_value, tier, disputed, why)
+                            VALUES (%s, %s, %s, 'candidate_match', 'artist_title', %s, 'candidate_review', FALSE, %s)
+                            ON CONFLICT (a, b, link_type, identifier_value) DO NOTHING
+                            """,
+                            (link_id, a_id, b_id, f"{sn}:{'+'.join(sorted(overlap)[:2])}", why),
+                        )
+                        if cur.rowcount:
+                            cand_links_upserted += 1
+
         conn.commit()
-    print(f"Upserted {len(lots)} Heidelberg VLM-OCR auction lots into verso_serve.")
+    print(
+        f"Upserted {len(lots)} Heidelberg lots, {len(actors_upserted)} actors, "
+        f"{claims_upserted} event claims, and {cand_links_upserted} new unmerged cross-archive candidate leads."
+    )
     return 0
 
 

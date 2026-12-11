@@ -457,9 +457,16 @@ def create_app(
             limit=limit,
         )
 
+    _kb_stats_lock = threading.Lock()
+    _kb_stats_cache: dict[str, Any] = {"at": 0.0, "data": None}
+
     @app.get("/api/atlas/provenance/kb-stats")
     def provenance_kb_stats() -> dict[str, Any]:
         if pg_db is not None:
+            now = time.monotonic()
+            with _kb_stats_lock:
+                if _kb_stats_cache["data"] is not None and now - _kb_stats_cache["at"] < 300.0:
+                    return _kb_stats_cache["data"]
             with pg_db.pool.connection() as conn:
                 wrow = conn.execute(
                     """
@@ -492,7 +499,7 @@ def create_app(
                         "SELECT key, value FROM verso_serve.meta WHERE key IN ('akmon_store', 'akmon_generation_id', 'akmon_nodes', 'akmon_edges')"
                     ).fetchall()
                 }
-            return {
+            res = {
                 "akmon_store": meta_rows.get("akmon_store") or None,
                 "akmon_generation_id": meta_rows.get("akmon_generation_id") or None,
                 "akmon_nodes": int(meta_rows["akmon_nodes"]) if meta_rows.get("akmon_nodes", "").isdigit() else 0,
@@ -509,6 +516,10 @@ def create_app(
                 "actors": int(act_row["actors"]) if act_row else 0,
                 "event_claims": int(act_row["events"]) if act_row else 0,
             }
+            with _kb_stats_lock:
+                _kb_stats_cache["at"] = now
+                _kb_stats_cache["data"] = res
+            return res
         # SQLite fallback
         auths = AUTH.load_authority_seed_yaml()
         by_scheme: dict[str, int] = {}
@@ -1379,6 +1390,7 @@ def create_app(
         if USER_AUTH.auth_required_for_ai() and pg_db is not None:
             if USER_AUTH.get_current_user(pg_db, request) is None:
                 raise HTTPException(status_code=401, detail="Sign in with a free Verso account to upload photos for AI visual search.")
+        USER_AUTH._enforce_rate_limit(request, "visual_upload", limit=12, window_s=60.0)
         st = visual_engine.status()
         if not st["available"]:
             raise HTTPException(status_code=503, detail=st.get("reason") or "Visual search is not enabled on this server.")
@@ -1387,10 +1399,14 @@ def create_app(
             raise HTTPException(status_code=400, detail="Uploaded image is empty.")
         if len(raw) > VS.MAX_UPLOAD_BYTES:
             raise HTTPException(status_code=413, detail="Uploaded image exceeds the 12 MB size limit.")
+        import anyio
+
         try:
-            res = visual_engine.search_image(raw, limit=limit, verify_geometry=verify)
+            res = await anyio.to_thread.run_sync(lambda: visual_engine.search_image(raw, limit=limit, verify_geometry=verify))
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         except Exception as exc:
             logging.getLogger("uvicorn.error").exception("visual-search failed")
             raise HTTPException(status_code=500, detail=f"Visual search failed ({type(exc).__name__}).") from exc
@@ -1398,7 +1414,7 @@ def create_app(
         # Enrich with live record metadata (kind_label, canonical title/artist) when available
         if record_store is not None and record_store.available() and res.get("items"):
             rids = [it["record_id"] for it in res["items"]]
-            held = record_store.titles(rids)
+            held = await anyio.to_thread.run_sync(lambda: record_store.titles(rids))
             for it in res["items"]:
                 row = held.get(it["record_id"])
                 if row:
@@ -1813,6 +1829,41 @@ def create_app(
             if candidate.is_file() and candidate.is_relative_to(dist.resolve()):
                 return FileResponse(candidate)
             return spa_page(request, full_path)
+
+    # HTTP Cache-Control headers for immutable read-only provenance API endpoints
+    _PUBLIC_CACHE_PREFIXES = (
+        "/api/atlas/provenance/works/work/",
+        "/api/atlas/provenance/works/config",
+        "/api/atlas/provenance/kb-stats",
+        "/api/atlas/provenance/network",
+        "/api/atlas/provenance/actors/",
+        "/api/atlas/provenance/frameworks",
+    )
+
+    @app.middleware("http")
+    async def api_cache_headers(request: Request, call_next):
+        response = await call_next(request)
+        if request.method == "GET" and response.status_code == 200 and "cache-control" not in response.headers:
+            path = request.url.path
+            if path.startswith("/api/atlas/provenance/images/"):
+                response.headers["Cache-Control"] = "public, max-age=86400, immutable"
+            elif any(path.startswith(p) for p in _PUBLIC_CACHE_PREFIXES):
+                response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+        return response
+
+    # Pre-warm static read caches in background on boot so first visitors never see cold latencies
+    if pg_db is not None and os.environ.get("VERSO_SKIP_PREWARM", "") != "1":
+        def _prewarm_caches() -> None:
+            try:
+                provenance_kb_stats()
+                if work_index is not None:
+                    work_index.finder().config()
+                if place_store is not None and getattr(place_store, "is_pg", False):
+                    place_store.network(y0=1933, y1=1945, limit=80)  # type: ignore[attr-defined]
+            except Exception:
+                pass
+
+        threading.Thread(target=_prewarm_caches, daemon=True, name="verso-prewarm").start()
 
     return app
 

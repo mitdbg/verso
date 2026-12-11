@@ -30,6 +30,13 @@ const readDensity = (): Density => {
   }
 };
 const imageUrl = (file: string) => `/api/atlas/provenance/images/${encodeURIComponent(file)}`;
+const prefetchedWorks = new Set<string>();
+function prefetchWork(id: string): void {
+  if (!id || prefetchedWorks.has(id) || prefetchedWorks.size > 120) return;
+  prefetchedWorks.add(id);
+  const path = `/api/atlas/provenance/works/work/${id.split("/").map(encodeURIComponent).join("/")}`;
+  void fetch(path, { headers: { Accept: "application/json" }, priority: "low" } as RequestInit).catch(() => undefined);
+}
 // The map and its library load only when the map view is opened.
 const FindMap = lazy(() => import("./FindMap"));
 
@@ -366,6 +373,7 @@ export function FindPage() {
                       <article
                         key={w.id}
                         className={`pv-wall-item${isCur ? " is-cur" : ""}`}
+                        onMouseEnter={() => prefetchWork(w.id)}
                         onClick={() => setCur(isCur ? "" : w.id)}
                       >
                         <figure className="pv-wall-mat">
@@ -401,7 +409,7 @@ export function FindPage() {
                 const name = nameOf(w), why = whyOf(w);
                 return [
                   w.heading && <tr key={`h-${w.id}`} className="pv-group"><td colSpan={columns}>{w.heading}</td></tr>,
-                  <tr key={w.id} id={`pv-row-${w.id}`} className={[w.id === cur ? "is-cur" : "", picked.includes(w.id) ? "is-picked" : ""].filter(Boolean).join(" ") || undefined} tabIndex={0} aria-current={w.id === cur ? "true" : undefined} onClick={() => setCur(w.id === cur ? "" : w.id)}>
+                  <tr key={w.id} id={`pv-row-${w.id}`} className={[w.id === cur ? "is-cur" : "", picked.includes(w.id) ? "is-picked" : ""].filter(Boolean).join(" ") || undefined} tabIndex={0} aria-current={w.id === cur ? "true" : undefined} onMouseEnter={() => prefetchWork(w.id)} onClick={() => setCur(w.id === cur ? "" : w.id)}>
                     <td className="pv-col-tick"><input type="checkbox" checked={picked.includes(w.id)} aria-label={`Select ${w.title || "record"}`} onClick={e => e.stopPropagation()} onChange={() => setPicked(toggled(picked, w.id))} /></td>
                     <td className="pv-col-pic">{w.picture ? density === "compact" ? <Picture label="Has image" /> : <img src={imageUrl(w.picture)} alt="" loading="lazy" /> : null}</td>
                     <td className="pv-title"><span className="pv-clamp"><a href={fileUrl(w.id)} onClick={e => e.stopPropagation()}>{w.title || "Untitled"}</a></span></td>

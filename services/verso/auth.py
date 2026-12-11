@@ -17,7 +17,9 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
+from collections import deque
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlencode
@@ -31,6 +33,38 @@ OAUTH_STATE_COOKIE = "verso_oauth_state"
 SESSION_TTL_DAYS = 30
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _SCHEMA_READY = False
+_RL_LOCK = threading.Lock()
+_RL_BUCKETS: dict[tuple[str, str], deque[float]] = {}
+
+
+def _client_ip(request: Request) -> str:
+    fwd = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if fwd:
+        return fwd
+    return request.client.host if request.client else "unknown"
+
+
+def _enforce_rate_limit(request: Request, action: str, *, limit: int, window_s: float) -> None:
+    ip = _client_ip(request)
+    now = time.monotonic()
+    cutoff = now - window_s
+    with _RL_LOCK:
+        dq = _RL_BUCKETS.get((action, ip))
+        if dq is None:
+            if len(_RL_BUCKETS) > 4096:
+                _RL_BUCKETS.clear()
+            dq = deque()
+            _RL_BUCKETS[(action, ip)] = dq
+        while dq and dq[0] <= cutoff:
+            dq.popleft()
+        if len(dq) >= limit:
+            retry_after = max(1, int(window_s - (now - dq[0])))
+            raise HTTPException(
+                429,
+                f"Too many attempts. Please wait {retry_after} seconds and try again.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        dq.append(now)
 
 
 def auth_required_for_ai() -> bool:
@@ -295,6 +329,7 @@ def auth_router(pg_db: Any) -> APIRouter:
     def auth_register(request: Request, data: dict[str, Any] = Body(...)) -> JSONResponse:
         if pg_db is None:
             raise HTTPException(503, "Accounts require the PostgreSQL backend.")
+        _enforce_rate_limit(request, "register", limit=6, window_s=600.0)
         email = str(data.get("email") or "").strip().lower()
         password = str(data.get("password") or "")
         display_name = str(data.get("display_name") or "").strip()[:80]
@@ -332,6 +367,7 @@ def auth_router(pg_db: Any) -> APIRouter:
     def auth_login(request: Request, data: dict[str, Any] = Body(...)) -> JSONResponse:
         if pg_db is None:
             raise HTTPException(503, "Accounts require the PostgreSQL backend.")
+        _enforce_rate_limit(request, "login", limit=20, window_s=600.0)
         email = str(data.get("email") or "").strip().lower()
         password = str(data.get("password") or "")
         if not email or not password:

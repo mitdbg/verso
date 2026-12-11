@@ -21,7 +21,10 @@ from typing import Any, Iterable, Mapping, Optional
 
 _ACTOR_NET_LOCK = threading.Lock()
 _ACTOR_NET_CACHE: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
-_ACTOR_NET_TTL = 120.0
+_ACTOR_NET_TTL = 600.0
+_ACTOR_DOSSIER_LOCK = threading.Lock()
+_ACTOR_DOSSIER_CACHE: collections.OrderedDict[tuple[str, int], tuple[float, dict[str, Any] | None]] = collections.OrderedDict()
+_ACTOR_DOSSIER_TTL = 600.0
 
 ACTOR_NETWORK_DISCLAIMER = (
     "Source-attributed archival claims only. Actor roles reflect original source wording "
@@ -858,6 +861,23 @@ def query_actor_dossier_pg(pool: Any, actor_id: str, *, limit: int = 80) -> dict
     aid = (actor_id or "").strip()
     if not aid:
         return None
+    ckey = (aid, limit)
+    now = time.monotonic()
+    with _ACTOR_DOSSIER_LOCK:
+        cached = _ACTOR_DOSSIER_CACHE.get(ckey)
+        if cached is not None and now - cached[0] < _ACTOR_DOSSIER_TTL:
+            _ACTOR_DOSSIER_CACHE.move_to_end(ckey)
+            return cached[1]
+    res = _query_actor_dossier_pg_uncached(pool, aid, limit=limit)
+    with _ACTOR_DOSSIER_LOCK:
+        _ACTOR_DOSSIER_CACHE[ckey] = (now, res)
+        _ACTOR_DOSSIER_CACHE.move_to_end(ckey)
+        while len(_ACTOR_DOSSIER_CACHE) > 256:
+            _ACTOR_DOSSIER_CACHE.popitem(last=False)
+    return res
+
+
+def _query_actor_dossier_pg_uncached(pool: Any, aid: str, *, limit: int = 80) -> dict[str, Any] | None:
     with pool.connection() as conn:
         actor = conn.execute(
             "SELECT id, label, entity_kind FROM verso_serve.actors WHERE id = %s",

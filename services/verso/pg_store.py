@@ -179,15 +179,23 @@ def _build_work_match(row: dict[str, Any], terms: list[str], *, exact: bool = Fa
 
 
 class PgDatabase:
-    """Thin wrapper around a psycopg ConnectionPool."""
+    """Thin wrapper around a psycopg ConnectionPool hardened for multi-user scale."""
 
-    def __init__(self, dsn: str, *, min_size: int = 2, max_size: int = 12):
+    def __init__(self, dsn: str, *, min_size: int = 4, max_size: int | None = None):
         self.dsn = dsn
+        pool_max = max_size if max_size is not None else max(8, int(os.environ.get("VERSO_PG_POOL_MAX", "20")))
+        stmt_ms = max(2000, int(os.environ.get("VERSO_PG_STATEMENT_TIMEOUT_MS", "15000")))
         self.pool = ConnectionPool(
             conninfo=dsn,
-            min_size=min_size,
-            max_size=max_size,
-            kwargs={"row_factory": dict_row, "autocommit": True},
+            min_size=min(min_size, pool_max),
+            max_size=pool_max,
+            timeout=15.0,
+            max_idle=300.0,
+            kwargs={
+                "row_factory": dict_row,
+                "autocommit": True,
+                "options": f"-c statement_timeout={stmt_ms}",
+            },
             open=True,
         )
 
@@ -1532,6 +1540,7 @@ class PgWorkIndex:
         self._english_lock = threading.Lock()
         self._work_cache: collections.OrderedDict[str, tuple[float, dict[str, Any] | None]] = collections.OrderedDict()
         self._work_cache_lock = threading.Lock()
+        self._ocr_summary_cache: tuple[float, dict[str, int]] | None = None
 
     def available(self) -> bool:
         return True
@@ -2162,28 +2171,54 @@ class PgWorkIndex:
         where = " AND ".join(clauses)
 
         with self.pg.pool.connection() as conn:
-            summary_row = conn.execute(
-                """
-                SELECT
-                    count(*) AS total_ocr,
-                    count(*) FILTER (WHERE rev.record_id IS NULL) AS unreviewed,
-                    count(*) FILTER (WHERE rev.status = 'verified') AS verified,
-                    count(*) FILTER (WHERE rev.status = 'corrected') AS corrected,
-                    count(*) FILTER (WHERE rev.status = 'flagged') AS flagged
-                FROM verso_serve.records r
-                LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
-                WHERE (r.body->'fields' @> '[{"label": "OCR adapter"}]'::jsonb)
-                """
-            ).fetchone()
-            matched_row = conn.execute(
-                f"""
-                SELECT count(*) AS n
-                FROM verso_serve.records r
-                LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
-                WHERE {where}
-                """,
-                params,
-            ).fetchone()
+            now = time.monotonic()
+            cached_sum = self._ocr_summary_cache
+            if cached_sum is not None and now - cached_sum[0] < 15.0:
+                summary_counts = dict(cached_sum[1])
+            else:
+                summary_row = conn.execute(
+                    """
+                    SELECT
+                        count(*) AS total_ocr,
+                        count(*) FILTER (WHERE rev.record_id IS NULL) AS unreviewed,
+                        count(*) FILTER (WHERE rev.status = 'verified') AS verified,
+                        count(*) FILTER (WHERE rev.status = 'corrected') AS corrected,
+                        count(*) FILTER (WHERE rev.status = 'flagged') AS flagged
+                    FROM verso_serve.records r
+                    LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
+                    WHERE (r.body->'fields' @> '[{"label": "OCR adapter"}]'::jsonb)
+                    """
+                ).fetchone()
+                summary_counts = {
+                    "total_ocr": int(summary_row["total_ocr"]) if summary_row else 0,
+                    "unreviewed": int(summary_row["unreviewed"]) if summary_row else 0,
+                    "verified": int(summary_row["verified"]) if summary_row else 0,
+                    "corrected": int(summary_row["corrected"]) if summary_row else 0,
+                    "flagged": int(summary_row["flagged"]) if summary_row else 0,
+                }
+                self._ocr_summary_cache = (now, summary_counts)
+
+            if not q and status in ("all", "unreviewed", "verified", "corrected", "flagged"):
+                total_matched = summary_counts["total_ocr"] if status == "all" else summary_counts[status]
+            else:
+                matched_row = conn.execute(
+                    f"""
+                    SELECT count(*) AS n
+                    FROM verso_serve.records r
+                    LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
+                    WHERE {where}
+                    """,
+                    params,
+                ).fetchone()
+                total_matched = int(matched_row["n"]) if matched_row else 0
+
+            # Avoid sorting 23k+ rows by (rev.record_id IS NOT NULL) when status already fixes it;
+            # lets Postgres stream directly from partial index idx_vs_records_ocr_sort (has_image DESC, id).
+            order_sql = (
+                "ORDER BY r.has_image DESC, r.id"
+                if status in ("unreviewed", "verified", "corrected", "flagged")
+                else "ORDER BY (rev.record_id IS NOT NULL), r.has_image DESC, r.id"
+            )
             rows = conn.execute(
                 f"""
                 SELECT r.id, r.kind, r.kind_label, r.title, r.artist, r.source, r.thumb, r.body,
@@ -2193,7 +2228,7 @@ class PgWorkIndex:
                 FROM verso_serve.records r
                 LEFT JOIN verso_app.ocr_reviews rev ON rev.record_id = r.id
                 WHERE {where}
-                ORDER BY (rev.record_id IS NOT NULL), r.has_image DESC, r.id
+                {order_sql}
                 LIMIT %s OFFSET %s
                 """,
                 params + [limit, offset],
@@ -2249,16 +2284,10 @@ class PgWorkIndex:
             })
 
         return {
-            "total": int(matched_row["n"]) if matched_row else 0,
+            "total": total_matched,
             "offset": offset,
             "limit": limit,
-            "summary": {
-                "total_ocr": int(summary_row["total_ocr"]) if summary_row else 0,
-                "unreviewed": int(summary_row["unreviewed"]) if summary_row else 0,
-                "verified": int(summary_row["verified"]) if summary_row else 0,
-                "corrected": int(summary_row["corrected"]) if summary_row else 0,
-                "flagged": int(summary_row["flagged"]) if summary_row else 0,
-            },
+            "summary": summary_counts,
             "items": items,
         }
 

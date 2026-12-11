@@ -30,6 +30,8 @@ MODEL_NAME = "facebook/dinov2-base"
 _GRID_SIZE = 4
 _GEOM_MIN_INLIERS = 25
 _GEOM_MIN_RATIO = 0.35
+_ENCODE_MAX_CONCURRENT = max(1, int(os.environ.get("VERSO_VISUAL_MAX_CONCURRENT", "2")))
+_ENCODE_SEM = threading.Semaphore(_ENCODE_MAX_CONCURRENT)
 
 
 class VisualSearchEngine:
@@ -398,7 +400,12 @@ class VisualSearchEngine:
         self._ensure_loaded()
         assert self._global_f32 is not None and self._patches_mmap is not None and self._meta is not None
 
-        q_global, q_patches = self._encode_image(image_bytes)
+        if not _ENCODE_SEM.acquire(timeout=12.0):
+            raise RuntimeError("Visual search encoder is busy; please try again in a few seconds.")
+        try:
+            q_global, q_patches = self._encode_image(image_bytes)
+        finally:
+            _ENCODE_SEM.release()
         t_enc = time.monotonic()
 
         # Stage 1: Global cosine shortlist (top 180 vectors)
