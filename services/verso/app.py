@@ -2172,6 +2172,47 @@ def create_app(
     if provenance_chat is not None:
         app.include_router(provenance_chat)
 
+    # -- Lightweight structured request telemetry + /ops/metrics ----------------------
+
+    _metrics_lock = threading.Lock()
+    _metrics_started = time.time()
+    _metrics_total = 0
+    _metrics_errors = 0
+    _metrics_slow = 0
+    _metrics_latencies: deque[float] = deque(maxlen=500)
+
+    @app.get("/api/atlas/provenance/ops/metrics")
+    def provenance_ops_metrics() -> JSONResponse:
+        with _metrics_lock:
+            lats = sorted(_metrics_latencies)
+            n = len(lats)
+            p50 = round(lats[int(n * 0.50)], 1) if n else 0.0
+            p95 = round(lats[min(n - 1, int(n * 0.95))], 1) if n else 0.0
+            snap = {
+                "uptime_s": round(time.time() - _metrics_started, 1),
+                "requests_total": _metrics_total,
+                "errors_5xx": _metrics_errors,
+                "slow_over_1s": _metrics_slow,
+                "recent_sample_n": n,
+                "latency_ms_p50": p50,
+                "latency_ms_p95": p95,
+            }
+        pool_info: dict[str, Any] | None = None
+        if pg_db is not None:
+            try:
+                st = pg_db.pool.get_stats()
+                pool_info = {
+                    "pool_size": st.get("pool_size"),
+                    "pool_available": st.get("pool_available"),
+                    "requests_waiting": st.get("requests_waiting"),
+                }
+            except Exception:
+                pool_info = None
+        return JSONResponse(
+            {"ok": True, "pid": os.getpid(), "http": snap, "pg_pool": pool_info},
+            headers={"Cache-Control": "no-store"},
+        )
+
     # -- Static frontend (built SPA) --------------------------------------------------
 
     root = static_root or os.environ.get("VERSO_STATIC_ROOT") or os.environ.get("ATLAS_STATIC_ROOT")
@@ -2236,46 +2277,6 @@ def create_app(
         "/api/atlas/provenance/actors/",
         "/api/atlas/provenance/frameworks",
     )
-
-    # Lightweight structured request telemetry + slow-query warning (>1s) + /ops/metrics
-    _metrics_lock = threading.Lock()
-    _metrics_started = time.time()
-    _metrics_total = 0
-    _metrics_errors = 0
-    _metrics_slow = 0
-    _metrics_latencies: deque[float] = deque(maxlen=500)
-
-    @app.get("/api/atlas/provenance/ops/metrics")
-    def provenance_ops_metrics() -> JSONResponse:
-        with _metrics_lock:
-            lats = sorted(_metrics_latencies)
-            n = len(lats)
-            p50 = round(lats[int(n * 0.50)], 1) if n else 0.0
-            p95 = round(lats[min(n - 1, int(n * 0.95))], 1) if n else 0.0
-            snap = {
-                "uptime_s": round(time.time() - _metrics_started, 1),
-                "requests_total": _metrics_total,
-                "errors_5xx": _metrics_errors,
-                "slow_over_1s": _metrics_slow,
-                "recent_sample_n": n,
-                "latency_ms_p50": p50,
-                "latency_ms_p95": p95,
-            }
-        pool_info: dict[str, Any] | None = None
-        if pg_db is not None:
-            try:
-                st = pg_db.pool.get_stats()
-                pool_info = {
-                    "pool_size": st.get("pool_size"),
-                    "pool_available": st.get("pool_available"),
-                    "requests_waiting": st.get("requests_waiting"),
-                }
-            except Exception:
-                pool_info = None
-        return JSONResponse(
-            {"ok": True, "pid": os.getpid(), "http": snap, "pg_pool": pool_info},
-            headers={"Cache-Control": "no-store"},
-        )
 
     @app.middleware("http")
     async def api_cache_headers(request: Request, call_next):
