@@ -410,8 +410,23 @@ def auth_router(pg_db: Any) -> APIRouter:
         sec = os.environ.get(cfg["sec_env"], "").strip()
         if not cid or not sec:
             raise HTTPException(503, f"{provider.title()} OAuth is not configured on this server.")
+        safe_next = _safe_next(next)
+        # If VERSO_PUBLIC_ORIGIN is pinned and the request arrived via an alias host
+        # (e.g. almagest.* instead of verso.*), bounce to the canonical origin BEFORE
+        # issuing the state cookie so the callback receives the same-host cookie.
+        explicit_origin = os.environ.get("VERSO_PUBLIC_ORIGIN", "").strip().rstrip("/")
+        req_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).strip().lower()
+        if explicit_origin:
+            from urllib.parse import urlsplit
+
+            canon_host = (urlsplit(explicit_origin).netloc or "").strip().lower()
+            if canon_host and req_host and canon_host != req_host:
+                return RedirectResponse(
+                    url=f"{explicit_origin}/api/auth/oauth/{provider}/start?{urlencode({'next': safe_next})}",
+                    status_code=302,
+                )
         redirect_uri = f"{_base_url(request)}/api/auth/oauth/{provider}/callback"
-        state_val = _sign_state({"p": provider, "n": _safe_next(next), "nonce": secrets.token_hex(8), "ts": time.time()})
+        state_val = _sign_state({"p": provider, "n": safe_next, "nonce": secrets.token_hex(8), "ts": time.time()})
         params = {
             "client_id": cid,
             "redirect_uri": redirect_uri,
@@ -437,6 +452,8 @@ def auth_router(pg_db: Any) -> APIRouter:
         request: Request,
         code: str = Query(""),
         state: str = Query(""),
+        error: str = Query(""),
+        error_description: str = Query(""),
     ) -> RedirectResponse:
         if pg_db is None:
             raise HTTPException(503, "OAuth sign-in requires PostgreSQL.")
@@ -448,12 +465,23 @@ def auth_router(pg_db: Any) -> APIRouter:
         if not cid or not sec:
             raise HTTPException(503, f"{provider.title()} OAuth is not configured on this server.")
 
+        parsed = _verify_state(state) if state else None
+        fallback_next = _safe_next(str((parsed or {}).get("n") or "/provenance"))
+        if error:
+            sep = "&" if "?" in fallback_next else "?"
+            msg = error_description.strip() or (
+                f"{provider.title()} sign-in was cancelled." if error == "access_denied" else f"{provider.title()} sign-in failed ({error})."
+            )
+            resp = RedirectResponse(url=f"{fallback_next}{sep}{urlencode({'auth_error': msg[:200]})}", status_code=302)
+            resp.delete_cookie(OAUTH_STATE_COOKIE, path="/api/auth/oauth")
+            return resp
+
         cookie_state = request.cookies.get(OAUTH_STATE_COOKIE) or ""
-        parsed = _verify_state(state)
         if not code or not parsed or parsed.get("p") != provider or not hmac.compare_digest(state, cookie_state):
             raise HTTPException(400, "OAuth state check failed; please try signing in again.")
 
         redirect_uri = f"{_base_url(request)}/api/auth/oauth/{provider}/callback"
+        oauth_headers = {"Accept": "application/json", "User-Agent": "VersoProvenanceAtlas/1.0"}
         async with httpx.AsyncClient(timeout=15.0) as client:
             tok_r = await client.post(
                 cfg["token_url"],
@@ -464,7 +492,7 @@ def auth_router(pg_db: Any) -> APIRouter:
                     "redirect_uri": redirect_uri,
                     "grant_type": "authorization_code",
                 },
-                headers={"Accept": "application/json"},
+                headers=oauth_headers,
             )
             if tok_r.status_code >= 400:
                 raise HTTPException(502, "OAuth token exchange failed.")
@@ -474,7 +502,7 @@ def auth_router(pg_db: Any) -> APIRouter:
 
             info_r = await client.get(
                 cfg["userinfo_url"],
-                headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"},
+                headers={"Authorization": f"Bearer {access_token}", **oauth_headers},
             )
             if info_r.status_code >= 400:
                 raise HTTPException(502, "Failed to read user profile from OAuth provider.")
@@ -483,7 +511,7 @@ def auth_router(pg_db: Any) -> APIRouter:
             if provider == "github" and not email:
                 em_r = await client.get(
                     "https://api.github.com/user/emails",
-                    headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"},
+                    headers={"Authorization": f"Bearer {access_token}", **oauth_headers},
                 )
                 if em_r.status_code == 200:
                     emails = em_r.json() or []
@@ -496,7 +524,10 @@ def auth_router(pg_db: Any) -> APIRouter:
             raise HTTPException(502, "OAuth profile had no user identifier.")
         if not email:
             email = f"{provider}-{prov_uid}@users.verso.local"
-        display_name = str(info.get("name") or info.get("login") or email.split("@", 1)[0]).strip()[:80]
+        full_orcid_name = " ".join(
+            p for p in (str(info.get("given_name") or "").strip(), str(info.get("family_name") or "").strip()) if p
+        )
+        display_name = str(info.get("name") or full_orcid_name or info.get("login") or email.split("@", 1)[0]).strip()[:80]
         avatar_url = str(info.get("picture") or info.get("avatar_url") or "").strip()[:400]
 
         with pg_db.pool.connection() as conn:

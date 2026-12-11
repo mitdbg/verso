@@ -370,6 +370,7 @@ def create_app(
         "iip-thumb.smk.dk",
         "upload.wikimedia.org",
         "lh3.googleusercontent.com",
+        "iiif.micr.io",
         "digi.ub.uni-heidelberg.de",
     })
     _ext_img_cache: dict[str, tuple[bytes, str]] = {}
@@ -640,9 +641,22 @@ def create_app(
                         "SELECT key, value FROM verso_serve.meta WHERE key IN ('akmon_store', 'akmon_generation_id', 'akmon_nodes', 'akmon_edges')"
                     ).fetchall()
                 }
+                live_gen: str | None = None
+                has_vgen = conn.execute("SELECT to_regclass('okg.v_generations') AS reg").fetchone()
+                if has_vgen and has_vgen["reg"]:
+                    grow = conn.execute(
+                        """
+                        SELECT id FROM okg.v_generations
+                        WHERE deployment_name = 'provenance' AND status = 'published'
+                        ORDER BY published_at DESC NULLS LAST
+                        LIMIT 1
+                        """
+                    ).fetchone()
+                    if grow and grow["id"]:
+                        live_gen = str(grow["id"])
             res = {
-                "akmon_store": meta_rows.get("akmon_store") or None,
-                "akmon_generation_id": meta_rows.get("akmon_generation_id") or None,
+                "akmon_store": meta_rows.get("akmon_store") or ("chronos" if live_gen else None),
+                "akmon_generation_id": live_gen or meta_rows.get("akmon_generation_id") or None,
                 "akmon_nodes": int(meta_rows["akmon_nodes"]) if meta_rows.get("akmon_nodes", "").isdigit() else 0,
                 "akmon_edges": int(meta_rows["akmon_edges"]) if meta_rows.get("akmon_edges", "").isdigit() else 0,
                 "bm25_enabled": True,

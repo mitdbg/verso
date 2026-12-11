@@ -5,6 +5,15 @@
  */
 import { useEffect, useState, type FormEvent } from "react";
 import { openAuthModal, useAuth } from "./authStore";
+import {
+  briefBaseFilename,
+  buildBriefBibtex,
+  buildBriefJsonLd,
+  buildBriefMarkdown,
+  downloadBriefFile,
+  openPrintableBrief,
+  type ExportableBrief,
+} from "./briefExport";
 import { compareUrl, COMPARE_MAX } from "./compareModel";
 import { briefUrl } from "./placesModel";
 import { fileUrl } from "./recordModel";
@@ -117,30 +126,57 @@ export function CaseDrawer() {
     });
   };
 
+  const buildExportable = (): ExportableBrief => ({
+    name: activeWs ? activeWs.name : "Verso Working Research Case",
+    description: activeWs?.description || "",
+    author: auth.user?.display_name || "Verso Researcher",
+    slug: activeWs?.share_slug || undefined,
+    permalink: sharePath ? `${location.origin}${sharePath}` : undefined,
+    updated_at: activeWs?.updated_at || new Date().toISOString(),
+    items: items.map(it => ({
+      id: it.ids[0] || it.key,
+      title: it.title,
+      artist: it.artist,
+      kind: it.kind,
+      kind_label: it.kind,
+      note: it.note,
+      picture: it.picture,
+      image_url: it.image_url,
+      source: it.source,
+      place: it.place,
+      first: it.first,
+      last: it.last,
+      added_at: it.updated_at,
+    })),
+  });
+
   const exportCaseMarkdown = () => {
-    const title = activeWs ? activeWs.name : "Verso Working Research Case";
-    const lines = [
-      `# ${title}`,
-      "",
-      `Exported: ${new Date().toISOString()}`,
-      ...(sharePath ? [`Shared brief: ${location.origin}${sharePath}`] : []),
-      "",
-      ...items.flatMap((it, idx) => [
-        `## ${idx + 1}. ${it.title}`,
-        `- **ID:** \`${it.ids.join(", ")}\``,
-        ...(it.artist ? [`- **Artist:** ${it.artist}`] : []),
-        ...(it.note ? [`- **Research note:** ${it.note}`] : []),
-        "",
-      ]),
-    ];
-    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "verso-research-case.md";
-    a.click();
-    URL.revokeObjectURL(url);
+    const b = buildExportable();
+    downloadBriefFile(buildBriefMarkdown(b), `${briefBaseFilename(b)}.md`, "text/markdown;charset=utf-8");
   };
+
+  const exportCaseJsonLd = () => {
+    const b = buildExportable();
+    downloadBriefFile(buildBriefJsonLd(b), `${briefBaseFilename(b)}.jsonld`, "application/ld+json;charset=utf-8");
+  };
+
+  const exportCaseBibtex = () => {
+    const b = buildExportable();
+    downloadBriefFile(buildBriefBibtex(b), `${briefBaseFilename(b)}.bib`, "application/x-bibtex;charset=utf-8");
+  };
+
+  const printCaseBrief = () => {
+    openPrintableBrief(buildExportable());
+  };
+
+  const askCaseHref = items.length > 0
+    ? `/provenance/ask?q=${encodeURIComponent(
+        `Analyze the pinned works in my research case (${items
+          .slice(0, 8)
+          .map(it => `[${it.ids[0] || it.key}]`)
+          .join(", ")}) for shared 1933–1945 provenance actors, dealers, archival numbers, and undocumented ownership gaps. Cite each record.`,
+      )}`
+    : "";
 
   return (
     <div className="pv-drawer-backdrop" onClick={() => setCaseDrawerOpen(false)}>
@@ -255,7 +291,20 @@ export function CaseDrawer() {
                   Compare {compareIds.length} records
                 </a>
               )}
-              <button type="button" className="pv-btn" onClick={exportCaseMarkdown}>Export Markdown</button>
+              {askCaseHref && (
+                <a className="pv-btn" href={askCaseHref} onClick={() => setCaseDrawerOpen(false)}>
+                  Ask about case
+                </a>
+              )}
+              <button type="button" className="pv-btn" onClick={printCaseBrief}>Print / PDF</button>
+              <div className="pv-drawer-exports" role="group" aria-label="Export brief formats">
+                <span className="pv-drawer-export-label">Export:</span>
+                <button type="button" className="pv-link" onClick={exportCaseMarkdown}>Markdown</button>
+                <span aria-hidden="true">·</span>
+                <button type="button" className="pv-link" onClick={exportCaseJsonLd}>JSON-LD</button>
+                <span aria-hidden="true">·</span>
+                <button type="button" className="pv-link" onClick={exportCaseBibtex}>BibTeX</button>
+              </div>
             </div>
             <ol className="pv-case-list">
               {items.map(item => <CaseRow key={item.key} item={item} />)}

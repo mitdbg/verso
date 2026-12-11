@@ -5,13 +5,22 @@
  */
 import { useEffect } from "react";
 import { useLoad } from "../useLoad";
+import {
+  briefBaseFilename,
+  briefThumbSrc,
+  briefYearSpan,
+  buildBriefBibtex,
+  buildBriefJsonLd,
+  buildBriefMarkdown,
+  downloadBriefFile,
+  type BriefSourceRef,
+  type ExportableBrief,
+} from "./briefExport";
 import { compareUrl, COMPARE_MAX } from "./compareModel";
 import { fileUrl } from "./recordModel";
 import { Empty, ListHead, ListSkeleton, Problem } from "./parts";
 import { PvHeader } from "./PvHeader";
 import "./find.css";
-
-const thumbUrl = (file: string) => `/api/atlas/provenance/images/${encodeURIComponent(file)}`;
 
 interface BriefItem {
   id: string;
@@ -21,6 +30,8 @@ interface BriefItem {
   kind_label: string;
   note: string;
   picture: string | null;
+  image_url?: string | null;
+  source?: BriefSourceRef | null;
   place: string | null;
   first: number | null;
   last: number | null;
@@ -58,32 +69,34 @@ export function BriefPage({ slug }: { slug: string }) {
     document.title = brief ? `${brief.name} · Investigation Brief · Verso` : "Investigation Brief · Verso";
   }, [brief]);
 
+  const exportable: ExportableBrief | null = brief
+    ? {
+        name: brief.name,
+        description: brief.description,
+        author: brief.author,
+        slug: brief.slug,
+        permalink: location.href,
+        updated_at: brief.updated_at,
+        disclaimer: data?.disclaimer,
+        items,
+      }
+    : null;
+
+  const baseName = exportable ? briefBaseFilename(exportable) : `verso-brief-${slug}`;
+
   const exportMarkdown = () => {
-    if (!brief) return;
-    const lines = [
-      `# ${brief.name}`,
-      "",
-      ...(brief.description ? [brief.description, ""] : []),
-      `Compiled by: ${brief.author || "Verso researcher"}`,
-      `Permalink: ${location.href}`,
-      "",
-      ...items.flatMap((it, idx) => [
-        `## ${idx + 1}. ${it.title || it.id}`,
-        `- **Record ID:** \`${it.id}\``,
-        ...(it.artist ? [`- **Artist:** ${it.artist}`] : []),
-        ...(it.kind_label || it.kind ? [`- **Source kind:** ${it.kind_label || it.kind}`] : []),
-        ...(it.place ? [`- **Place:** ${it.place}`] : []),
-        ...(it.note ? [`- **Research note:** ${it.note}`] : []),
-        "",
-      ]),
-    ];
-    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `verso-brief-${slug}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+    if (!exportable) return;
+    downloadBriefFile(buildBriefMarkdown(exportable), `${baseName}.md`, "text/markdown;charset=utf-8");
+  };
+
+  const exportJsonLd = () => {
+    if (!exportable) return;
+    downloadBriefFile(buildBriefJsonLd(exportable), `${baseName}.jsonld`, "application/ld+json;charset=utf-8");
+  };
+
+  const exportBibtex = () => {
+    if (!exportable) return;
+    downloadBriefFile(buildBriefBibtex(exportable), `${baseName}.bib`, "application/x-bibtex;charset=utf-8");
   };
 
   const compareIds = items.map(i => i.id).filter(Boolean).slice(0, COMPARE_MAX);
@@ -98,6 +111,9 @@ export function BriefPage({ slug }: { slug: string }) {
           <ListSkeleton />
         ) : (
           <>
+            <div className="pv-print-colophon" aria-hidden="true">
+              Verso · Art Provenance Investigation Brief · {location.href}
+            </div>
             <ListHead
               title={brief.name}
               line={[
@@ -111,8 +127,10 @@ export function BriefPage({ slug }: { slug: string }) {
                   Compare {compareIds.length} records
                 </a>
               )}
-              <button type="button" className="pv-btn" onClick={exportMarkdown}>Export Markdown</button>
               <button type="button" className="pv-btn" onClick={() => window.print()}>Print / PDF</button>
+              <button type="button" className="pv-btn" onClick={exportMarkdown}>Markdown</button>
+              <button type="button" className="pv-btn" onClick={exportJsonLd}>JSON-LD</button>
+              <button type="button" className="pv-btn" onClick={exportBibtex}>BibTeX</button>
             </ListHead>
 
             <div className="pv-read-page pv-brief-page">
@@ -128,31 +146,46 @@ export function BriefPage({ slug }: { slug: string }) {
                 <Empty title="No records pinned yet" text="This brief does not contain any records yet." actions={[]} />
               ) : (
                 <ol className="pv-brief-list">
-                  {items.map((it, idx) => (
-                    <li key={it.id} className="pv-brief-item">
-                      <span className="pv-brief-num">{idx + 1}</span>
-                      <div className="pv-brief-copy">
-                        <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-                          {it.picture && (
-                            <img
-                              src={thumbUrl(it.picture)}
-                              alt={it.title || it.id}
-                              style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 4, border: "1px solid var(--pv-line)", flexShrink: 0 }}
-                              loading="lazy"
-                            />
-                          )}
-                          <div style={{ minWidth: 0 }}>
-                            <a className="pv-strong" href={fileUrl(it.id)}>{it.title || it.id}</a>
-                            <p className="pv-meta">
-                              {[it.artist, it.kind_label || it.kind, it.place, it.id].filter(Boolean).join(" · ")}
-                            </p>
+                  {items.map((it, idx) => {
+                    const imgSrc = briefThumbSrc(it);
+                    const years = briefYearSpan(it.first, it.last);
+                    return (
+                      <li key={it.id} className="pv-brief-item">
+                        <span className="pv-brief-num">{idx + 1}</span>
+                        <div className="pv-brief-copy">
+                          <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                            {imgSrc && (
+                              <img
+                                src={imgSrc}
+                                alt={it.title || it.id}
+                                style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 4, border: "1px solid var(--pv-line)", flexShrink: 0 }}
+                                loading="lazy"
+                              />
+                            )}
+                            <div style={{ minWidth: 0 }}>
+                              <a className="pv-strong" href={fileUrl(it.id)}>{it.title || it.id}</a>
+                              <p className="pv-meta">
+                                {[it.artist, it.kind_label || it.kind, it.place, years, it.id].filter(Boolean).join(" · ")}
+                              </p>
+                              {it.source?.name && (
+                                <p className="pv-brief-cite">
+                                  {[it.source.name, it.source.ref, it.source.licence].filter(Boolean).join(" · ")}
+                                  {it.source.url && (
+                                    <>
+                                      {" · "}
+                                      <a href={it.source.url} target="_blank" rel="noreferrer">Source ↗</a>
+                                    </>
+                                  )}
+                                </p>
+                              )}
+                            </div>
                           </div>
+                          {it.note && <blockquote className="pv-brief-note">{it.note}</blockquote>}
                         </div>
-                        {it.note && <blockquote className="pv-brief-note">{it.note}</blockquote>}
-                      </div>
-                      <a className="pv-btn" href={fileUrl(it.id)}>Open dossier</a>
-                    </li>
-                  ))}
+                        <a className="pv-btn" href={fileUrl(it.id)}>Open dossier</a>
+                      </li>
+                    );
+                  })}
                 </ol>
               )}
             </div>

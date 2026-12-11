@@ -17,13 +17,13 @@ export function AuthModal() {
 
   useEffect(() => {
     if (!auth.modalOpen) return;
-    setError("");
+    setError(auth.oauthError || "");
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeAuthModal();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [auth.modalOpen]);
+  }, [auth.modalOpen, auth.oauthError]);
 
   if (!auth.modalOpen) return null;
 

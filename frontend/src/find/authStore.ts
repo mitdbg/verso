@@ -28,6 +28,7 @@ export interface AuthState {
   aiRequiresLogin: boolean;
   modalOpen: boolean;
   modalReason: string;
+  oauthError: string;
 }
 
 let state: AuthState = {
@@ -40,6 +41,7 @@ let state: AuthState = {
   aiRequiresLogin: false,
   modalOpen: false,
   modalReason: "",
+  oauthError: "",
 };
 
 const listeners = new Set<() => void>();
@@ -102,12 +104,12 @@ export async function refreshAuth(): Promise<AuthState> {
   return state;
 }
 
-export function openAuthModal(reason = ""): void {
-  setState({ modalOpen: true, modalReason: reason });
+export function openAuthModal(reason = "", oauthError = ""): void {
+  setState({ modalOpen: true, modalReason: reason, oauthError });
 }
 
 export function closeAuthModal(): void {
-  setState({ modalOpen: false, modalReason: "" });
+  setState({ modalOpen: false, modalReason: "", oauthError: "" });
 }
 
 async function parseError(res: Response, fallback: string): Promise<string> {
@@ -171,6 +173,14 @@ export function useAuth(): AuthState {
     listeners.add(sync);
     if (!initStarted && typeof window !== "undefined") {
       initStarted = true;
+      const sp = new URLSearchParams(window.location.search);
+      const oauthErr = (sp.get("auth_error") || "").trim();
+      if (oauthErr) {
+        sp.delete("auth_error");
+        const qs = sp.toString();
+        history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
+        openAuthModal("", oauthErr);
+      }
       void refreshAuth();
     }
     return () => { listeners.delete(sync); };

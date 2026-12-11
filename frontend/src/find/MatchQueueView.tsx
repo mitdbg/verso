@@ -509,6 +509,11 @@ export function MatchQueueView({
   const hasPlates = !!(active && (plateImgSrc(active.a) || plateImgSrc(active.b)));
   const pairOptions = PAIR_FILTERS_BY_KIND[kind];
   const wsLabel = activeWsName ? `“${activeWsName}”` : "Workspace";
+  const askPairHref = active
+    ? `/provenance/ask?q=${encodeURIComponent(
+        `Evaluate the unmerged ${active.link_type === "visual_candidate" ? "visual" : "archival"} candidate pair [${active.a.id}] ("${active.a.title || active.a.id}") and [${active.b.id}] ("${active.b.title || active.b.id}"). Compare their recorded dates, artists, dimensions, shared Munich/ERR/MNR/inventory numbers, dealers, and any provenance discrepancies between 1933 and 1945 without assuming they are the same work.`,
+      )}`
+    : "";
 
   return (
     <>
@@ -756,6 +761,11 @@ export function MatchQueueView({
                 <a className="pv-btn" href={compareUrl({ ids: [active.a.id, active.b.id], view: "fields", differ: false })}>
                   Compare fields
                 </a>
+                {askPairHref && (
+                  <a className="pv-btn" href={askPairHref}>
+                    Ask about this pair
+                  </a>
+                )}
                 <button
                   type="button"
                   className={`pv-btn${pinnedA ? " is-pinned" : ""}`}

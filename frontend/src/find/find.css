@@ -725,8 +725,10 @@
 .pv-drawer { width: min(440px, 94vw); height: 100%; background: #ffffff; color: #1b1a18; border-left: 1px solid var(--pv-edge); box-shadow: -14px 0 40px rgb(22 25 30 / 28%); display: flex; flex-direction: column; overflow: hidden; animation: pv-slide .16s ease-out; }
 .pv-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--pv-line); background: var(--pv-ground); }
 .pv-drawer-head h2 { margin: 0; font-family: var(--pv-serif); font-size: 21px; font-weight: 400; color: var(--pv-ink); }
-.pv-drawer-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 20px; border-bottom: 1px solid var(--pv-line2); background: #ffffff; }
+.pv-drawer-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--pv-line2); background: #ffffff; }
 .pv-drawer-actions .pv-btn.is-primary { background: var(--pv-ink); border-color: var(--pv-ink); color: #fff; }
+.pv-drawer-exports { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--pv-soft); margin-top: 2px; flex-basis: 100%; }
+.pv-drawer-export-label { font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pv-mute); }
 .pv-drawer-empty { padding: 28px 20px; color: var(--pv-soft); font-size: 14px; line-height: 1.55; }
 .pv-case-list { list-style: none; margin: 0; padding: 8px 20px 24px; overflow-y: auto; flex: 1; }
 .pv-case-item { padding: 12px 0; border-bottom: 1px solid var(--pv-line2); }
@@ -3395,6 +3397,19 @@
 .pv-brief-copy {
   min-width: 0;
 }
+.pv-print-colophon {
+  display: none;
+}
+.pv-brief-cite {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--pv-soft);
+}
+.pv-brief-cite a {
+  color: var(--pv-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .pv-brief-note {
   margin: 8px 0 0;
   padding: 8px 12px;
@@ -3405,8 +3420,23 @@
   color: var(--pv-ink);
 }
 @media print {
-  .pv-header, .pv-head-actions, .pv-brief-item .pv-btn {
+  @page { margin: 16mm; }
+  .pv-header, .pv-head-actions, .pv-brief-item .pv-btn, .pv-drawer-backdrop, .pv-modal-backdrop {
     display: none !important;
+  }
+  .pv-print-colophon {
+    display: block;
+    font-family: var(--pv-mono);
+    font-size: 10px;
+    color: #555;
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 6px;
+    margin-bottom: 14px;
+  }
+  .pv-brief-item {
+    grid-template-columns: 28px minmax(0, 1fr);
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }
 

@@ -222,27 +222,44 @@ def workspaces_router(pg_db: Any) -> APIRouter:
             rows = conn.execute(
                 """
                 SELECT wi.record_id, wi.title, wi.artist, wi.kind, wi.note, wi.added_at,
-                       r.picture_file, r.kind_label
+                       r.picture_file, r.kind_label, r.source, r.thumb,
+                       wv.primary_place_name, wv.min_year, wv.max_year
                 FROM verso_app.workspace_items wi
                 LEFT JOIN verso_serve.records r ON r.id = wi.record_id
+                LEFT JOIN verso_serve.works wv ON wv.id = wi.record_id
                 WHERE wi.workspace_id = %s
                 ORDER BY wi.added_at DESC
                 """,
                 (ws_id,),
             ).fetchall()
-        items = [
-            {
-                "id": str(r["record_id"]),
-                "title": str(r["title"] or r["record_id"]),
-                "artist": str(r["artist"] or ""),
-                "kind": str(r["kind"] or ""),
-                "kind_label": str(r.get("kind_label") or r["kind"] or ""),
-                "note": str(r["note"] or ""),
-                "picture": str(r.get("picture_file") or "") or None,
-                "addedAt": int(r["added_at"].timestamp() * 1000) if r.get("added_at") else 0,
-            }
-            for r in rows
-        ]
+        items = []
+        for r in rows:
+            src = r.get("source") if isinstance(r.get("source"), dict) else {}
+            th = r.get("thumb") if isinstance(r.get("thumb"), dict) else {}
+            items.append(
+                {
+                    "id": str(r["record_id"]),
+                    "title": str(r["title"] or r["record_id"]),
+                    "artist": str(r["artist"] or ""),
+                    "kind": str(r["kind"] or ""),
+                    "kind_label": str(r.get("kind_label") or r["kind"] or ""),
+                    "note": str(r["note"] or ""),
+                    "picture": str(r.get("picture_file") or "") or None,
+                    "image_url": str(th.get("url") or "") or None,
+                    "source": {
+                        "name": str(src.get("name") or ""),
+                        "ref": str(src.get("ref") or ""),
+                        "url": str(src.get("url") or ""),
+                        "licence": str(src.get("licence") or ""),
+                    }
+                    if src
+                    else None,
+                    "place": str(r.get("primary_place_name") or "") or None,
+                    "first": r.get("min_year"),
+                    "last": r.get("max_year"),
+                    "addedAt": int(r["added_at"].timestamp() * 1000) if r.get("added_at") else 0,
+                }
+            )
         return JSONResponse(
             {"workspace": _serialize_ws({**ws, "item_count": len(items)}), "items": items},
             headers={"Cache-Control": "no-store"},
@@ -327,7 +344,8 @@ def workspaces_router(pg_db: Any) -> APIRouter:
             rows = conn.execute(
                 """
                 SELECT wi.record_id, wi.title, wi.artist, wi.kind, wi.note, wi.added_at,
-                       r.picture_file, r.kind_label, r.source, wv.primary_place_name, wv.min_year, wv.max_year
+                       r.picture_file, r.kind_label, r.source, r.thumb,
+                       wv.primary_place_name, wv.min_year, wv.max_year
                 FROM verso_app.workspace_items wi
                 LEFT JOIN verso_serve.records r ON r.id = wi.record_id
                 LEFT JOIN verso_serve.works wv ON wv.id = wi.record_id
@@ -336,22 +354,34 @@ def workspaces_router(pg_db: Any) -> APIRouter:
                 """,
                 (ws["id"],),
             ).fetchall()
-        items = [
-            {
-                "id": str(r["record_id"]),
-                "title": str(r["title"] or r["record_id"]),
-                "artist": str(r["artist"] or ""),
-                "kind": str(r["kind"] or ""),
-                "kind_label": str(r.get("kind_label") or r["kind"] or ""),
-                "note": str(r["note"] or ""),
-                "picture": str(r.get("picture_file") or "") or None,
-                "place": str(r.get("primary_place_name") or "") or None,
-                "first": r.get("min_year"),
-                "last": r.get("max_year"),
-                "added_at": r["added_at"].isoformat() if r.get("added_at") else None,
-            }
-            for r in rows
-        ]
+        items = []
+        for r in rows:
+            src = r.get("source") if isinstance(r.get("source"), dict) else {}
+            th = r.get("thumb") if isinstance(r.get("thumb"), dict) else {}
+            items.append(
+                {
+                    "id": str(r["record_id"]),
+                    "title": str(r["title"] or r["record_id"]),
+                    "artist": str(r["artist"] or ""),
+                    "kind": str(r["kind"] or ""),
+                    "kind_label": str(r.get("kind_label") or r["kind"] or ""),
+                    "note": str(r["note"] or ""),
+                    "picture": str(r.get("picture_file") or "") or None,
+                    "image_url": str(th.get("url") or "") or None,
+                    "source": {
+                        "name": str(src.get("name") or ""),
+                        "ref": str(src.get("ref") or ""),
+                        "url": str(src.get("url") or ""),
+                        "licence": str(src.get("licence") or ""),
+                    }
+                    if src
+                    else None,
+                    "place": str(r.get("primary_place_name") or "") or None,
+                    "first": r.get("min_year"),
+                    "last": r.get("max_year"),
+                    "added_at": r["added_at"].isoformat() if r.get("added_at") else None,
+                }
+            )
         return JSONResponse(
             {
                 "brief": {

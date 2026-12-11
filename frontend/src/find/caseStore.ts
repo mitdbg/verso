@@ -8,6 +8,13 @@
 import { useEffect, useState } from "react";
 import { getAuthSnapshot, onAuthUserChange } from "./authStore";
 
+export interface CaseItemSource {
+  name?: string;
+  ref?: string;
+  url?: string;
+  licence?: string;
+}
+
 export interface CaseItem {
   key: string;
   ids: string[];
@@ -16,6 +23,12 @@ export interface CaseItem {
   kind?: string;
   note: string;
   updated_at: string;
+  picture?: string | null;
+  image_url?: string | null;
+  source?: CaseItemSource | null;
+  place?: string | null;
+  first?: number | null;
+  last?: number | null;
 }
 
 export interface WorkspaceSummary {
@@ -116,6 +129,12 @@ interface WorkspaceItemDTO {
   kind?: string;
   kind_label?: string;
   note?: string;
+  picture?: string | null;
+  image_url?: string | null;
+  source?: CaseItemSource | null;
+  place?: string | null;
+  first?: number | null;
+  last?: number | null;
   added_at?: string | null;
   addedAt?: number;
 }
@@ -147,6 +166,12 @@ function mapWorkspaceItems(raw: WorkspaceItemDTO[]): CaseItem[] {
       artist: item.artist || "",
       kind: item.kind_label || item.kind || "",
       note: item.note || "",
+      picture: item.picture ?? null,
+      image_url: item.image_url ?? null,
+      source: item.source ?? null,
+      place: item.place ?? null,
+      first: item.first ?? null,
+      last: item.last ?? null,
       updated_at: item.added_at || (item.addedAt ? new Date(item.addedAt).toISOString() : new Date().toISOString()),
     });
   }

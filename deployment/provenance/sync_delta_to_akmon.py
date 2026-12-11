@@ -371,6 +371,24 @@ def main() -> int:
         with psycopg.connect(args.dsn) as mconn:
             ov = materialize_effective_attributes_for_generation(mconn, generation_id=gen_id)
             summary["overlay_materialization"] = ov
+            # Keep verso_serve.meta synchronized with the latest published Akmon generation & counts.
+            if mconn.execute("SELECT to_regclass('verso_serve.meta')").fetchone()[0]:
+                node_cnt = mconn.execute(f"SELECT count(*) FROM public.{ntbl} WHERE deleted = FALSE").fetchone()[0]
+                edge_cnt = mconn.execute(f"SELECT count(*) FROM public.{etbl} WHERE deleted = FALSE").fetchone()[0] if etbl else 0
+                for mk, mv in (
+                    ("akmon_store", "chronos"),
+                    ("akmon_generation_id", str(gen_id)),
+                    ("akmon_nodes", str(int(node_cnt))),
+                    ("akmon_edges", str(int(edge_cnt))),
+                ):
+                    mconn.execute(
+                        """
+                        INSERT INTO verso_serve.meta (key, value) VALUES (%s, %s)
+                        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+                        """,
+                        (mk, mv),
+                    )
+                mconn.commit()
         summary["published_generation_id"] = gen_id
         print(f"PUBLISHED Akmon generation: {gen_id} (overlay={ov.get('reason')}, elapsed {time.monotonic()-t0:.1f}s)", flush=True)
     finally:
