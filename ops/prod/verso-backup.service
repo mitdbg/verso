@@ -1,0 +1,10 @@
+[Unit]
+Description=Verso PostgreSQL Backup (verso_app nightly + verso_serve weekly)
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/verso-backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6

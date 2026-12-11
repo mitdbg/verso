@@ -9,9 +9,10 @@
  * Prev/Next stepping.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { provenance, type Finding, type FindingImage, type FindingSide, type FindingsPage, type FindingsSummary, type MatchQueuePage } from "../api";
+import { AtlasApiError, provenance, type Finding, type FindingDecision, type FindingImage, type FindingSide, type FindingsPage, type FindingsSummary, type MatchQueuePage, type TriageMyActivity } from "../api";
 import { fmt, works, type OcrQueueAnswer } from "../provenanceWorks";
 import { useLoad } from "../useLoad";
+import { openAuthModal, useAuth } from "./authStore";
 import { compareUrl } from "./compareModel";
 import { EMPTY_FIND, findUrl, plainWords } from "./findModel";
 import { countOf } from "./listModel";
@@ -24,6 +25,35 @@ import { checkName, checkTabs, tabsFor, decidedLine, EMPTY_REVIEW, openYears, pa
 import { NAV_EVENT } from "./router";
 import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
 import "./find.css";
+
+const FINDING_DECISION_LABEL: Record<FindingDecision, string> = {
+  unreviewed: "Unreviewed",
+  confirmed: "Confirmed",
+  needs_research: "Needs research",
+  not_applicable: "Not applicable",
+};
+
+const FINDING_STATUS_TABS: { key: "all" | FindingDecision; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "unreviewed", label: "Unreviewed" },
+  { key: "confirmed", label: "Confirmed" },
+  { key: "needs_research", label: "Needs research" },
+  { key: "not_applicable", label: "Not applicable" },
+];
+
+const FINDING_DOT_CLASS: Record<FindingDecision, string> = {
+  unreviewed: "unreviewed",
+  confirmed: "verified",
+  needs_research: "disputed",
+  not_applicable: "rejected",
+};
+
+const QUEUE_KIND_LABEL: Record<string, string> = {
+  visual_candidate: "Image Match",
+  candidate_match: "Record Match",
+  finding: "Provenance Check",
+  ocr: "OCR Verification",
+};
 
 const SHORT_CHECK_LABEL: Record<string, string> = {
   "museum-war-gap": "Museum war gaps",
@@ -52,10 +82,14 @@ const FULL_CHECK_LABEL: Record<string, string> = {
 const shortLabel = (slug: string, fallback: string) => SHORT_CHECK_LABEL[slug] || fallback;
 const fullLabel = (slug: string, fallback: string) => FULL_CHECK_LABEL[slug] || fallback;
 
-const Picture = ({ image }: { image: FindingImage }) => <figure className="pv-plate-mat pv-rev-picture">
-  <a href={provenance.imageUrl(image.file)} target="_blank" rel="noreferrer" title="Inspect full-resolution plate"><img src={provenance.imageUrl(image.file)} alt={image.caption} loading="lazy" /></a>
-  <figcaption>{[image.caption, image.source, image.rights].filter(Boolean).join(" · ")}</figcaption>
-</figure>;
+const Picture = ({ image }: { image: FindingImage }) => {
+  const src = image.file ? provenance.imageUrl(image.file) : (image.url || "");
+  if (!src) return null;
+  return <figure className="pv-plate-mat pv-rev-picture">
+    <a href={src} target="_blank" rel="noreferrer" title="Inspect full-resolution plate"><img src={src} alt={image.caption} loading="lazy" /></a>
+    <figcaption>{[image.caption, image.source, image.rights].filter(Boolean).join(" · ")}</figcaption>
+  </figure>;
+};
 
 function Side({ side, openText }: { side: FindingSide; openText: boolean }) {
   const images = side.images || [];
@@ -100,6 +134,7 @@ function Detail({
   total,
   onPrev,
   onNext,
+  onReviewed,
 }: {
   id: string;
   onBack: () => void;
@@ -107,15 +142,57 @@ function Detail({
   total: number;
   onPrev?: () => void;
   onNext?: () => void;
+  onReviewed?: () => void;
 }) {
-  const load = useLoad<Finding>(`review|${id}`, s => provenance.finding(id, s));
-  const { items: caseItems } = useCaseStore();
+  const auth = useAuth();
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const load = useLoad<Finding>(`review|${id}|${reloadNonce}`, s => provenance.finding(id, s));
+  const { items: caseItems, workspaces, activeWorkspaceId } = useCaseStore();
+  const activeWsName = workspaces.find(w => w.id === activeWorkspaceId)?.name;
   const f = load.data;
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+
+  const fNote = f?.review?.note ?? "";
+  useEffect(() => {
+    setNote(fNote);
+    setFeedback(null);
+  }, [id, fNote]);
+
+  const needsSignIn = auth.aiRequiresLogin && !auth.authenticated;
   const record = f ? recordIdOf(f.artifact) : "";
   const records = f ? recordsOf(f) : [];
   const pinned = record ? caseItems.some(i => i.key === record || i.ids.includes(record)) : false;
+  const wsLabel = activeWsName ? `“${activeWsName}”` : "Workspace";
   const chkName = f?.check_info?.name || f?.check || "Finding";
   const askHref = f ? `/provenance/ask?q=${encodeURIComponent(`Explain the discrepancy "${chkName}" for "${f.title || record}" (${record || f.id}) and cite both sides.`)}` : "";
+  const curDecision: FindingDecision = f?.review?.decision || "unreviewed";
+
+  const submitFindingDecision = async (decision: FindingDecision) => {
+    if (!f || saving) return;
+    if (needsSignIn) {
+      openAuthModal("Sign in with a free Verso account to record provenance check determinations.");
+      return;
+    }
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const res = await provenance.decideFinding(f.id, { decision, note: note.trim() });
+      const who = res.review.reviewer ? ` by ${res.review.reviewer}` : "";
+      setFeedback({ kind: "ok", text: `Marked ${FINDING_DECISION_LABEL[decision].toLowerCase()}${who}.` });
+      setReloadNonce(n => n + 1);
+      onReviewed?.();
+    } catch (err) {
+      if (err instanceof AtlasApiError && err.status === 401) {
+        openAuthModal("Sign in with a free Verso account to record provenance check determinations.");
+      }
+      setFeedback({ kind: "err", text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return <aside className="pv-split-detail" aria-label="Finding">
     <div className="pv-study">
       <div className="pv-study-nav">
@@ -132,18 +209,85 @@ function Detail({
         : load.error ? <p className="pv-problem pv-problem-flush" role="alert">Couldn’t load this finding. <button type="button" className="pv-link" onClick={load.retry}>Retry</button></p>
         : !f ? <div className="pv-skel-block" aria-busy="true" aria-label="Loading"><i style={{ width: "60%" }} /><i style={{ width: "90%" }} /><i style={{ width: "80%" }} /><i style={{ width: "50%" }} /></div>
         : <>
-          <h2 className="pv-study-title">{f.title || "Untitled"}</h2>
+          <div className="pv-study-title-row">
+            <h2 className="pv-study-title">{f.title || "Untitled"}</h2>
+            <span className={`pv-dot-status is-${FINDING_DOT_CLASS[curDecision]}`}>
+              <i aria-hidden="true" />
+              {FINDING_DECISION_LABEL[curDecision]}
+            </span>
+          </div>
           <p className="pv-plate-byline">{f.artist || "Artist not recorded"}</p>
           <p className="pv-rev-summary">{plainWords(f.summary)}</p>
           <div className="pv-study-bar">
             {record && <a className="pv-btn is-primary" href={fileUrl(record)}>Open dossier</a>}
             {records.length > 1 && <a className="pv-btn" href={compareUrl({ ids: records.slice(0, 6), view: "fields", differ: false })}>Compare {Math.min(6, records.length)}</a>}
-            {record && <button type="button" className={`pv-btn${pinned ? " is-pinned" : ""}`} onClick={() => pinned ? void removeFromCase(record) : void pinToCase({ id: record, title: f.title || record, artist: f.artist || "", kind: chkName })}>{pinned ? "Saved to Case" : "Save to Case"}</button>}
+            {record && <button type="button" className={`pv-btn${pinned ? " is-pinned" : ""}`} onClick={() => pinned ? void removeFromCase(record) : void pinToCase({ id: record, title: f.title || record, artist: f.artist || "", kind: chkName })}>{pinned ? `Saved in ${wsLabel}` : `Save to ${wsLabel}`}</button>}
             {askHref && <a className="pv-btn" href={askHref}>Ask about finding</a>}
           </div>
           {f.window && openYears(f.window) && <p className="pv-meta">Undocumented interval: {openYears(f.window)} · checked {f.window.from}–{f.window.to}</p>}
           <div className={`pv-rev-sides${(f.sides || []).length > 1 ? " is-two" : ""}`}>{(f.sides || []).map((s, i) => <Side key={i} side={s} openText={f.check === "number-artist"} />)}</div>
           {f.note && <p className="pv-rev-note">{plainWords(f.note)}</p>}
+
+          <section className="pv-verdict" aria-label="Provenance check triage">
+            <div className="pv-verdict-head">
+              <div>
+                <h3>Curatorial triage</h3>
+                <p>
+                  {f.review?.reviewer
+                    ? `Last marked ${FINDING_DECISION_LABEL[curDecision].toLowerCase()} by ${f.review.reviewer}${f.review.updated_at ? ` · ${new Date(f.review.updated_at).toLocaleDateString()}` : ""}.`
+                    : "Record whether this gap or discrepancy warrants follow-up archival inquiry."}
+                </p>
+              </div>
+              {auth.authenticated && auth.user && (
+                <span className="pv-reviewer-chip">
+                  Recording as <strong>{auth.user.display_name}</strong>
+                </span>
+              )}
+            </div>
+            {needsSignIn ? (
+              <div className="pv-triage-gate">
+                <p>Browsing is open to everyone. Sign in with a free Verso account to triage checks under your name and keep a personal log.</p>
+                <button
+                  type="button"
+                  className="pv-btn is-primary"
+                  onClick={() => openAuthModal("Sign in to record curatorial determinations under your account.")}
+                >
+                  Sign in to record triage
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="pv-verdict-inputs">
+                  <input
+                    type="text"
+                    className="pv-mq-input"
+                    placeholder="Working note — archival query needed, catalogue ref, or resolution (optional)"
+                    value={note}
+                    onChange={e => setNote(e.target.value)}
+                    maxLength={1000}
+                  />
+                </div>
+                <div className="pv-verdict-actions">
+                  <button type="button" className="pv-btn is-primary" disabled={saving} onClick={() => void submitFindingDecision("confirmed")}>
+                    Confirm finding
+                  </button>
+                  <button type="button" className="pv-btn" disabled={saving} onClick={() => void submitFindingDecision("needs_research")}>
+                    Needs archival research
+                  </button>
+                  <button type="button" className="pv-btn" disabled={saving} onClick={() => void submitFindingDecision("not_applicable")}>
+                    Not applicable
+                  </button>
+                  {curDecision !== "unreviewed" && (
+                    <button type="button" className="pv-link" disabled={saving} onClick={() => void submitFindingDecision("unreviewed")}>
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+            {feedback && <p className={`pv-verdict-note is-${feedback.kind}`} role="status">{feedback.text}</p>}
+          </section>
+
           {f.related && f.related.length > 0 && <>
             <h3 className="pv-h3">Related findings</h3>
             <ul className="pv-list">{f.related.map(r => <li key={r.finding}><a href={reviewUrl({ ...EMPTY_REVIEW, id: r.finding })}>{r.text}</a><small>{r.note}</small></li>)}</ul>
@@ -157,13 +301,143 @@ function Detail({
   </aside>;
 }
 
+function MyActivityView({
+  activity,
+  loading,
+  onJump,
+}: {
+  activity: TriageMyActivity | null;
+  loading: boolean;
+  onJump: (next: Partial<ReviewState>) => void;
+}) {
+  const auth = useAuth();
+  if (!auth.authenticated) {
+    return (
+      <div className="pv-activity-empty">
+        <h2>Sign in to track your curatorial review log</h2>
+        <p className="pv-sub">
+          Every match determination, provenance check note, and OCR correction you record is attributed to your account and gathered here alongside your saved Workspaces.
+        </p>
+        <p style={{ marginTop: 14 }}>
+          <button
+            type="button"
+            className="pv-btn is-primary"
+            onClick={() => openAuthModal("Sign in to track your curatorial determinations and Workspaces.")}
+          >
+            Sign in or create account
+          </button>
+        </p>
+      </div>
+    );
+  }
+  if (loading && !activity) {
+    return (
+      <div className="pv-skel-block pv-rev-skel" aria-busy="true" aria-label="Loading activity">
+        <i style={{ width: "60%" }} />
+        <i style={{ width: "85%" }} />
+        <i style={{ width: "70%" }} />
+      </div>
+    );
+  }
+  const counts = activity?.counts ?? { visual_candidate: 0, candidate_match: 0, finding: 0, ocr: 0, total: 0 };
+  const recent = activity?.recent ?? [];
+  return (
+    <div className="pv-activity-shell">
+      <div className="pv-activity-stats">
+        <button type="button" className="pv-activity-stat" onClick={() => onJump({ mode: "visual", id: "", page: 1 })}>
+          <span>Image Matches</span>
+          <strong>{fmt(counts.visual_candidate)}</strong>
+        </button>
+        <button type="button" className="pv-activity-stat" onClick={() => onJump({ mode: "candidates", id: "", page: 1 })}>
+          <span>Record Matches</span>
+          <strong>{fmt(counts.candidate_match)}</strong>
+        </button>
+        <button type="button" className="pv-activity-stat" onClick={() => onJump({ mode: "findings", check: "", id: "", page: 1 })}>
+          <span>Provenance Checks</span>
+          <strong>{fmt(counts.finding)}</strong>
+        </button>
+        <button type="button" className="pv-activity-stat" onClick={() => onJump({ mode: "ocr", id: "", page: 1 })}>
+          <span>OCR Cards</span>
+          <strong>{fmt(counts.ocr)}</strong>
+        </button>
+      </div>
+
+      {recent.length === 0 ? (
+        <Empty
+          title="No determinations recorded yet"
+          text="Start with Image Matches, Record Matches, Provenance Checks, or OCR Verification — everything you review appears here."
+          actions={[
+            { label: "Review Image Matches", onClick: () => onJump({ mode: "visual", id: "", page: 1 }) },
+            { label: "Review Provenance Checks", onClick: () => onJump({ mode: "findings", check: "", id: "", page: 1 }) },
+          ]}
+        />
+      ) : (
+        <table className="pv-rev-table pv-activity-table">
+          <thead>
+            <tr>
+              <th>Queue</th>
+              <th>Item</th>
+              <th>Decision</th>
+              <th>Note</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {recent.map(ev => {
+              const targetMode: ReviewMode =
+                ev.queue_kind === "visual_candidate"
+                  ? "visual"
+                  : ev.queue_kind === "candidate_match"
+                    ? "candidates"
+                    : ev.queue_kind === "ocr"
+                      ? "ocr"
+                      : "findings";
+              return (
+                <tr
+                  key={ev.id}
+                  tabIndex={0}
+                  onClick={() => {
+                    if (ev.queue_kind === "ocr") {
+                      window.location.href = fileUrl(ev.target_id);
+                    } else {
+                      onJump({ mode: targetMode, id: ev.target_id, check: "", page: 1 });
+                    }
+                  }}
+                >
+                  <td><span className="pv-mono-id">{QUEUE_KIND_LABEL[ev.queue_kind] || ev.queue_kind}</span></td>
+                  <td className="pv-title">
+                    {ev.title || ev.target_id}
+                    {ev.artist && <small>{ev.artist}</small>}
+                  </td>
+                  <td>
+                    <span className={`pv-dot-status is-${ev.decision === "confirmed" || ev.decision === "verified" || ev.decision === "corrected" ? "verified" : ev.decision === "disputed" || ev.decision === "needs_research" || ev.decision === "flagged" ? "disputed" : ev.decision === "rejected" || ev.decision === "not_applicable" ? "rejected" : "unreviewed"}`}>
+                      <i aria-hidden="true" />
+                      {ev.decision.replace(/_/g, " ")}
+                    </span>
+                  </td>
+                  <td>{ev.note || <span className="pv-meta">—</span>}</td>
+                  <td className="pv-mono-id">{ev.created_at ? new Date(ev.created_at).toLocaleDateString() : ""}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
+  const auth = useAuth();
   const [state, setState] = useState<ReviewState>(() => {
     const parsed = parseReview(location.search);
     if (initialMode && !parsed.mode) return { ...parsed, mode: initialMode };
     return parsed;
   });
   const [narrowFindingOpen, setNarrowFindingOpen] = useState(false);
+  const [findingStatus, setFindingStatus] = useState<"all" | FindingDecision>("all");
+  const [findingMine, setFindingMine] = useState(false);
+  const [activityNonce, setActivityNonce] = useState(0);
   const stateRef = useRef(state);
 
   const go = useCallback((next: Partial<ReviewState>, push = true) => {
@@ -192,13 +466,24 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
 
   const mode: ReviewMode = state.mode || "findings";
   const summary = useLoad<FindingsSummary>("review-summary", s => provenance.summary(s));
-  const matchCounts = useLoad<MatchQueuePage>("match-queue-counts", s => provenance.matchQueue({ kind: "all", decision: "all", q: "", offset: 0, limit: 1 }, s));
-  const ocrCounts = useLoad<OcrQueueAnswer>("triage-ocr-counts", s => works.ocrQueue({ status: "unreviewed", q: "", offset: 0, limit: 1 }, s));
+  const matchCounts = useLoad<MatchQueuePage>(`match-queue-counts|${activityNonce}`, s => provenance.matchQueue({ kind: "all", decision: "all", q: "", offset: 0, limit: 1 }, s));
+  const ocrCounts = useLoad<OcrQueueAnswer>(`triage-ocr-counts|${activityNonce}`, s => works.ocrQueue({ status: "unreviewed", q: "", offset: 0, limit: 1 }, s));
+  const myActivity = useLoad<TriageMyActivity>(
+    auth.authenticated ? `triage-my-activity|${auth.user?.id || ""}|${activityNonce}` : null,
+    s => provenance.triageActivity(s),
+  );
 
   const offset = (state.page - 1) * REVIEW_PAGE;
   const list = useLoad<FindingsPage>(
-    mode === "findings" ? `review-list|${state.check}|${state.q}|${offset}` : null,
-    s => provenance.findings({ check: state.check, q: state.q, offset, limit: REVIEW_PAGE }, s),
+    mode === "findings" ? `review-list|${state.check}|${findingStatus}|${findingMine ? 1 : 0}|${state.q}|${offset}|${activityNonce}` : null,
+    s => provenance.findings({
+      check: state.check,
+      q: state.q,
+      status: findingStatus === "all" ? "" : findingStatus,
+      mine: findingMine ? 1 : undefined,
+      offset,
+      limit: REVIEW_PAGE,
+    }, s),
   );
   const page = list.data ?? list.previous;
   const items = useMemo(() => page?.items || [], [page]);
@@ -206,7 +491,16 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
   const tabs = useMemo(() => tabsFor(checks, page?.by_check, state.check), [checks, page, state.check]);
 
   useEffect(() => {
-    const label = mode === "visual" ? "Visual Correspondences" : mode === "candidates" ? "Candidate Correspondences" : mode === "ocr" ? "OCR Verification" : "Provenance Checks";
+    const label =
+      mode === "visual"
+        ? "Image Matches"
+        : mode === "candidates"
+          ? "Record Matches"
+          : mode === "ocr"
+            ? "OCR Verification"
+            : mode === "activity"
+              ? "My Triage Activity"
+              : "Provenance Checks";
     document.title = state.q ? `${state.q} · ${label} · Verso` : `${label} · Verso`;
   }, [state.q, mode]);
 
@@ -230,10 +524,12 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
 
   const onMatchSelect = useCallback((id: string) => go({ id }, false), [go]);
   const onMatchPage = useCallback((p: number) => go({ page: p, id: "" }), [go]);
+  const bumpActivity = useCallback(() => setActivityNonce(n => n + 1), []);
 
   const visCount = matchCounts.data?.counts_by_kind?.visual_candidate ?? 0;
   const candCount = matchCounts.data?.counts_by_kind?.candidate_match ?? 0;
   const ocrTotal = ocrCounts.data?.summary?.unreviewed ?? ocrCounts.data?.total;
+  const myTotal = myActivity.data?.counts?.total ?? 0;
   const activeCheckObj = state.check ? checks.find(c => c.slug === state.check) : undefined;
   const activeCheckLabel = activeCheckObj ? fullLabel(activeCheckObj.slug, activeCheckObj.name) : "All Provenance Checks";
 
@@ -241,18 +537,24 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
     ? "Image Matches"
     : mode === "candidates"
       ? "Record Matches"
-      : activeCheckLabel;
+      : mode === "activity"
+        ? "My Triage Activity"
+        : activeCheckLabel;
   const stageLine = mode === "visual"
-    ? "Archival photos matched to catalogued works. Review before linking."
+    ? "Cross-museum and archival photo matches ranked by visual geometry. Review before linking."
     : mode === "candidates"
-      ? "Records in different archives that may describe the same work."
-      : summary.error ? "Couldn’t load totals." : !summary.data || !page ? "Loading…"
-        : `${countOf(total, summary.data.findings, "record", "records", answeredQ.current)}${!answeredQ.current && !state.check ? ` across ${fmt(checks.length)} checks` : ""}`;
+      ? "Records in different archives that may describe the same work — forced sales, museum holdings, and dealer ledgers."
+      : mode === "activity"
+        ? auth.authenticated && auth.user
+          ? `Determinations recorded under ${auth.user.display_name} (${auth.user.email}).`
+          : "Sign in to view your recorded determinations."
+        : summary.error ? "Couldn’t load totals." : !summary.data || !page ? "Loading…"
+          : `${countOf(total, summary.data.findings, "record", "records", answeredQ.current)}${!answeredQ.current && !state.check ? ` across ${fmt(checks.length)} checks` : ""}`;
 
-  const pickerValue = mode === "visual" ? "visual" : mode === "candidates" ? "candidates" : mode === "ocr" ? "ocr" : `check:${state.check}`;
+  const pickerValue = mode === "visual" ? "visual" : mode === "candidates" ? "candidates" : mode === "ocr" ? "ocr" : mode === "activity" ? "activity" : `check:${state.check}`;
   const onPickQueue = (val: string) => {
     setNarrowFindingOpen(false);
-    if (val === "visual" || val === "candidates" || val === "ocr") {
+    if (val === "visual" || val === "candidates" || val === "ocr" || val === "activity") {
       go({ mode: val, check: "", q: "", id: "", page: 1 });
     } else if (val.startsWith("check:")) {
       go({ mode: "findings", check: val.slice(6), id: "", page: 1 });
@@ -261,6 +563,7 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
 
   const activeFindingIdx = items.findIndex(i => i.id === state.id);
   const searchWhat = mode === "ocr" ? "OCR cards" : mode === "findings" ? "provenance checks" : "correspondences";
+  const byDec = page?.by_decision;
 
   return (
     <div className="pv">
@@ -276,6 +579,38 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
 
       <main className="pv-main pv-triage-shell" id="pv-main">
         <aside className="pv-triage-nav" aria-label="Review queues">
+          <div className="pv-triage-group pv-triage-user-group">
+            <p className="pv-triage-label">Your Desk</p>
+            {auth.authenticated && auth.user ? (
+              <>
+                <div className="pv-triage-user-card">
+                  <strong>{auth.user.display_name}</strong>
+                  <span>{auth.user.email}</span>
+                </div>
+                <a
+                  href={reviewUrl({ ...EMPTY_REVIEW, mode: "activity" })}
+                  className={`pv-triage-item${mode === "activity" ? " is-on" : ""}`}
+                  aria-current={mode === "activity" ? "page" : undefined}
+                  onClick={e => { e.preventDefault(); go({ mode: "activity", check: "", q: "", id: "", page: 1 }); }}
+                >
+                  <span>My Activity</span>
+                  <b>{fmt(myTotal)}</b>
+                </a>
+              </>
+            ) : (
+              <div className="pv-triage-guest-note">
+                <p>Browsing openly. Sign in to record determinations and track your review log.</p>
+                <button
+                  type="button"
+                  className="pv-btn pv-btn-sm"
+                  onClick={() => openAuthModal("Sign in with a free Verso account to record determinations and track your review history.")}
+                >
+                  Sign in
+                </button>
+              </div>
+            )}
+          </div>
+
           <div className="pv-triage-group">
             <p className="pv-triage-label">Matches</p>
             <a
@@ -347,6 +682,11 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
                 onChange={e => onPickQueue(e.target.value)}
                 aria-label="Select curatorial queue"
               >
+                {auth.authenticated && (
+                  <optgroup label="Your Desk">
+                    <option value="activity">My Activity ({fmt(myTotal)})</option>
+                  </optgroup>
+                )}
                 <optgroup label="Matches">
                   <option value="visual">Image Matches ({fmt(visCount)})</option>
                   <option value="candidates">Record Matches ({fmt(candCount)})</option>
@@ -367,7 +707,7 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
           </div>
 
           {mode === "ocr" ? (
-            <OcrQueuePage embedded externalQ={state.q} />
+            <OcrQueuePage embedded externalQ={state.q} onReviewed={bumpActivity} />
           ) : (
             <>
               <header className="pv-triage-head">
@@ -377,7 +717,13 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
                 </div>
               </header>
 
-              {mode === "visual" || mode === "candidates" ? (
+              {mode === "activity" ? (
+                <MyActivityView
+                  activity={myActivity.data ?? myActivity.previous ?? null}
+                  loading={myActivity.loading}
+                  onJump={next => go(next)}
+                />
+              ) : mode === "visual" || mode === "candidates" ? (
                 <MatchQueueView
                   key={mode}
                   kind={mode === "visual" ? "visual_candidate" : "candidate_match"}
@@ -386,37 +732,101 @@ export function ReviewPage({ initialMode }: { initialMode?: ReviewMode } = {}) {
                   page={state.page}
                   onSelect={onMatchSelect}
                   onPage={onMatchPage}
+                  onReviewed={bumpActivity}
                 />
               ) : (
-                <div className={`pv-split${narrowFindingOpen ? " is-detail" : ""}`}>
-                  <div className={`pv-split-list${list.loading && page ? " is-updating" : ""}`}>
-                    {list.error ? <Problem what="the findings" retry={list.retry} />
-                      : !page ? <div className="pv-skel-block pv-rev-skel" aria-busy="true" aria-label="Loading"><i style={{ width: "70%" }} /><i style={{ width: "90%" }} /><i style={{ width: "60%" }} /></div>
-                      : total === 0 ? <Empty title="No findings" text={state.q ? `No finding matches “${state.q}”${state.check ? " under this check" : ""}.` : "No findings in this check."}
-                        actions={[...(state.q ? [{ label: `Search Explore for “${state.q}”`, href: findUrl({ ...EMPTY_FIND, q: state.q }) }] : []), { label: "All checks", onClick: () => go({ ...EMPTY_REVIEW }) }]} />
-                      : <table className="pv-rev-table">
-                        <thead><tr><th>Work</th><th>Note</th></tr></thead>
-                        <tbody onKeyDown={move}>{items.map(i => <tr key={i.id} data-id={i.id} tabIndex={0} className={i.id === state.id ? "is-cur" : undefined} aria-current={i.id === state.id ? "true" : undefined}
-                          onClick={() => { go({ id: i.id }, false); setNarrowFindingOpen(true); }} onKeyDown={e => { if (e.key === "Enter") { go({ id: i.id }, false); setNarrowFindingOpen(true); } }}>
-                          <td className="pv-title">{i.title || "Untitled"}<small>{i.artist || "Artist not recorded"}</small></td>
-                          <td>{plainWords(i.summary)}{!state.check && <small>{checkName(i.check, summary.data?.checks)}</small>}</td>
-                        </tr>)}</tbody>
-                      </table>}
-                    {page && total > 0 && <Foot from={offset + 1} to={Math.min(offset + REVIEW_PAGE, total)} total={total}
-                      onPrev={state.page > 1 ? () => go({ page: state.page - 1, id: "" }) : undefined} onNext={offset + REVIEW_PAGE < total ? () => go({ page: state.page + 1, id: "" }) : undefined} />}
+                <>
+                  <div className="pv-filter-strip" role="tablist" aria-label="Filter provenance checks by triage status">
+                    {FINDING_STATUS_TABS.map(tab => {
+                      const cnt =
+                        tab.key === "all"
+                          ? (byDec ? byDec.unreviewed + byDec.confirmed + byDec.needs_research + byDec.not_applicable : total)
+                          : (byDec?.[tab.key] ?? 0);
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          role="tab"
+                          aria-selected={findingStatus === tab.key && !findingMine}
+                          className={`pv-filter-tab${findingStatus === tab.key && !findingMine ? " is-on" : ""}`}
+                          onClick={() => {
+                            setFindingStatus(tab.key);
+                            setFindingMine(false);
+                            setNarrowFindingOpen(false);
+                            go({ page: 1, id: "" });
+                          }}
+                        >
+                          <span>{tab.label}</span>
+                          {byDec && <em>{fmt(cnt)}</em>}
+                        </button>
+                      );
+                    })}
+                    {auth.authenticated && (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={findingMine}
+                        className={`pv-filter-tab${findingMine ? " is-on" : ""}`}
+                        onClick={() => {
+                          setFindingMine(v => !v);
+                          setFindingStatus("all");
+                          setNarrowFindingOpen(false);
+                          go({ page: 1, id: "" });
+                        }}
+                      >
+                        <span>My reviews</span>
+                      </button>
+                    )}
                   </div>
-                  {state.id && (
-                    <Detail
-                      key={state.id}
-                      id={state.id}
-                      onBack={() => setNarrowFindingOpen(false)}
-                      position={activeFindingIdx >= 0 ? offset + activeFindingIdx + 1 : 0}
-                      total={total}
-                      onPrev={activeFindingIdx > 0 ? () => go({ id: items[activeFindingIdx - 1].id }, false) : undefined}
-                      onNext={activeFindingIdx >= 0 && activeFindingIdx < items.length - 1 ? () => go({ id: items[activeFindingIdx + 1].id }, false) : undefined}
-                    />
-                  )}
-                </div>
+
+                  <div className={`pv-split${narrowFindingOpen ? " is-detail" : ""}`}>
+                    <div className={`pv-split-list${list.loading && page ? " is-updating" : ""}`}>
+                      {list.error ? <Problem what="the findings" retry={list.retry} />
+                        : !page ? <div className="pv-skel-block pv-rev-skel" aria-busy="true" aria-label="Loading"><i style={{ width: "70%" }} /><i style={{ width: "90%" }} /><i style={{ width: "60%" }} /></div>
+                        : total === 0 ? <Empty title="No findings" text={findingMine ? "You have not triaged any provenance checks yet." : state.q ? `No finding matches “${state.q}”${state.check ? " under this check" : ""}.` : "No findings match the current filter."}
+                          actions={[...(state.q ? [{ label: `Search Explore for “${state.q}”`, href: findUrl({ ...EMPTY_FIND, q: state.q }) }] : []), { label: "Show all", onClick: () => { setFindingStatus("all"); setFindingMine(false); go({ ...EMPTY_REVIEW }); } }]} />
+                        : <table className="pv-rev-table">
+                          <thead><tr><th>Work</th><th>Note</th></tr></thead>
+                          <tbody onKeyDown={move}>{items.map(i => {
+                            const dec = i.decision || "unreviewed";
+                            return <tr key={i.id} data-id={i.id} tabIndex={0} className={i.id === state.id ? "is-cur" : undefined} aria-current={i.id === state.id ? "true" : undefined}
+                              onClick={() => { go({ id: i.id }, false); setNarrowFindingOpen(true); }} onKeyDown={e => { if (e.key === "Enter") { go({ id: i.id }, false); setNarrowFindingOpen(true); } }}>
+                              <td className="pv-title">
+                                {i.title || "Untitled"}
+                                <small>{i.artist || "Artist not recorded"}</small>
+                              </td>
+                              <td>
+                                {plainWords(i.summary)}
+                                <small className="pv-rev-row-meta">
+                                  {!state.check && <span>{checkName(i.check, summary.data?.checks)}</span>}
+                                  {dec !== "unreviewed" && (
+                                    <span className={`pv-dot-status is-${FINDING_DOT_CLASS[dec]}`}>
+                                      <i aria-hidden="true" />
+                                      {FINDING_DECISION_LABEL[dec]}{i.reviewer ? ` · ${i.reviewer}` : ""}
+                                    </span>
+                                  )}
+                                </small>
+                              </td>
+                            </tr>;
+                          })}</tbody>
+                        </table>}
+                      {page && total > 0 && <Foot from={offset + 1} to={Math.min(offset + REVIEW_PAGE, total)} total={total}
+                        onPrev={state.page > 1 ? () => go({ page: state.page - 1, id: "" }) : undefined} onNext={offset + REVIEW_PAGE < total ? () => go({ page: state.page + 1, id: "" }) : undefined} />}
+                    </div>
+                    {state.id && (
+                      <Detail
+                        key={state.id}
+                        id={state.id}
+                        onBack={() => setNarrowFindingOpen(false)}
+                        position={activeFindingIdx >= 0 ? offset + activeFindingIdx + 1 : 0}
+                        total={total}
+                        onPrev={activeFindingIdx > 0 ? () => go({ id: items[activeFindingIdx - 1].id }, false) : undefined}
+                        onNext={activeFindingIdx >= 0 && activeFindingIdx < items.length - 1 ? () => go({ id: items[activeFindingIdx + 1].id }, false) : undefined}
+                        onReviewed={bumpActivity}
+                      />
+                    )}
+                  </div>
+                </>
               )}
             </>
           )}

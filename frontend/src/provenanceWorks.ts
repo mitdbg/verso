@@ -129,6 +129,7 @@ export interface OcrReviewEntry {
   note: string;
   adapter: string;
   reviewer: string;
+  user_id?: string;
   updated_at: string;
 }
 export interface OcrReviewAnswer {
@@ -405,7 +406,7 @@ export const works = {
     fetchJson<LeadsAnswer>(`/api/atlas/provenance/works/work/${id.split("/").map(encodeURIComponent).join("/")}/leads?limit=${limit}`, signal),
   ocrReview: (recordId: string, signal?: AbortSignal) =>
     fetchJson<OcrReviewAnswer>(`/api/atlas/provenance/ocr-reviews?record_id=${encodeURIComponent(recordId)}`, signal),
-  ocrQueue: (opts: { status?: string; q?: string; offset?: number; limit?: number }, signal?: AbortSignal) =>
+  ocrQueue: (opts: { status?: string; q?: string; mine?: number; offset?: number; limit?: number }, signal?: AbortSignal) =>
     fetchJson<OcrQueueAnswer>(`/api/atlas/provenance/ocr-queue?${qs(opts)}`, signal),
   saveOcrReview: async (payload: { record_id: string; status: "verified" | "corrected" | "flagged"; fields: Record<string, string>; note?: string; adapter?: string }): Promise<OcrReviewEntry> => {
     const res = await fetch("/api/atlas/provenance/ocr-reviews", {
@@ -414,8 +415,15 @@ export const works = {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      const msg = await res.text().catch(() => "");
-      throw new Error(msg || `HTTP ${res.status}`);
+      let detail = `HTTP ${res.status}`;
+      try {
+        const j = (await res.json()) as { detail?: string };
+        if (j?.detail) detail = j.detail;
+      } catch {
+        const msg = await res.text().catch(() => "");
+        if (msg) detail = msg;
+      }
+      throw new Error(detail);
     }
     const body = (await res.json()) as { review: OcrReviewEntry };
     return body.review;

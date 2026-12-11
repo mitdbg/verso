@@ -7,9 +7,10 @@
  * triage shortcuts (J/K step, L loupe, V verify, D dispute, X dismiss).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { provenance, type MatchDecision, type MatchKind, type MatchQueueItem, type MatchQueuePage, type MatchQueueSide } from "../api";
+import { AtlasApiError, provenance, type MatchDecision, type MatchKind, type MatchQueueItem, type MatchQueuePage, type MatchQueueSide } from "../api";
 import { fmt } from "../provenanceWorks";
 import { useLoad } from "../useLoad";
+import { openAuthModal, useAuth } from "./authStore";
 import { compareUrl } from "./compareModel";
 import { Empty, Foot, Problem } from "./parts";
 import { fileUrl } from "./recordModel";
@@ -23,6 +24,20 @@ const DECISION_TABS: { key: "all" | MatchDecision; label: string }[] = [
   { key: "rejected", label: "Dismissed" },
 ];
 
+const PAIR_FILTERS_BY_KIND: Record<MatchKind, { key: string; label: string }[]> = {
+  visual_candidate: [
+    { key: "all", label: "All pairs" },
+    { key: "cross_museum", label: "Museum ↔ Wartime" },
+    { key: "wartime_wikidata", label: "Photo ↔ Wikidata" },
+  ],
+  candidate_match: [
+    { key: "all", label: "All pairs" },
+    { key: "auction_lot", label: "Auction ↔ Archive" },
+    { key: "cross_museum", label: "Museum ↔ Wartime" },
+    { key: "dealer_museum", label: "Dealer ↔ Museum" },
+  ],
+};
+
 const DECISION_LABEL: Record<MatchDecision, string> = {
   unreviewed: "Unreviewed",
   verified: "Verified",
@@ -31,16 +46,40 @@ const DECISION_LABEL: Record<MatchDecision, string> = {
 };
 
 const PAGE_SIZE = 30;
-const REVIEWER_KEY = "verso:match-reviewer";
+
+function plateImgSrc(side: MatchQueueSide): string {
+  if (side.picture_file) return provenance.imageUrl(side.picture_file);
+  if (side.image_url) return side.image_url;
+  return "";
+}
+
+function isBoilerplateTitle(title: string): boolean {
+  const t = title.trim();
+  return !t || /^munich photograph\b/i.test(t) || /^photo:/i.test(t) || /^card:/i.test(t) || /^260-mp-/i.test(t);
+}
+
+function pairHeadings(item: MatchQueueItem): { primary: string; secondary: string } {
+  const aT = (item.a.title || "").trim();
+  const bT = (item.b.title || "").trim();
+  if (!isBoilerplateTitle(bT) && isBoilerplateTitle(aT)) {
+    return { primary: bT, secondary: aT || item.a.id };
+  }
+  if (!isBoilerplateTitle(aT) && isBoilerplateTitle(bT)) {
+    return { primary: aT, secondary: bT || item.b.id };
+  }
+  const primary = bT || aT || item.link_id;
+  const secondary = aT && aT !== primary ? aT : item.b.id;
+  return { primary, secondary };
+}
 
 function colophonLine(item: MatchQueueItem): string {
   if (item.link_type === "visual_candidate") {
-    const m = /^inliers:(\d+)$/.exec(item.identifier_value || "");
-    const geom = m ? `${m[1]} matched geometric features` : "Visual correspondence";
-    return `${geom} · ${DECISION_LABEL[item.decision]}${item.akmon_synced ? " · Recorded in Akmon" : ""}`;
+    const m = /^inliers:(\d+)$/.exec(item.identifier_value || "") || /(\d+)\s+RootSIFT\/MAGSAC/i.exec(item.why || "");
+    const geom = m ? `${m[1]} matching geometric keypoints` : "Visual match lead";
+    return `${geom} · ${item.a.kind_label || item.a.kind} ↔ ${item.b.kind_label || item.b.kind}`;
   }
   const basis = item.identifier_value ? `Shared artist & title (${item.identifier_value})` : "Shared artist & title";
-  return `${basis} · ${DECISION_LABEL[item.decision]}${item.akmon_synced ? " · Recorded in Akmon" : ""}`;
+  return `${basis} · ${item.a.kind_label || item.a.kind} ↔ ${item.b.kind_label || item.b.kind}`;
 }
 
 /** Inline Synchronized Dual-Plate Loupe: synced Side-by-Side zoom/pan + Curtain Wipe overlay. */
@@ -60,8 +99,8 @@ function DualPlateLightbox({
   const dragStart = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const curtainRef = useRef<HTMLDivElement | null>(null);
 
-  const srcA = item.a.picture_file ? provenance.imageUrl(item.a.picture_file) : "";
-  const srcB = item.b.picture_file ? provenance.imageUrl(item.b.picture_file) : "";
+  const srcA = plateImgSrc(item.a);
+  const srcB = plateImgSrc(item.b);
   const topSrc = swapped ? srcB : srcA;
   const botSrc = swapped ? srcA : srcB;
   const topLabel = swapped ? `Plate B · ${item.b.kind_label || item.b.kind}` : `Plate A · ${item.a.kind_label || item.a.kind}`;
@@ -226,13 +265,14 @@ function Plate({
   plateLabel: string;
   onInspect?: () => void;
 }) {
+  const imgSrc = plateImgSrc(side);
   return (
     <article className="pv-plate">
       <header className="pv-plate-head">
         <span className="pv-plate-label">{plateLabel}</span>
         <span className="pv-plate-kind">{side.kind_label || side.kind}</span>
       </header>
-      {side.picture_file && (
+      {imgSrc && (
         <figure className="pv-plate-mat">
           <button
             type="button"
@@ -240,7 +280,7 @@ function Plate({
             title="Open synchronized plate loupe (L)"
             onClick={onInspect}
           >
-            <img src={provenance.imageUrl(side.picture_file)} alt={side.title} loading="lazy" />
+            <img src={imgSrc} alt={side.title} loading="lazy" />
           </button>
         </figure>
       )}
@@ -288,6 +328,7 @@ export function MatchQueueView({
   page,
   onSelect,
   onPage,
+  onReviewed,
 }: {
   kind: MatchKind;
   q: string;
@@ -295,23 +336,38 @@ export function MatchQueueView({
   page: number;
   onSelect: (id: string) => void;
   onPage: (page: number) => void;
+  onReviewed?: () => void;
 }) {
+  const auth = useAuth();
   const [decisionFilter, setDecisionFilter] = useState<"all" | MatchDecision>("all");
+  const [pairFilter, setPairFilter] = useState<string>("all");
+  const [mineOnly, setMineOnly] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [narrowDetailOpen, setNarrowDetailOpen] = useState(false);
   const [loupeOpen, setLoupeOpen] = useState(false);
   const [note, setNote] = useState("");
-  const [reviewer, setReviewer] = useState(() => {
-    try { return localStorage.getItem(REVIEWER_KEY) || ""; } catch { return ""; }
-  });
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
-  const { items: caseItems } = useCaseStore();
+  const { items: caseItems, workspaces, activeWorkspaceId } = useCaseStore();
+  const activeWsName = workspaces.find(w => w.id === activeWorkspaceId)?.name;
 
+  const needsSignInToDecide = auth.aiRequiresLogin && !auth.authenticated;
   const offset = (page - 1) * PAGE_SIZE;
   const load = useLoad<MatchQueuePage>(
-    `match-queue|${kind}|${decisionFilter}|${q}|${offset}|${reloadNonce}`,
-    s => provenance.matchQueue({ kind, decision: decisionFilter, q, offset, limit: PAGE_SIZE }, s),
+    `match-queue|${kind}|${decisionFilter}|${pairFilter}|${mineOnly ? 1 : 0}|${q}|${offset}|${reloadNonce}`,
+    s =>
+      provenance.matchQueue(
+        {
+          kind,
+          decision: decisionFilter,
+          pair: pairFilter === "all" ? "" : pairFilter,
+          mine: mineOnly ? 1 : undefined,
+          q,
+          offset,
+          limit: PAGE_SIZE,
+        },
+        s,
+      ),
   );
   const data = load.data ?? load.previous;
   const items = useMemo(() => data?.items ?? [], [data]);
@@ -351,30 +407,35 @@ export function MatchQueueView({
 
   const submitDecision = useCallback(async (decision: MatchDecision) => {
     if (!active || saving) return;
+    if (needsSignInToDecide) {
+      openAuthModal("Sign in with a free Verso account to record curatorial determinations under your name.");
+      return;
+    }
     setSaving(true);
     setFeedback(null);
     try {
-      if (reviewer.trim()) {
-        try { localStorage.setItem(REVIEWER_KEY, reviewer.trim()); } catch { /* ignore */ }
-      }
       const res = await provenance.decideMatch(active.link_id, {
         decision,
         note: note.trim(),
-        reviewer: reviewer.trim(),
       });
+      const who = res.review.reviewer ? ` by ${res.review.reviewer}` : "";
       setFeedback({
         kind: "ok",
         text: res.review.akmon_synced
-          ? `Recorded as ${DECISION_LABEL[decision].toLowerCase()} in Akmon.`
-          : `Recorded as ${DECISION_LABEL[decision].toLowerCase()}.`,
+          ? `Recorded as ${DECISION_LABEL[decision].toLowerCase()}${who} and synced to Akmon.`
+          : `Recorded as ${DECISION_LABEL[decision].toLowerCase()}${who}.`,
       });
       setReloadNonce(n => n + 1);
+      onReviewed?.();
     } catch (err) {
-      setFeedback({ kind: "err", text: `Could not save determination: ${err instanceof Error ? err.message : String(err)}` });
+      if (err instanceof AtlasApiError && err.status === 401) {
+        openAuthModal("Sign in with a free Verso account to record curatorial determinations under your name.");
+      }
+      setFeedback({ kind: "err", text: err instanceof Error ? err.message : String(err) });
     } finally {
       setSaving(false);
     }
-  }, [active, saving, note, reviewer]);
+  }, [active, saving, needsSignInToDecide, note, onReviewed]);
 
   // Single-key curatorial triage shortcuts (ignored while typing in an input/textarea)
   useEffect(() => {
@@ -389,7 +450,7 @@ export function MatchQueueView({
       } else if (e.key === "k" || e.key === "K") {
         e.preventDefault();
         stepItem(-1);
-      } else if ((e.key === "l" || e.key === "L") && (active.a.picture_file || active.b.picture_file)) {
+      } else if ((e.key === "l" || e.key === "L") && (plateImgSrc(active.a) || plateImgSrc(active.b))) {
         e.preventDefault();
         setLoupeOpen(true);
       } else if (e.key === "v" || e.key === "V") {
@@ -421,9 +482,12 @@ export function MatchQueueView({
   };
 
   const decCounts = data?.counts_by_decision;
+  const pairCounts = data?.counts_by_pair;
   const totalForKind = data ? (data.counts_by_kind[kind] ?? total) : 0;
   const pinnedA = active ? caseItems.some(i => i.key === active.a.id || i.ids.includes(active.a.id)) : false;
-  const hasPlates = !!(active?.a.picture_file || active?.b.picture_file);
+  const hasPlates = !!(active && (plateImgSrc(active.a) || plateImgSrc(active.b)));
+  const pairOptions = PAIR_FILTERS_BY_KIND[kind];
+  const wsLabel = activeWsName ? `“${activeWsName}”` : "Workspace";
 
   return (
     <>
@@ -435,16 +499,56 @@ export function MatchQueueView({
               key={tab.key}
               type="button"
               role="tab"
-              aria-selected={decisionFilter === tab.key}
-              className={`pv-filter-tab${decisionFilter === tab.key ? " is-on" : ""}`}
+              aria-selected={decisionFilter === tab.key && !mineOnly}
+              className={`pv-filter-tab${decisionFilter === tab.key && !mineOnly ? " is-on" : ""}`}
               onClick={() => {
                 setDecisionFilter(tab.key);
+                setMineOnly(false);
                 setNarrowDetailOpen(false);
                 onPage(1);
               }}
             >
               <span>{tab.label}</span>
               <em>{fmt(cnt)}</em>
+            </button>
+          );
+        })}
+        {auth.authenticated && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mineOnly}
+            className={`pv-filter-tab${mineOnly ? " is-on" : ""}`}
+            onClick={() => {
+              setMineOnly(v => !v);
+              setDecisionFilter("all");
+              setNarrowDetailOpen(false);
+              onPage(1);
+            }}
+          >
+            <span>My reviews</span>
+          </button>
+        )}
+      </div>
+
+      <div className="pv-pair-strip" role="group" aria-label="Filter by archive pair">
+        {pairOptions.map(opt => {
+          const cnt = opt.key === "all" ? totalForKind : (pairCounts?.[opt.key] ?? 0);
+          if (opt.key !== "all" && pairCounts && cnt === 0) return null;
+          return (
+            <button
+              key={opt.key}
+              type="button"
+              aria-pressed={pairFilter === opt.key}
+              className={`pv-pair-pill${pairFilter === opt.key ? " is-on" : ""}`}
+              onClick={() => {
+                setPairFilter(opt.key);
+                setNarrowDetailOpen(false);
+                onPage(1);
+              }}
+            >
+              <span>{opt.label}</span>
+              {pairCounts && <em>{fmt(cnt)}</em>}
             </button>
           );
         })}
@@ -463,15 +567,32 @@ export function MatchQueueView({
           ) : total === 0 ? (
             <Empty
               title="No matches in this view"
-              text={q ? `No pair matches “${q}”.` : "Switch status filters above to view other decisions."}
-              actions={[{ label: "Show all", onClick: () => { setDecisionFilter("all"); onPage(1); } }]}
+              text={
+                mineOnly
+                  ? "You have not recorded any determinations in this queue yet."
+                  : q
+                    ? `No pair matches “${q}”.`
+                    : "Switch status or archive-pair filters above to view other leads."
+              }
+              actions={[
+                {
+                  label: "Show all",
+                  onClick: () => {
+                    setDecisionFilter("all");
+                    setPairFilter("all");
+                    setMineOnly(false);
+                    onPage(1);
+                  },
+                },
+              ]}
             />
           ) : (
             <div className="pv-mq-list" role="listbox" aria-label="Candidate pairs" onKeyDown={onKeyDown}>
               {items.map(item => {
                 const isCur = active?.link_id === item.link_id;
-                const primaryTitle = item.b.title || item.a.title || item.link_id;
-                const secondaryTitle = item.a.title && item.a.title !== primaryTitle ? item.a.title : item.b.id;
+                const { primary: primaryTitle, secondary: secondaryTitle } = pairHeadings(item);
+                const thumbA = plateImgSrc(item.a);
+                const thumbB = plateImgSrc(item.b);
                 return (
                   <button
                     key={item.link_id}
@@ -482,14 +603,10 @@ export function MatchQueueView({
                     className={`pv-mq-card${isCur ? " is-cur" : ""}`}
                     onClick={() => pickItem(item.link_id)}
                   >
-                    {(item.a.picture_file || item.b.picture_file) && (
+                    {(thumbA || thumbB) && (
                       <span className="pv-mq-thumbs" aria-hidden="true">
-                        {item.a.picture_file && (
-                          <img className="pv-mq-thumb" src={provenance.imageUrl(item.a.picture_file)} alt="" loading="lazy" />
-                        )}
-                        {item.b.picture_file && (
-                          <img className="pv-mq-thumb" src={provenance.imageUrl(item.b.picture_file)} alt="" loading="lazy" />
-                        )}
+                        {thumbA && <img className="pv-mq-thumb" src={thumbA} alt="" loading="lazy" />}
+                        {thumbB && <img className="pv-mq-thumb" src={thumbB} alt="" loading="lazy" />}
                       </span>
                     )}
                     <span className="pv-mq-card-body">
@@ -502,9 +619,13 @@ export function MatchQueueView({
                       </span>
                       <span className="pv-mq-card-sub">{secondaryTitle}</span>
                       <span className="pv-mq-card-meta">
-                        {[item.b.artist || item.a.artist, `${item.a.kind_label || item.a.kind} · ${item.b.kind_label || item.b.kind}`]
+                        {[
+                          item.b.artist || item.a.artist,
+                          `${item.a.kind_label || item.a.kind} ↔ ${item.b.kind_label || item.b.kind}`,
+                          item.reviewer ? `Reviewed by ${item.reviewer}` : "",
+                        ]
                           .filter(Boolean)
-                          .join(" — ")}
+                          .join(" · ")}
                       </span>
                     </span>
                   </button>
@@ -579,13 +700,13 @@ export function MatchQueueView({
                       ? void removeFromCase(active.a.id)
                       : void pinToCase({
                           id: active.a.id,
-                          title: `${active.b.title || active.a.title}`,
+                          title: pairHeadings(active).primary,
                           artist: active.b.artist || active.a.artist || "",
-                          kind: active.link_type === "visual_candidate" ? "Visual correspondence" : "Candidate correspondence",
+                          kind: active.link_type === "visual_candidate" ? "Image match lead" : "Record match lead",
                         })
                   }
                 >
-                  {pinnedA ? "Saved to Case" : "Save to Case"}
+                  {pinnedA ? `Saved in ${wsLabel}` : `Save to ${wsLabel}`}
                 </button>
               </div>
 
@@ -596,66 +717,85 @@ export function MatchQueueView({
 
               <section className="pv-verdict" aria-label="Review decision">
                 <div className="pv-verdict-head">
-                  <h3>Review decision</h3>
-                  <p>Saved to the review log. Works are not merged automatically.</p>
+                  <div>
+                    <h3>Curatorial determination</h3>
+                    <p>
+                      {active.reviewer
+                        ? `Last marked ${DECISION_LABEL[active.decision].toLowerCase()} by ${active.reviewer}${active.updated_at ? ` · ${new Date(active.updated_at).toLocaleDateString()}` : ""}.`
+                        : "Attributed to your account in the review log. Records are never merged automatically."}
+                    </p>
+                  </div>
+                  {auth.authenticated && auth.user && (
+                    <span className="pv-reviewer-chip">
+                      Recording as <strong>{auth.user.display_name}</strong>
+                    </span>
+                  )}
                 </div>
-                <div className="pv-verdict-inputs">
-                  <input
-                    type="text"
-                    className="pv-mq-input"
-                    placeholder="Note (optional)"
-                    value={note}
-                    onChange={e => setNote(e.target.value)}
-                    maxLength={1000}
-                  />
-                  <input
-                    type="text"
-                    className="pv-mq-input is-reviewer"
-                    placeholder="Reviewer"
-                    value={reviewer}
-                    onChange={e => setReviewer(e.target.value)}
-                    maxLength={120}
-                  />
-                </div>
-                <div className="pv-verdict-actions">
-                  <button
-                    type="button"
-                    className="pv-btn is-primary"
-                    disabled={saving}
-                    onClick={() => void submitDecision("verified")}
-                  >
-                    Confirm match <kbd style={{ marginLeft: 4, borderColor: "rgba(255,255,255,0.4)", color: "#fff" }}>V</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    className="pv-btn"
-                    disabled={saving}
-                    onClick={() => void submitDecision("disputed")}
-                  >
-                    Dispute <kbd style={{ marginLeft: 4 }}>D</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    className="pv-btn"
-                    disabled={saving}
-                    onClick={() => void submitDecision("rejected")}
-                  >
-                    Dismiss <kbd style={{ marginLeft: 4 }}>X</kbd>
-                  </button>
-                  {active.decision !== "unreviewed" && (
+
+                {needsSignInToDecide ? (
+                  <div className="pv-triage-gate">
+                    <p>Browsing is open to everyone. Sign in with a free Verso account to record determinations under your name and track your review history.</p>
                     <button
                       type="button"
-                      className="pv-link"
-                      disabled={saving}
-                      onClick={() => void submitDecision("unreviewed")}
+                      className="pv-btn is-primary"
+                      onClick={() => openAuthModal("Sign in to record curatorial determinations under your account.")}
                     >
-                      Reset
+                      Sign in to record decision
                     </button>
-                  )}
-                  <span className="pv-verdict-keys">
-                    <kbd>J</kbd>/<kbd>K</kbd> step · <kbd>L</kbd> loupe
-                  </span>
-                </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="pv-verdict-inputs">
+                      <input
+                        type="text"
+                        className="pv-mq-input"
+                        placeholder="Curatorial note — visible provenance markings, frame details, or discrepancy (optional)"
+                        value={note}
+                        onChange={e => setNote(e.target.value)}
+                        maxLength={1000}
+                      />
+                    </div>
+                    <div className="pv-verdict-actions">
+                      <button
+                        type="button"
+                        className="pv-btn is-primary"
+                        disabled={saving}
+                        onClick={() => void submitDecision("verified")}
+                      >
+                        Confirm match <kbd style={{ marginLeft: 4, borderColor: "rgba(255,255,255,0.4)", color: "#fff" }}>V</kbd>
+                      </button>
+                      <button
+                        type="button"
+                        className="pv-btn"
+                        disabled={saving}
+                        onClick={() => void submitDecision("disputed")}
+                      >
+                        Dispute <kbd style={{ marginLeft: 4 }}>D</kbd>
+                      </button>
+                      <button
+                        type="button"
+                        className="pv-btn"
+                        disabled={saving}
+                        onClick={() => void submitDecision("rejected")}
+                      >
+                        Dismiss <kbd style={{ marginLeft: 4 }}>X</kbd>
+                      </button>
+                      {active.decision !== "unreviewed" && (
+                        <button
+                          type="button"
+                          className="pv-link"
+                          disabled={saving}
+                          onClick={() => void submitDecision("unreviewed")}
+                        >
+                          Reset
+                        </button>
+                      )}
+                      <span className="pv-verdict-keys">
+                        <kbd>J</kbd>/<kbd>K</kbd> step · <kbd>L</kbd> loupe
+                      </span>
+                    </div>
+                  </>
+                )}
                 {feedback && (
                   <p className={`pv-verdict-note is-${feedback.kind}`} role="status">
                     {feedback.text}

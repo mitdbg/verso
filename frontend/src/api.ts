@@ -397,7 +397,7 @@ export async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<
 
 /** What a CC BY image carries, and every page shows with it. No other image has these. */
 export interface ImageCredit { credit?: string; source_url?: string; licence_url?: string; change?: string }
-export interface FindingImage extends ImageCredit { file: string; rights: string; source: string; caption: string }
+export interface FindingImage extends ImageCredit { file: string; url?: string; rights: string; source: string; caption: string }
 export interface FindingCard {
   naid: string; url: string; series: string; number: string | null; subject: string | null; classification: string | null;
   depot: string | null; size: string | null; size_text: string | null; range: boolean; text: string | null; images: FindingImage[];
@@ -417,17 +417,32 @@ export interface CheckInfo {
   counts: CheckOutcomes; asked: number; decided: number; could_not_check: { reason: string; count: number }[]; out_of_scope_reason: string | null;
 }
 export interface FindingRow { id: string; check: string; artifact: string; title: string; artist: string | null; summary: string; image: FindingImage | null }
+export type FindingDecision = "unreviewed" | "confirmed" | "needs_research" | "not_applicable";
+export interface FindingReview {
+  decision: FindingDecision;
+  note: string;
+  reviewer: string;
+  user_id?: string;
+  updated_at: string | null;
+}
 export interface Finding extends Omit<FindingRow, "image"> {
   note: string | null; sides: FindingSide[]; related?: { finding: string; text: string; note: string }[];
   window?: { from: number; to: number; open: [number, number][] };
   check_info: CheckInfo; lead: string; machine_reading: string; generation: string;
+  review?: FindingReview;
 }
 export interface FindingsSummary {
   generation: string; exported_at: string; lead: string; hand_read: string; machine_reading: string; photo_link_label: string;
   records: { label: string; count: number }[]; checks: CheckInfo[]; findings: number; artifacts: number; photo_links: number;
   start_with: Omit<Finding, "check_info" | "lead" | "machine_reading" | "generation"> | null;
 }
-export interface FindingsPage { total: number; offset: number; limit: number; items: FindingRow[]; /** For the words searched, whichever check is chosen: the findings in all, and per check (by its key). */ matched?: number; by_check?: Record<string, number> }
+export interface FindingsPage {
+  total: number; offset: number; limit: number;
+  items: (FindingRow & { decision?: FindingDecision; reviewer?: string; user_id?: string; review_note?: string; review_updated_at?: string | null })[];
+  matched?: number;
+  by_check?: Record<string, number>;
+  by_decision?: Record<FindingDecision, number>;
+}
 export interface PhotoLink {
   id: string; qid: string; number: string; url: string; title: string; artist: string | null; label: string;
   item_image: FindingImage | null; photos: FindingImage[]; artifact: string | null;
@@ -454,6 +469,7 @@ export interface MatchQueueSide {
   artist: string;
   source: { name: string; ref: string; url: string; licence: string };
   picture_file: string;
+  image_url?: string;
   fields: { label: string; value: string }[];
 }
 export interface MatchQueueItem {
@@ -467,6 +483,7 @@ export interface MatchQueueItem {
   decision: MatchDecision;
   note: string;
   reviewer: string;
+  user_id?: string;
   akmon_synced: boolean;
   updated_at: string | null;
   a: MatchQueueSide;
@@ -479,32 +496,79 @@ export interface MatchQueuePage {
   limit: number;
   counts_by_kind: Record<MatchKind, number>;
   counts_by_decision: Record<MatchDecision, number>;
+  counts_by_pair?: Record<string, number>;
   items: MatchQueueItem[];
+}
+export interface TriageActivityEvent {
+  id: number;
+  queue_kind: "visual_candidate" | "candidate_match" | "finding" | "ocr" | string;
+  target_id: string;
+  decision: string;
+  note: string;
+  title: string;
+  artist: string;
+  created_at: string | null;
+}
+export interface TriageMyActivity {
+  signed_in: boolean;
+  user: { id: string; email: string; display_name: string; role: string } | null;
+  counts: { visual_candidate: number; candidate_match: number; finding: number; ocr: number; total: number };
+  recent: TriageActivityEvent[];
 }
 
 export const provenance = {
   summary: (signal?: AbortSignal) => fetchJson<FindingsSummary>("/api/atlas/provenance/summary", signal),
-  findings: (p: { check: string; q: string; offset: number; limit: number }, signal?: AbortSignal) =>
+  findings: (p: { check: string; q: string; status?: string; mine?: number; offset: number; limit: number }, signal?: AbortSignal) =>
     fetchJson<FindingsPage>(`/api/atlas/provenance/findings?${query(p)}`, signal),
   finding: (id: string, signal?: AbortSignal) => fetchJson<Finding>(`/api/atlas/provenance/findings/${encodeURIComponent(id)}`, signal),
+  decideFinding: async (
+    findingId: string,
+    payload: { decision: FindingDecision; note?: string },
+  ): Promise<{ ok: boolean; review: FindingReview & { finding_id: string } }> => {
+    const r = await fetch(`/api/atlas/provenance/findings/${encodeURIComponent(findingId)}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!r.ok) {
+      let detail = `HTTP ${r.status}`;
+      try {
+        const body = (await r.json()) as { detail?: string };
+        if (body.detail) detail = body.detail;
+      } catch {
+        const txt = await r.text().catch(() => "");
+        if (txt) detail = txt;
+      }
+      throw new AtlasApiError(detail, r.status);
+    }
+    return r.json();
+  },
+  triageActivity: (signal?: AbortSignal) => fetchJson<TriageMyActivity>("/api/atlas/provenance/triage/my-activity", signal),
   artifact: (id: string, signal?: AbortSignal) => fetchJson<ArtifactView>(`/api/atlas/provenance/artifacts/${encodeURIComponent(id)}`, signal),
   photoLinks: (p: { offset: number; limit: number }, signal?: AbortSignal) =>
     fetchJson<PhotoLinksPage>(`/api/atlas/provenance/photo-links?${query(p)}`, signal),
   imageUrl: (file: string) => `/api/atlas/provenance/images/${encodeURIComponent(file)}`,
-  matchQueue: (p: { kind: string; decision: string; q: string; offset: number; limit: number }, signal?: AbortSignal) =>
+  matchQueue: (p: { kind: string; decision: string; pair?: string; mine?: number; q: string; offset: number; limit: number }, signal?: AbortSignal) =>
     fetchJson<MatchQueuePage>(`/api/atlas/provenance/match-queue?${query(p)}`, signal),
   decideMatch: async (
     linkId: string,
     payload: { decision: MatchDecision; note?: string; reviewer?: string },
-  ): Promise<{ ok: boolean; review: { link_id: string; decision: MatchDecision; note: string; reviewer: string; akmon_synced: boolean; updated_at: string | null } }> => {
+  ): Promise<{ ok: boolean; review: { link_id: string; decision: MatchDecision; note: string; reviewer: string; user_id?: string; akmon_synced: boolean; updated_at: string | null } }> => {
     const r = await fetch(`/api/atlas/provenance/match-queue/${encodeURIComponent(linkId)}/decision`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
     if (!r.ok) {
-      const txt = await r.text().catch(() => "");
-      throw new Error(txt || `HTTP ${r.status}`);
+      let detail = `HTTP ${r.status}`;
+      try {
+        const body = (await r.json()) as { detail?: string };
+        if (body.detail) detail = body.detail;
+      } catch {
+        const txt = await r.text().catch(() => "");
+        if (txt) detail = txt;
+      }
+      throw new AtlasApiError(detail, r.status);
     }
     return r.json();
   },
