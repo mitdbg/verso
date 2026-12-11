@@ -3600,11 +3600,14 @@
   flex-wrap: wrap;
 }
 .pv-rev-row-meta {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-top: 3px;
+  margin-top: 4px;
+}
+.pv-rev-row-meta > span:first-child {
+  margin-right: 2px;
 }
 .pv-activity-shell {
   padding-top: 14px;

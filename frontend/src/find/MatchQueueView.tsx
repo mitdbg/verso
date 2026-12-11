@@ -49,7 +49,12 @@ const PAGE_SIZE = 30;
 
 function plateImgSrc(side: MatchQueueSide): string {
   if (side.picture_file) return provenance.imageUrl(side.picture_file);
-  if (side.image_url) return side.image_url;
+  if (side.image_url) {
+    if (side.image_url.startsWith("https://www.artic.edu/")) {
+      return `/api/atlas/provenance/ext-image?url=${encodeURIComponent(side.image_url)}`;
+    }
+    return side.image_url;
+  }
   return "";
 }
 

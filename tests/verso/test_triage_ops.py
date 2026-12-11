@@ -38,3 +38,10 @@ def test_match_queue_and_finding_review_require_pg_when_unconfigured():
         headers={"origin": "http://testserver", "sec-fetch-site": "same-origin"},
     )
     assert resp.status_code == 503
+
+
+def test_ext_image_proxy_enforces_strict_allowlist():
+    client = TestClient(APP.create_app(findings=None, pg_dsn=""))
+    for bad in ("http://127.0.0.1:4176/secret", "https://evil.example.com/a.jpg", "file:///etc/passwd"):
+        r = client.get("/api/atlas/provenance/ext-image", params={"url": bad})
+        assert r.status_code == 400

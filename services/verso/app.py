@@ -360,6 +360,56 @@ def create_app(
         path, media_type = found
         return FileResponse(path, media_type=media_type, headers={"Cache-Control": IMMUTABLE})
 
+    # Allowlisted same-origin proxy for CC0 open-museum IIIF thumbnails (prevents browser ORB
+    # blocks on e.g. Art Institute of Chicago IIIF URLs without exposing an open SSRF proxy).
+    _ALLOWED_EXT_IMAGE_HOSTS = frozenset({
+        "www.artic.edu",
+        "openaccess-cdn.clevelandart.org",
+        "images.metmuseum.org",
+        "iip.smk.dk",
+        "upload.wikimedia.org",
+        "digi.ub.uni-heidelberg.de",
+    })
+    _ext_img_cache: dict[str, tuple[bytes, str]] = {}
+    _ext_img_lock = threading.Lock()
+
+    @app.get("/api/atlas/provenance/ext-image")
+    def provenance_ext_image(url: str = Query(..., max_length=600)) -> Response:
+        parts = urlsplit(url.strip())
+        if parts.scheme != "https" or (parts.hostname or "").lower() not in _ALLOWED_EXT_IMAGE_HOSTS:
+            raise HTTPException(400, "External image host is not on the Verso CC0 museum allowlist.")
+        clean_url = parts.geturl()
+        with _ext_img_lock:
+            cached = _ext_img_cache.get(clean_url)
+        if cached is not None:
+            return Response(
+                cached[0],
+                media_type=cached[1],
+                headers={"Cache-Control": "public, max-age=604800, immutable", "Cross-Origin-Resource-Policy": "same-origin"},
+            )
+        try:
+            import urllib.request as _urlreq
+
+            req = _urlreq.Request(clean_url, headers={"User-Agent": "VersoMuseumProxy/1.0 (MIT CSAIL; CC0 research)"})
+            with _urlreq.urlopen(req, timeout=12) as resp:
+                ct = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip().lower()
+                if not ct.startswith("image/"):
+                    raise HTTPException(502, "Upstream did not return an image.")
+                raw = resp.read(8_000_000)
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(502, "Could not fetch open-museum image.")
+        with _ext_img_lock:
+            if len(_ext_img_cache) >= 256:
+                _ext_img_cache.pop(next(iter(_ext_img_cache)))
+            _ext_img_cache[clean_url] = (raw, ct)
+        return Response(
+            raw,
+            media_type=ct,
+            headers={"Cache-Control": "public, max-age=604800, immutable", "Cross-Origin-Resource-Policy": "same-origin"},
+        )
+
     # -- provenance workbench (workbench.py) ------------------------------------------
 
     def record_answer(read: Any) -> Any:

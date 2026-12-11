@@ -83,10 +83,15 @@ const shortLabel = (slug: string, fallback: string) => SHORT_CHECK_LABEL[slug] |
 const fullLabel = (slug: string, fallback: string) => FULL_CHECK_LABEL[slug] || fallback;
 
 const Picture = ({ image }: { image: FindingImage }) => {
-  const src = image.file ? provenance.imageUrl(image.file) : (image.url || "");
+  const rawUrl = image.url || "";
+  const src = image.file
+    ? provenance.imageUrl(image.file)
+    : rawUrl.startsWith("https://www.artic.edu/")
+      ? `/api/atlas/provenance/ext-image?url=${encodeURIComponent(rawUrl)}`
+      : rawUrl;
   if (!src) return null;
   return <figure className="pv-plate-mat pv-rev-picture">
-    <a href={src} target="_blank" rel="noreferrer" title="Inspect full-resolution plate"><img src={src} alt={image.caption} loading="lazy" /></a>
+    <a href={rawUrl || src} target="_blank" rel="noreferrer" title="Inspect full-resolution plate"><img src={src} alt={image.caption} loading="lazy" /></a>
     <figcaption>{[image.caption, image.source, image.rights].filter(Boolean).join(" · ")}</figcaption>
   </figure>;
 };
