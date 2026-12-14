@@ -98,7 +98,7 @@ class _FakeConn:
                 return _FakeResult([e for e in self.edges if e["src"] in srcs and e["edge_type"] == "linked_to_authority"])
             if "src = %s" in s and "edge_type = 'owned_by'" in s:
                 return _FakeResult([e for e in self.edges if e["src"] == params[0] and e["edge_type"] == "owned_by"])
-            if "dst = %s" in s and "count(DISTINCT src)" in s:
+            if "dst = %s" in s and "count(*) AS n" in s:
                 if "in_collection" in s:
                     vals = {e["src"] for e in self.edges if e["dst"] == params[0] and e["edge_type"] == "in_collection"}
                 elif "lot_in_sale" in s:
@@ -106,7 +106,7 @@ class _FakeConn:
                 else:
                     vals = {e["src"] for e in self.edges if e["dst"] == params[0] and e["edge_type"] == params[1] and e["src"].startswith("provrec:")}
                 return _FakeResult([{"n": len(vals)}])
-            if "dst = %s" in s and "SELECT DISTINCT src" in s:
+            if "dst = %s" in s and "SELECT src FROM" in s:
                 if "in_collection" in s:
                     vals = sorted({e["src"] for e in self.edges if e["dst"] == params[0] and e["edge_type"] == "in_collection"})
                     return _FakeResult([{"src": v} for v in vals])
@@ -118,7 +118,7 @@ class _FakeConn:
                     return _FakeResult([{"src": v} for v in vals])
                 vals = sorted({e["src"] for e in self.edges if e["dst"] == params[0] and e["edge_type"] == params[1] and e["src"].startswith("provrec:")})
                 return _FakeResult([{"src": v} for v in vals])
-            if "src = %s" in s and "count(DISTINCT dst)" in s:
+            if "src = %s" in s and "count(*) AS n" in s:
                 vals = {e["dst"] for e in self.edges if e["src"] == params[0] and e["edge_type"] == "actor_participates_in"}
                 return _FakeResult([{"n": len(vals)}])
             if "src = %s" in s and "conducted_by" in s:

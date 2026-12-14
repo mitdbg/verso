@@ -456,7 +456,7 @@ def _load_collections_snapshot(pool: Any) -> tuple[list[dict[str, Any]], dict[st
         # Indexed scan on edge_type='in_collection' (~48k edges) -> exact member count per collection
         cnt_rows = conn.execute(
             f"""
-            SELECT dst, count(DISTINCT src) AS n
+            SELECT dst, count(*) AS n
             FROM public.{etbl}
             WHERE deleted = FALSE AND edge_type = 'in_collection'
             GROUP BY dst
@@ -605,7 +605,7 @@ def get_collection_dossier(
 
         total_row = conn.execute(
             f"""
-            SELECT count(DISTINCT src) AS n FROM public.{etbl}
+            SELECT count(*) AS n FROM public.{etbl}
             WHERE deleted = FALSE AND dst = %s AND edge_type = 'in_collection'
             """,
             (nid,),
@@ -614,27 +614,27 @@ def get_collection_dossier(
 
         member_rows = conn.execute(
             f"""
-            SELECT DISTINCT src FROM public.{etbl}
+            SELECT src FROM public.{etbl}
             WHERE deleted = FALSE AND dst = %s AND edge_type = 'in_collection'
             ORDER BY src
             LIMIT %s OFFSET %s
             """,
             (nid, limit, offset),
         ).fetchall()
-        rids = [str(r["src"]).removeprefix("provrec:") for r in member_rows if str(r["src"]).startswith("provrec:")]
+        rids = list(dict.fromkeys(str(r["src"]).removeprefix("provrec:") for r in member_rows if str(r["src"]).startswith("provrec:")))
         rec_map = _enrich_records(conn, rids)
         records = [rec_map[r] for r in rids if r in rec_map]
 
         # Breakdown by source kind & artist across a sample of up to 400 member records
         sample_rows = conn.execute(
             f"""
-            SELECT DISTINCT src FROM public.{etbl}
+            SELECT src FROM public.{etbl}
             WHERE deleted = FALSE AND dst = %s AND edge_type = 'in_collection'
             LIMIT 400
             """,
             (nid,),
         ).fetchall()
-        sample_rids = [str(r["src"]).removeprefix("provrec:") for r in sample_rows if str(r["src"]).startswith("provrec:")]
+        sample_rids = list(dict.fromkeys(str(r["src"]).removeprefix("provrec:") for r in sample_rows if str(r["src"]).startswith("provrec:")))
         by_kind: dict[str, int] = {}
         top_artists: list[dict[str, Any]] = []
         if sample_rids:
@@ -878,7 +878,7 @@ def get_sale_dossier(
 
         total_row = conn.execute(
             f"""
-            SELECT count(DISTINCT src) AS n FROM public.{etbl}
+            SELECT count(*) AS n FROM public.{etbl}
             WHERE deleted = FALSE AND dst = %s AND edge_type = 'lot_in_sale'
             """,
             (nid,),
@@ -887,14 +887,14 @@ def get_sale_dossier(
 
         lot_rows = conn.execute(
             f"""
-            SELECT DISTINCT src FROM public.{etbl}
+            SELECT src FROM public.{etbl}
             WHERE deleted = FALSE AND dst = %s AND edge_type = 'lot_in_sale'
             ORDER BY src
             LIMIT %s OFFSET %s
             """,
             (nid, limit, offset),
         ).fetchall()
-        rids = [str(r["src"]).removeprefix("provrec:") for r in lot_rows if str(r["src"]).startswith("provrec:")]
+        rids = list(dict.fromkeys(str(r["src"]).removeprefix("provrec:") for r in lot_rows if str(r["src"]).startswith("provrec:")))
         rec_map = _enrich_records(conn, rids)
         lots = [rec_map[r] for r in rids if r in rec_map]
 
@@ -980,8 +980,9 @@ def get_entity_dossier(
         primary_edge = "attributed_to" if entity_type == "person" else "held_by"
         rec_cnt_row = conn.execute(
             f"""
-            SELECT count(DISTINCT src) AS n FROM public.{etbl}
-            WHERE deleted = FALSE AND dst = %s AND edge_type = %s AND src LIKE 'provrec:%%'
+            SELECT count(*) AS n FROM public.{etbl}
+            WHERE deleted = FALSE AND dst = %s AND edge_type = %s
+              AND src >= 'provrec:' AND src < 'provrec;'
             """,
             (nid, primary_edge),
         ).fetchone()
@@ -989,14 +990,15 @@ def get_entity_dossier(
 
         rec_rows = conn.execute(
             f"""
-            SELECT DISTINCT src FROM public.{etbl}
-            WHERE deleted = FALSE AND dst = %s AND edge_type = %s AND src LIKE 'provrec:%%'
+            SELECT src FROM public.{etbl}
+            WHERE deleted = FALSE AND dst = %s AND edge_type = %s
+              AND src >= 'provrec:' AND src < 'provrec;'
             ORDER BY src
             LIMIT %s OFFSET %s
             """,
             (nid, primary_edge, limit, offset),
         ).fetchall()
-        rids = [str(r["src"]).removeprefix("provrec:") for r in rec_rows]
+        rids = list(dict.fromkeys(str(r["src"]).removeprefix("provrec:") for r in rec_rows))
         rec_map = _enrich_records(conn, rids)
         records = [rec_map[r] for r in rids if r in rec_map]
 
@@ -1005,13 +1007,14 @@ def get_entity_dossier(
         if entity_type == "organization":
             urows = conn.execute(
                 f"""
-                SELECT DISTINCT src FROM public.{etbl}
-                WHERE deleted = FALSE AND dst = %s AND edge_type = 'held_by' AND src LIKE 'archival_unit:%%'
+                SELECT src FROM public.{etbl}
+                WHERE deleted = FALSE AND dst = %s AND edge_type = 'held_by'
+                  AND src >= 'archival_unit:' AND src < 'archival_unit;'
                 ORDER BY src LIMIT 40
                 """,
                 (nid,),
             ).fetchall()
-            unids = [str(r["src"]) for r in urows]
+            unids = list(dict.fromkeys(str(r["src"]) for r in urows))
             unodes = _fetch_nodes(conn, ntbl, unids)
             for unid in unids:
                 un = unodes.get(unid)
@@ -1117,7 +1120,7 @@ def get_entity_dossier(
         # Exact total event count
         ev_cnt_row = conn.execute(
             f"""
-            SELECT count(DISTINCT dst) AS n FROM public.{etbl}
+            SELECT count(*) AS n FROM public.{etbl}
             WHERE deleted = FALSE AND src = %s AND edge_type = 'actor_participates_in'
             """,
             (nid,),
