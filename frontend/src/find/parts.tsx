@@ -250,20 +250,24 @@ export function Empty({ title, text, actions }: { title: string; text: string; a
 export const Problem = ({ what, retry }: { what: string; retry: () => void }) => <p className="pv-problem" role="alert">Couldn’t load {what}. <button type="button" className="pv-link" onClick={retry}>Retry</button></p>;
 export const ListSkeleton = () => <div className="pv-skel-block pv-list-skel" aria-busy="true" aria-label="Loading"><i style={{ width: "30%" }} /><i style={{ width: "88%" }} /><i style={{ width: "80%" }} /><i style={{ width: "84%" }} /><i style={{ width: "60%" }} /></div>;
 
-export type ExploreView = "list" | "map" | "places" | "network";
+export type ExploreView = "list" | "map" | "places" | "collections" | "sales" | "network";
 
-/** Unified view switcher shared across Explore (List, Map, Places, Network). */
+/** Unified view switcher shared across Explore (List, Map, Places, Collections, Sales, Network). */
 export function ExploreSwitch({
   current,
   onList,
   onMap,
   onPlaces,
+  onCollections,
+  onSales,
   onNetwork,
 }: {
   current: ExploreView;
   onList?: () => void;
   onMap?: () => void;
   onPlaces?: () => void;
+  onCollections?: () => void;
+  onSales?: () => void;
   onNetwork?: () => void;
 }) {
   const item = (key: ExploreView, label: string, href: string, onClick?: () => void) =>
@@ -281,6 +285,8 @@ export function ExploreSwitch({
       {item("list", "List", "/provenance/find", onList)}
       {item("map", "Map", "/provenance/find?view=map", onMap)}
       {item("places", "Places", "/provenance/places", onPlaces)}
+      {item("collections", "Collections", "/provenance/collections", onCollections)}
+      {item("sales", "Sales", "/provenance/sales", onSales)}
       {item("network", "Network", "/provenance/network", onNetwork)}
     </div>
   );

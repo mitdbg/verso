@@ -55,6 +55,17 @@ SALE_META: dict[str, dict[str, Any]] = {
         "city": "Berlin",
         "place_id": "place:berlin",
     },
+    "graupe1935_05_27": {
+        "house": "Paul Graupe, Berlin",
+        "house_actor_id": "actor:heidelberg:paul-graupe",
+        "house_label": "Paul Graupe (Berlin)",
+        "liquidated_firms": [],
+        "duress": "unstated",
+        "date": "1935-05-27",
+        "year": 1935,
+        "city": "Berlin",
+        "place_id": "place:berlin",
+    },
     "lange1938_11_18": {
         "house": "Hans W. Lange, Berlin",
         "house_actor_id": "actor:heidelberg:hans-w-lange",
@@ -77,6 +88,28 @@ SALE_META: dict[str, dict[str, Any]] = {
         "city": "Berlin",
         "place_id": "place:berlin",
     },
+    "lange1940_12_03": {
+        "house": "Hans W. Lange, Berlin",
+        "house_actor_id": "actor:heidelberg:hans-w-lange",
+        "house_label": "Hans W. Lange (Berlin)",
+        "liquidated_firms": [],
+        "duress": "unstated",
+        "date": "1940-12-03",
+        "year": 1940,
+        "city": "Berlin",
+        "place_id": "place:berlin",
+    },
+    "lange1941_03_12": {
+        "house": "Hans W. Lange, Berlin",
+        "house_actor_id": "actor:heidelberg:hans-w-lange",
+        "house_label": "Hans W. Lange (Berlin)",
+        "liquidated_firms": [],
+        "duress": "unstated",
+        "date": "1941-03-12",
+        "year": 1941,
+        "city": "Berlin",
+        "place_id": "place:berlin",
+    },
     "lange1942_04_07": {
         "house": "Hans W. Lange, Berlin",
         "house_actor_id": "actor:heidelberg:hans-w-lange",
@@ -84,6 +117,17 @@ SALE_META: dict[str, dict[str, Any]] = {
         "liquidated_firms": [],
         "duress": "unstated",
         "date": "1942-04-07",
+        "year": 1942,
+        "city": "Berlin",
+        "place_id": "place:berlin",
+    },
+    "lange1942_05_12": {
+        "house": "Hans W. Lange, Berlin",
+        "house_actor_id": "actor:heidelberg:hans-w-lange",
+        "house_label": "Hans W. Lange (Berlin)",
+        "liquidated_firms": [],
+        "duress": "unstated",
+        "date": "1942-05-12",
         "year": 1942,
         "city": "Berlin",
         "place_id": "place:berlin",
@@ -107,6 +151,17 @@ SALE_META: dict[str, dict[str, Any]] = {
         "duress": "unstated",
         "date": "1940-11-26",
         "year": 1940,
+        "city": "Cologne",
+        "place_id": "place:cologne",
+    },
+    "lempertz1941_05_07": {
+        "house": "Math. Lempertz, Köln",
+        "house_actor_id": "actor:heidelberg:math-lempertz",
+        "house_label": "Kunsthaus Math. Lempertz (Köln)",
+        "liquidated_firms": [],
+        "duress": "unstated",
+        "date": "1941-05-07",
+        "year": 1941,
         "city": "Cologne",
         "place_id": "place:cologne",
     },
@@ -184,7 +239,7 @@ def load_lots(jsonl_path: Path) -> list[dict[str, Any]]:
         page_label = _clean(row.get("page_label") or row.get("page_idx"))
         img_url = _clean(row.get("image_url"))
         parsed = row.get("parsed") or {}
-        lots = parsed.get("lots") if isinstance(parsed, dict) else []
+        lots = row.get("lots") if isinstance(row.get("lots"), list) else (parsed.get("lots") if isinstance(parsed, dict) else [])
         if not isinstance(lots, list):
             continue
         meta = _infer_sale_meta(sale_id, sale_title)

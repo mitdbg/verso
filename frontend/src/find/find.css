@@ -3777,3 +3777,60 @@
   margin: 0 auto;
   padding: 20px 24px 36px;
 }
+
+/* Ontology Dossiers & Record Graph Connections */
+.pv-ont-dl {
+  margin-top: 0;
+}
+.pv-ont-inline {
+  line-height: 1.6;
+}
+.pv-ont-item {
+  display: inline;
+}
+.pv-ont-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--pv-line);
+  border-radius: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--pv-muted);
+  text-decoration: none;
+  vertical-align: baseline;
+}
+a.pv-ont-tag:hover {
+  color: var(--pv-ink);
+  border-color: var(--pv-muted);
+  text-decoration: none;
+}
+.pv-ont-rec-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pv-ont-thumb {
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 2px;
+  border: 1px solid var(--pv-line);
+  background: var(--pv-bg2);
+  flex-shrink: 0;
+}
+.pv-ont-list {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.75;
+  font-size: 14px;
+}
+.pv-col-num {
+  text-align: right;
+  white-space: nowrap;
+}
+.pv-ont-src-col {
+  min-width: 170px;
+  word-break: normal;
+  overflow-wrap: break-word;
+}

@@ -12,11 +12,14 @@ import { isNetworkPath, NETWORK_PATH } from "./networkModel";
 
 /** Find, shown as a map: the map of Art provenance. */
 export const MAP_VIEW = "/provenance/find?view=map";
-export const START_PATH = "/provenance", PLACES_PATH = "/provenance/places", SOURCES_PATH = "/provenance/sources", OCR_QUEUE_PATH = "/provenance/ocr-queue", FRAMEWORKS_PATH = "/provenance/frameworks";
+export const START_PATH = "/provenance", PLACES_PATH = "/provenance/places", COLLECTIONS_PATH = "/provenance/collections", SALES_PATH = "/provenance/sales", SOURCES_PATH = "/provenance/sources", OCR_QUEUE_PATH = "/provenance/ocr-queue", FRAMEWORKS_PATH = "/provenance/frameworks";
 export { NETWORK_PATH };
 const trim = (pathname: string) => pathname.replace(/\/+$/, "") || "/";
 export const placeUrl = (id: string) => `/provenance/place/${encodeURIComponent(id)}`;
 export const actorUrl = (id: string) => `/provenance/actor/${id.split("/").map(encodeURIComponent).join("/")}`;
+export const collectionUrl = (slug: string) => `/provenance/collection/${slug.split("/").map(encodeURIComponent).join("/")}`;
+export const saleUrl = (slug: string) => `/provenance/sale/${slug.split("/").map(encodeURIComponent).join("/")}`;
+export const entityUrl = (type: "person" | "organization", slug: string) => `/provenance/entity/${type}/${slug.split("/").map(encodeURIComponent).join("/")}`;
 export const briefUrl = (slug: string) => `/provenance/brief/${encodeURIComponent(slug)}`;
 /** The place a place address names, or "". */
 export function placeId(pathname: string): string {
@@ -37,6 +40,26 @@ export function briefSlug(pathname: string): string {
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
 
+/** The collection slug from `/provenance/collection/<slug>`, or "". */
+export function collectionId(pathname: string): string {
+  const m = /^\/provenance\/collection\/(.+?)\/?$/.exec(pathname);
+  if (!m) return "";
+  try { return decodeURIComponent(m[1]); } catch { return m[1]; }
+}
+/** The sale slug from `/provenance/sale/<slug>`, or "". */
+export function saleId(pathname: string): string {
+  const m = /^\/provenance\/sale\/(.+?)\/?$/.exec(pathname);
+  if (!m) return "";
+  try { return decodeURIComponent(m[1]); } catch { return m[1]; }
+}
+/** The entity type & slug from `/provenance/entity/<person|organization>/<slug>`, or null. */
+export function entityParams(pathname: string): { type: "person" | "organization"; id: string } | null {
+  const m = /^\/provenance\/entity\/(person|organization)\/(.+?)\/?$/.exec(pathname);
+  if (!m) return null;
+  const type = m[1] as "person" | "organization";
+  try { return { type, id: decodeURIComponent(m[2]) }; } catch { return { type, id: m[2] }; }
+}
+
 /** The work id from a legacy `/provenance/work/<id>` address, or "". */
 export function legacyWorkId(pathname: string): string {
   const m = /^\/provenance\/work\/(.+?)\/?$/.exec(pathname);
@@ -44,7 +67,7 @@ export function legacyWorkId(pathname: string): string {
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
 
-export type Page = "start" | "find" | "compare" | "file" | "review" | "ask" | "network" | "places" | "place" | "actor" | "brief" | "sources" | "ocr-queue" | "frameworks" | "map";
+export type Page = "start" | "find" | "compare" | "file" | "review" | "ask" | "network" | "places" | "place" | "collections" | "collection" | "sales" | "sale" | "entity" | "actor" | "brief" | "sources" | "ocr-queue" | "frameworks" | "map";
 /** Unified Verso router: every address opens in the single Verso workbench layout. */
 export function pageOf(pathname: string): Page {
   const p = trim(pathname);
@@ -57,6 +80,11 @@ export function pageOf(pathname: string): Page {
   if (isNetworkPath(p)) return "network";
   if (p === PLACES_PATH) return "places";
   if (placeId(p)) return "place";
+  if (p === COLLECTIONS_PATH) return "collections";
+  if (collectionId(p)) return "collection";
+  if (p === SALES_PATH) return "sales";
+  if (saleId(p)) return "sale";
+  if (entityParams(p)) return "entity";
   if (actorId(p)) return "actor";
   if (briefSlug(p)) return "brief";
   if (p === SOURCES_PATH) return "sources";

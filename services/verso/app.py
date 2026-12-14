@@ -39,6 +39,7 @@ from . import findings as PF
 from . import leads as LD
 from . import network as NET
 from . import ocr_review as OCR
+from . import ontology_views as ONT
 from . import placemap as PM
 from . import reader as RD
 from . import visual_search as VS
@@ -571,6 +572,84 @@ def create_app(
         dossier = ANET.query_actor_dossier_pg(pg_db.pool, actor_id, limit=limit)
         if dossier is None:
             raise HTTPException(404, f"Actor {actor_id!r} was not found.")
+        return dossier
+
+    @app.get("/api/atlas/provenance/graph-context/{record_id:path}")
+    def provenance_record_graph_context(record_id: str) -> dict[str, Any]:
+        if pg_db is None:
+            return ONT.get_record_graph_context(None, record_id)
+        return ONT.get_record_graph_context(pg_db.pool, record_id)
+
+    @app.get("/api/atlas/provenance/collections")
+    def provenance_collections_list(
+        q: str = Query("", max_length=200),
+        kind: str = Query("", max_length=60),
+        offset: int = Query(0, ge=0, le=100_000),
+        limit: int = Query(40, ge=1, le=100),
+    ) -> dict[str, Any]:
+        return ONT.list_collections(pg_db.pool if pg_db is not None else None, q=q, kind=kind, limit=limit, offset=offset)
+
+    @app.get("/api/atlas/provenance/collections/{collection_id:path}")
+    def provenance_collection_dossier(
+        collection_id: str,
+        offset: int = Query(0, ge=0, le=100_000),
+        limit: int = Query(50, ge=1, le=100),
+    ) -> dict[str, Any]:
+        if pg_db is None:
+            raise HTTPException(503, "Collection dossiers require the PostgreSQL serving backend.")
+        dossier = ONT.get_collection_dossier(pg_db.pool, collection_id, limit=limit, offset=offset)
+        if dossier is None:
+            raise HTTPException(404, f"Collection {collection_id!r} was not found.")
+        return dossier
+
+    @app.get("/api/atlas/provenance/sales")
+    def provenance_sales_list(
+        q: str = Query("", max_length=200),
+        city: str = Query("", max_length=120),
+        year_from: Optional[int] = Query(None, ge=1500, le=2030),
+        year_to: Optional[int] = Query(None, ge=1500, le=2030),
+        nazi_era: bool = Query(False),
+        offset: int = Query(0, ge=0, le=100_000),
+        limit: int = Query(40, ge=1, le=100),
+    ) -> dict[str, Any]:
+        return ONT.list_sales(
+            pg_db.pool if pg_db is not None else None,
+            q=q,
+            city=city,
+            year_from=year_from,
+            year_to=year_to,
+            nazi_era=nazi_era,
+            limit=limit,
+            offset=offset,
+        )
+
+    @app.get("/api/atlas/provenance/sales/{sale_id:path}")
+    def provenance_sale_dossier(
+        sale_id: str,
+        offset: int = Query(0, ge=0, le=100_000),
+        limit: int = Query(60, ge=1, le=100),
+    ) -> dict[str, Any]:
+        if pg_db is None:
+            raise HTTPException(503, "Sale dossiers require the PostgreSQL serving backend.")
+        dossier = ONT.get_sale_dossier(pg_db.pool, sale_id, limit=limit, offset=offset)
+        if dossier is None:
+            raise HTTPException(404, f"Auction sale {sale_id!r} was not found.")
+        return dossier
+
+    @app.get("/api/atlas/provenance/entities/{entity_type}/{entity_id:path}")
+    def provenance_entity_dossier(
+        entity_type: str,
+        entity_id: str,
+        offset: int = Query(0, ge=0, le=100_000),
+        limit: int = Query(50, ge=1, le=100),
+    ) -> dict[str, Any]:
+        if entity_type not in ("person", "organization"):
+            raise HTTPException(400, "Entity type must be 'person' or 'organization'.")
+        if pg_db is None:
+            raise HTTPException(503, "Entity dossiers require the PostgreSQL serving backend.")
+        dossier = ONT.get_entity_dossier(pg_db.pool, entity_type, entity_id, limit=limit, offset=offset)
+        if dossier is None:
+            raise HTTPException(404, f"{entity_type.title()} {entity_id!r} was not found.")
         return dossier
 
     @app.get("/api/atlas/provenance/frameworks")
@@ -1983,6 +2062,13 @@ def create_app(
                     out[cited]["part"] = extra_parts[cited]
                 elif term is not None and term not in WHOLE:
                     out[cited]["part"] = term
+        # Resolve ontology entity citations (collection:*, sale_event:*, person:*, org:*, archival_unit:*)
+        missing = [c for c in ids if c not in out]
+        if pg_db is not None and missing:
+            try:
+                out.update(ONT.resolve_ontology_citations_pg(pg_db.pool, missing))
+            except Exception:
+                pass
         # Resolve remaining actor/collector authority citations (e.g. actor:*, provrec:rkd_collector:2534)
         missing = [c for c in ids if c not in out]
         if pg_db is not None and missing:
@@ -2341,6 +2427,10 @@ def create_app(
         "/api/atlas/provenance/kb-stats",
         "/api/atlas/provenance/network",
         "/api/atlas/provenance/actors/",
+        "/api/atlas/provenance/collections",
+        "/api/atlas/provenance/sales",
+        "/api/atlas/provenance/entities/",
+        "/api/atlas/provenance/graph-context/",
         "/api/atlas/provenance/frameworks",
     )
 
@@ -2385,6 +2475,8 @@ def create_app(
                 if place_store is not None and getattr(place_store, "is_pg", False):
                     place_store.network(y0=1933, y1=1945, limit=80)  # type: ignore[attr-defined]
                 ANET.query_actor_network_pg(pg_db.pool, source="err_card", limit=60)
+                ONT.list_collections(pg_db.pool, limit=1)
+                ONT.list_sales(pg_db.pool, limit=1)
             except Exception:
                 pass
 
