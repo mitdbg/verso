@@ -384,92 +384,118 @@ def enrich_rijksmuseum(dsn: str, zip_path: Path, *, dry_run: bool = False) -> tu
 
 def sync_enriched_to_akmon(dsn: str, enriched_meta: list[tuple[str, str, str]]) -> None:
     """Emit Person + attributed_to + AAT classified_as facts for newly enriched records and publish."""
-    from datetime import datetime, timezone
     from okg.substrate.attributes import materialize_effective_attributes_for_generation
     from okg.substrate.graph_store import ChronosGraphStore
     from okg.substrate.library.sources.base import EdgeFact, NodeFact
     import materialize_ontology_graph as MOG
 
     cat_vid = MOG._active_catalog_version_id(dsn)
-    store = ChronosGraphStore(dsn, catalog_version_id=cat_vid)
+    store = ChronosGraphStore.connect(dsn, backend="interval", ensure_schema=True)
+    store._catalog_version_id = cat_vid
+    try:
+        nodes_by_id: dict[str, NodeFact] = {}
+        edges: list[EdgeFact] = []
+        for rid, artist, obj_type in enriched_meta:
+            rec_nid = f"provrec:{rid}"
+            if artist:
+                cname, qual = MOG._clean_artist_name(artist)
+                if cname:
+                    pnid = f"person:{MOG._slug(cname)}"
+                    if pnid not in nodes_by_id:
+                        nodes_by_id[pnid] = NodeFact(
+                            node_id=pnid,
+                            subtype="person",
+                            attrs={
+                                "person_id": pnid.removeprefix("person:"),
+                                "canonical_name": cname[:200],
+                                "birth_year": "",
+                                "death_year": "",
+                                "nationality": "",
+                                "aliases_json": "[]",
+                                "source_actor_id": "",
+                            },
+                            source_record_id={"person_id": pnid},
+                            source_revision={"v": "1"},
+                        )
+                    edges.append(
+                        EdgeFact(
+                            src=rec_nid,
+                            dst=pnid,
+                            edge_type="attributed_to",
+                            attrs={"qualifier": qual, "basis": "thin_stub_enrichment"},
+                            source_record_id={"attr": f"{rid}->{pnid}"},
+                            source_revision={"v": "1"},
+                        )
+                    )
+            if obj_type:
+                aat = MOG._classify_aat(obj_type)
+                if aat and any(c[0] == aat for c in MOG.AAT_CONCEPTS):
+                    edges.append(
+                        EdgeFact(
+                            src=rec_nid,
+                            dst=f"authority:aat:{aat}",
+                            edge_type="classified_as",
+                            attrs={"basis": "thin_stub_enrichment"},
+                            source_record_id={"aat": f"{rid}->aat:{aat}"},
+                            source_revision={"v": "1"},
+                        )
+                    )
 
-    nodes_by_id: dict[str, NodeFact] = {}
-    edges: list[EdgeFact] = []
-    for rid, artist, obj_type in enriched_meta:
-        rec_nid = f"provrec:{rid}"
-        if artist:
-            cname, qual = MOG._clean_artist_name(artist)
-            if cname:
-                pnid = f"person:{MOG._slug(cname)}"
-                if pnid not in nodes_by_id:
-                    nodes_by_id[pnid] = NodeFact(
-                        node_id=pnid,
-                        subtype="person",
-                        attrs={
-                            "person_id": pnid.removeprefix("person:"),
-                            "canonical_name": cname[:200],
-                            "birth_year": "",
-                            "death_year": "",
-                            "nationality": "",
-                            "aliases_json": "[]",
-                            "source_actor_id": "",
-                        },
-                        source_record_id={"person_id": pnid},
-                        source_revision={"v": "1"},
-                    )
-                edges.append(
-                    EdgeFact(
-                        src=rec_nid,
-                        dst=pnid,
-                        edge_type="attributed_to",
-                        attrs={"qualifier": qual, "basis": "thin_stub_enrichment"},
-                        source_record_id={"attr": f"{rid}->{pnid}"},
-                        source_revision={"v": "1"},
-                    )
+        facts: list[NodeFact | EdgeFact] = [*nodes_by_id.values(), *edges]
+        if not facts:
+            print("[akmon] No new ontology facts to write.", flush=True)
+            return
+        print(f"[akmon] Writing {len(nodes_by_id):,} Person nodes + {len(edges):,} edges...", flush=True)
+        MOG._apply_facts(store, facts, source="thin_stub_enrichment", label="museum_enrichment")
+
+        gen_id = store.checkpoint_generation(
+            deployment_name="provenance",
+            branch="default",
+            catalog_version_id=cat_vid,
+            status="published",
+            metadata={"source": "thin_stub_enrichment", "persons": len(nodes_by_id), "edges": len(edges)},
+        )
+        with psycopg.connect(dsn) as conn:
+            materialize_effective_attributes_for_generation(conn, generation_id=gen_id)
+            ntbl, etbl = MOG._chronos_tables(conn)
+            n_nodes = int(conn.execute(f"SELECT count(*) FROM public.{ntbl} WHERE NOT deleted").fetchone()[0])
+            n_edges = int(conn.execute(f"SELECT count(*) FROM public.{etbl} WHERE NOT deleted").fetchone()[0])
+            for k, v in (
+                ("akmon_store", "chronos"),
+                ("akmon_generation_id", str(gen_id)),
+                ("akmon_nodes", str(n_nodes)),
+                ("akmon_edges", str(n_edges)),
+            ):
+                conn.execute(
+                    "INSERT INTO verso_serve.meta (key, value) VALUES (%s, %s) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+                    (k, v),
                 )
-        if obj_type:
-            aat = MOG._classify_aat(obj_type)
-            if aat and any(c[0] == aat for c in MOG.AAT_CONCEPTS):
-                edges.append(
-                    EdgeFact(
-                        src=rec_nid,
-                        dst=f"authority:aat:{aat}",
-                        edge_type="classified_as",
-                        attrs={"basis": "thin_stub_enrichment"},
-                        source_record_id={"aat": f"{rid}->aat:{aat}"},
-                        source_revision={"v": "1"},
-                    )
-                )
+            conn.commit()
+        print(f"[akmon] Published generation {gen_id}: {n_nodes:,} nodes, {n_edges:,} edges", flush=True)
+    finally:
+        store.close()
 
-    facts: list[NodeFact | EdgeFact] = [*nodes_by_id.values(), *edges]
-    if not facts:
-        print("[akmon] No new ontology facts to write.", flush=True)
-        return
-    print(f"[akmon] Writing {len(nodes_by_id):,} Person nodes + {len(edges):,} edges...", flush=True)
-    MOG._apply_facts(store, facts, source="thin_stub_enrichment", label="museum_enrichment")
 
-    # Publish generation + update verso_serve.meta counts
-    gen = store.publish_generation(
-        branch="default",
-        notes=f"Enriched Rijksmuseum LIDO + Pinakothek Munich stubs (+{len(edges):,} attributed_to/AAT edges)",
-    )
-    gen_id = str(getattr(gen, "generation_id", gen))
-    materialize_effective_attributes_for_generation(dsn, gen_id)
+def load_enriched_meta_from_db(dsn: str) -> list[tuple[str, str, str]]:
+    """Read enriched artist + Object type directly from verso_serve.records for Akmon sync."""
+    out: list[tuple[str, str, str]] = []
     with psycopg.connect(dsn) as conn:
-        ntbl, etbl = MOG._chronos_tables(conn)
-        n_nodes = int(conn.execute(f"SELECT count(DISTINCT node_id) FROM public.{ntbl} WHERE NOT deleted").fetchone()[0])
-        n_edges = int(conn.execute(f"SELECT count(*) FROM public.{etbl} WHERE NOT deleted").fetchone()[0])
-        for k, v in (
-            ("akmon_generation_id", gen_id),
-            ("akmon_nodes", str(n_nodes)),
-            ("akmon_edges", str(n_edges)),
-        ):
-            conn.execute(
-                "INSERT INTO verso_serve.meta (key, value) VALUES (%s, %s) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-                (k, v),
-            )
-        conn.commit()
-    print(f"[akmon] Published generation {gen_id}: {n_nodes:,} nodes, {n_edges:,} edges", flush=True)
+        for rid, artist, flds in conn.execute(
+            """
+            SELECT id, artist, body->'fields'
+            FROM verso_serve.records
+            WHERE kind IN ('pinakothek_bstgs', 'rijksmuseum_lido')
+              AND coalesce(artist, '') <> ''
+            """
+        ).fetchall():
+            obj_type = ""
+            for f in (flds or []):
+                if isinstance(f, dict) and f.get("label") == "Object type":
+                    obj_type = str(f.get("value") or "")
+                    break
+            out.append((str(rid), str(artist or ""), obj_type))
+    print(f"[db-sync] Loaded {len(out):,} enriched museum records from Postgres", flush=True)
+    return out
 
 
 def main() -> None:
@@ -480,10 +506,17 @@ def main() -> None:
     p.add_argument("--skip-pinakothek", action="store_true")
     p.add_argument("--skip-rijks", action="store_true")
     p.add_argument("--sync-akmon", action="store_true")
+    p.add_argument("--sync-akmon-from-db", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     args = p.parse_args()
     if not args.dsn:
         raise SystemExit("Provide --dsn or VERSO_PG_DSN")
+
+    if args.sync_akmon_from_db:
+        meta = load_enriched_meta_from_db(args.dsn)
+        if not args.dry_run and meta:
+            sync_enriched_to_akmon(args.dsn, meta)
+        return
 
     all_meta: list[tuple[str, str, str]] = []
     if not args.skip_pinakothek:
