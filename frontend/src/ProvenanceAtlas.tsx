@@ -13,13 +13,16 @@ import { ReviewPage } from "./find/ReviewPage";
 import { AskPage } from "./find/AskPage";
 import { NetworkPage } from "./find/NetworkPage";
 import { ActorPage } from "./find/ActorPage";
+import { CollectionPage, CollectionsPage } from "./find/CollectionsPage";
+import { SalePage, SalesPage } from "./find/SalesPage";
+import { EntityPage } from "./find/EntityPage";
 import { BriefPage } from "./find/BriefPage";
 import { FrameworksPage } from "./find/FrameworksPage";
 import { AuthModal } from "./find/AuthModal";
 import { CaseDrawer } from "./find/CaseDrawer";
 import { fileId } from "./find/recordModel";
 import { PlacePage as PvPlacePage, PlacesPage as PvPlacesPage, SourcesPage as PvSourcesPage, StartPage as PvStartPage } from "./find/Pages";
-import { actorId, briefSlug, legacyWorkId, MAP_VIEW, pageOf, placeId } from "./find/placesModel";
+import { actorId, briefSlug, collectionId, entityParams, legacyWorkId, MAP_VIEW, pageOf, placeId, saleId } from "./find/placesModel";
 import { installLinkInterceptor, NAV_EVENT, navigateTo } from "./find/router";
 
 export function ProvenanceAtlas() {
@@ -49,6 +52,9 @@ export function ProvenanceAtlas() {
   const file = fileId(loc.path) || legacyWorkId(loc.path);
   const place = placeId(loc.path);
   const actor = actorId(loc.path);
+  const collection = collectionId(loc.path);
+  const sale = saleId(loc.path);
+  const entity = entityParams(loc.path);
   const brief = briefSlug(loc.path);
 
   let view;
@@ -79,6 +85,21 @@ export function ProvenanceAtlas() {
       break;
     case "place":
       view = <PvPlacePage key={place} id={place} />;
+      break;
+    case "collections":
+      view = <CollectionsPage key="collections" />;
+      break;
+    case "collection":
+      view = <CollectionPage key={collection} slug={collection} />;
+      break;
+    case "sales":
+      view = <SalesPage key="sales" />;
+      break;
+    case "sale":
+      view = <SalePage key={sale} slug={sale} />;
+      break;
+    case "entity":
+      view = entity ? <EntityPage key={`${entity.type}:${entity.id}`} type={entity.type} slug={entity.id} /> : <PvStartPage key="start" />;
       break;
     case "actor":
       view = <ActorPage key={actor} id={actor} />;

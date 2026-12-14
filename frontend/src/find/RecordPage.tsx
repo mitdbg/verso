@@ -14,6 +14,7 @@ import {
   ocrExportHref,
   works,
   type FileRecord,
+  type GraphContextAnswer,
   type LeadsAnswer,
   type OcrReviewEntry,
   type ProvConfig,
@@ -26,7 +27,7 @@ import { citeText, compareIds, dedupePlaceLines, fileUrl, identLabel, parseProve
 import { PvHeader } from "./PvHeader";
 import { VisualSearchModal, type VisualSearchSeedRecord } from "./VisualSearchModal";
 import { pinToCase, removeFromCase, useCaseStore } from "./caseStore";
-import { MAP_VIEW, OCR_QUEUE_PATH } from "./placesModel";
+import { collectionUrl, entityUrl, FRAMEWORKS_PATH, MAP_VIEW, OCR_QUEUE_PATH, saleUrl } from "./placesModel";
 import "./find.css";
 
 const DossierMiniMap = lazy(() => import("./DossierMiniMap"));
@@ -562,6 +563,8 @@ function RecordReaderDetail({
 function File({ w }: { w: WorkAnswer }) {
   const sources = useLoad<ProvConfig>("prov-config", s => works.config(s)).data?.sources;
   const leadsLoad = useLoad<LeadsAnswer>(`leads|${w.id}`, s => works.leads(w.id, 12, s));
+  const graphLoad = useLoad<GraphContextAnswer>(`graph-ctx|${w.id}`, s => works.graphContext(w.id, s));
+  const graphCtx = graphLoad.data;
   const { items: caseItems } = useCaseStore();
 
   // Prefer the record matching the requested URL id as focal record!
@@ -920,6 +923,142 @@ function File({ w }: { w: WorkAnswer }) {
                     )}
                   </div>
                 </div>
+              </section>
+            )}
+
+            {graphCtx && graphCtx.available && graphCtx.total_connections > 0 && (
+              <section className="pv-dossier-sec">
+                <h2>
+                  Graph Connections
+                  <span className="pv-h2n">{fmt(graphCtx.total_connections)} canonical links</span>
+                </h2>
+                <dl className="pv-tomb-dl pv-ont-dl">
+                  {graphCtx.artists.length > 0 && (
+                    <div className="pv-tomb-row">
+                      <dt>Attributed to</dt>
+                      <dd className="pv-ont-inline">
+                        {graphCtx.artists.map((a, i) => (
+                          <span key={a.id} className="pv-ont-item">
+                            {i > 0 ? " · " : ""}
+                            {a.qualifier && a.qualifier !== "by" ? <span className="pv-quiet">{a.qualifier} </span> : null}
+                            <a className="pv-strong" href={entityUrl("person", a.slug)}>{a.name}</a>
+                            {a.authorities.map(auth => (
+                              <a
+                                key={`${auth.scheme}:${auth.external_id}`}
+                                className="pv-ont-tag"
+                                href={auth.uri || undefined}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                              >
+                                {auth.scheme.toUpperCase()} {auth.external_id}
+                              </a>
+                            ))}
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  )}
+                  {graphCtx.holding_orgs.length > 0 && (
+                    <div className="pv-tomb-row">
+                      <dt>Held by</dt>
+                      <dd className="pv-ont-inline">
+                        {graphCtx.holding_orgs.map((o, i) => (
+                          <span key={o.id} className="pv-ont-item">
+                            {i > 0 ? " · " : ""}
+                            <a className="pv-strong" href={entityUrl("organization", o.slug)}>{o.name}</a>
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  )}
+                  {graphCtx.collections.length > 0 && (
+                    <div className="pv-tomb-row">
+                      <dt>Collections</dt>
+                      <dd className="pv-ont-inline">
+                        {graphCtx.collections.map((c, i) => (
+                          <span key={c.id} className="pv-ont-item">
+                            {i > 0 ? " · " : ""}
+                            <a className="pv-strong" href={collectionUrl(c.slug)}>{c.name}</a>
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  )}
+                  {graphCtx.sales.length > 0 && (
+                    <div className="pv-tomb-row">
+                      <dt>Auction sale</dt>
+                      <dd>
+                        {graphCtx.sales.map(s => (
+                          <span key={s.id} className="pv-tomb-val">
+                            <a className="pv-strong" href={saleUrl(s.slug)}>{s.title}</a>
+                            <small>{[s.auction_house, s.city, s.date].filter(Boolean).join(" · ")}</small>
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  )}
+                  {graphCtx.archival_units.length > 0 && (
+                    <div className="pv-tomb-row">
+                      <dt>Archival unit</dt>
+                      <dd>
+                        {graphCtx.archival_units.map(u => (
+                          <span key={u.id} className="pv-tomb-val">
+                            {u.title}
+                            <small>{u.unit_kind.replace(/_/g, " ")}</small>
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  )}
+                  {graphCtx.classifications.length > 0 && (
+                    <div className="pv-tomb-row">
+                      <dt>Object type</dt>
+                      <dd className="pv-ont-inline">
+                        {graphCtx.classifications.map((cl, i) => (
+                          <span key={cl.id} className="pv-ont-item">
+                            {i > 0 ? " · " : ""}
+                            {cl.uri ? (
+                              <a className="pv-link pv-link-flush" href={cl.uri} target="_blank" rel="noreferrer noopener">
+                                {cl.label}
+                              </a>
+                            ) : (
+                              cl.label
+                            )}
+                            {cl.code && <span className="pv-ont-tag">AAT {cl.code}</span>}
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  )}
+                  {graphCtx.legal_frameworks.length > 0 && (
+                    <div className="pv-tomb-row">
+                      <dt>Cited framework</dt>
+                      <dd>
+                        {graphCtx.legal_frameworks.map(fw => (
+                          <span key={fw.id} className="pv-tomb-val">
+                            <a className="pv-strong" href={FRAMEWORKS_PATH}>{fw.title}</a>
+                            {fw.jurisdiction && <small>{fw.jurisdiction}</small>}
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  )}
+                  {graphCtx.exact_links.length > 0 && (
+                    <div className="pv-tomb-row">
+                      <dt>Exact record links</dt>
+                      <dd>
+                        {graphCtx.exact_links.slice(0, 6).map(link => (
+                          <span key={`${link.record_id}:${link.edge_type}`} className="pv-tomb-val">
+                            <a className="pv-strong" href={fileUrl(link.record_id)}>{link.title}</a>
+                            <small>
+                              {[link.label, link.identifier_value, link.source_name].filter(Boolean).join(" · ")}
+                            </small>
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
               </section>
             )}
 

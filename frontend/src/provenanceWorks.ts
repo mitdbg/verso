@@ -355,6 +355,120 @@ export const differsChoice = (r: { differ: string; differs: string }): string =>
 export const differsKeys = (choice: string): { differ: string; differs: string } =>
   choice === "any" ? { differ: "1", differs: "" } : { differ: "", differs: choice };
 
+export interface OntologyRecordSummary {
+  id: string;
+  kind: string;
+  title: string;
+  artist: string;
+  source_name: string;
+  ref: string;
+  picture_file: string;
+  picture_url: string;
+}
+export interface GraphContextAnswer {
+  record_id: string;
+  available: boolean;
+  artists: { id: string; slug: string; name: string; qualifier: string; authorities: { scheme: string; external_id: string; uri: string }[] }[];
+  holding_orgs: { id: string; slug: string; name: string; org_kind: string }[];
+  collections: { id: string; slug: string; name: string; kind: string }[];
+  sales: { id: string; slug: string; title: string; auction_house: string; date: string; city: string }[];
+  archival_units: { id: string; slug: string; title: string; unit_kind: string }[];
+  classifications: { id: string; code: string; label: string; uri: string }[];
+  legal_frameworks: { id: string; doc_id: string; title: string; jurisdiction: string }[];
+  exact_links: { record_id: string; title: string; artist: string; kind: string; source_name: string; edge_type: string; label: string; identifier_value: string }[];
+  total_connections: number;
+}
+export interface CollectionListItem {
+  id: string;
+  slug: string;
+  name: string;
+  kind: string;
+  err_code: string;
+  record_count: number;
+  owner: { id: string; type: "person" | "organization"; slug: string; name: string } | null;
+}
+export interface CollectionsListAnswer {
+  total: number;
+  all_total?: number;
+  offset: number;
+  limit: number;
+  kinds: Record<string, number>;
+  items: CollectionListItem[];
+}
+export interface CollectionDossierAnswer {
+  collection: { id: string; slug: string; name: string; kind: string; err_code: string; note: string; disclaimer: string };
+  owners: { id: string; type: "person" | "organization"; slug: string; name: string }[];
+  stats: { records: number; by_kind: Record<string, number>; sample_capped: boolean };
+  top_artists: { name: string; count: number }[];
+  records: { total: number; offset: number; limit: number; items: OntologyRecordSummary[] };
+}
+export interface SaleListItem {
+  id: string;
+  slug: string;
+  title: string;
+  catalog_number: string;
+  sale_code: string;
+  sale_date: string;
+  year: number | null;
+  auction_house: string;
+  city: string;
+  country: string;
+  source_name: string;
+  lot_count: number;
+}
+export interface SalesListAnswer {
+  total: number;
+  all_total: number;
+  nazi_era_total: number;
+  offset: number;
+  limit: number;
+  top_cities: { name: string; count: number }[];
+  top_houses: { name: string; count: number }[];
+  items: SaleListItem[];
+}
+export interface SaleDossierAnswer {
+  sale: {
+    id: string;
+    slug: string;
+    title: string;
+    catalog_number: string;
+    sale_code: string;
+    sale_date: string;
+    year: number | null;
+    auction_house: string;
+    city: string;
+    country: string;
+    source_name: string;
+    catalogue_record_id: string;
+    disclaimer: string;
+  };
+  auction_house_org: { id: string; slug: string; name: string } | null;
+  place: { id: string; name: string; country: string } | null;
+  lots: { total: number; offset: number; limit: number; items: OntologyRecordSummary[] };
+}
+export interface EntityDossierAnswer {
+  entity: {
+    id: string;
+    type: "person" | "organization";
+    slug: string;
+    name: string;
+    org_kind: string;
+    source_actor_id: string;
+    disclaimer: string;
+  };
+  authorities: { id: string; scheme: string; external_id: string; label: string; uri: string }[];
+  places: { id: string; name: string; country: string }[];
+  associates: { id: string; type: "person" | "organization"; slug: string; name: string }[];
+  collections: { id: string; slug: string; name: string; kind: string }[];
+  sales: { id: string; slug: string; title: string; sale_date: string; city: string }[];
+  archival_units: { id: string; slug: string; title: string; unit_kind: string }[];
+  events: {
+    total: number;
+    items: { id: string; record_id: string; event_kind: string; role: string; date_words: string; duress: string; excerpt: string; source_family: string }[];
+  };
+  records: { role: "attributed" | "held"; total: number; offset: number; limit: number; items: OntologyRecordSummary[] };
+}
+
 export const works = {
   filter: (f: WorksQuery, opts: { sort: string; desc: boolean; offset: number; limit: number }, signal?: AbortSignal) => fetchJson<FilterAnswer>(`/api/atlas/provenance/works/filter?${filterQs(f)}&${qs(opts)}`, signal),
   view: (f: WorksQuery, box: number[] | null, signal?: AbortSignal) => fetchJson<ViewAnswer>(`/api/atlas/provenance/works/view?${filterQs(f)}${box ? `&box=${box.join(",")}` : ""}`, signal),
@@ -371,6 +485,18 @@ export const works = {
     fetchJson<ActorNetworkAnswer>(`/api/atlas/provenance/network/actors?${qs(opts)}`, signal),
   actor: (id: string, limit = 100, signal?: AbortSignal) =>
     fetchJson<ActorDossierAnswer>(`/api/atlas/provenance/actors/${id.split("/").map(encodeURIComponent).join("/")}?limit=${limit}`, signal),
+  graphContext: (recordId: string, signal?: AbortSignal) =>
+    fetchJson<GraphContextAnswer>(`/api/atlas/provenance/graph-context/${recordId.split("/").map(encodeURIComponent).join("/")}`, signal),
+  collections: (opts: { q?: string; kind?: string; offset?: number; limit?: number } = {}, signal?: AbortSignal) =>
+    fetchJson<CollectionsListAnswer>(`/api/atlas/provenance/collections?${qs(opts)}`, signal),
+  collection: (slug: string, opts: { offset?: number; limit?: number } = {}, signal?: AbortSignal) =>
+    fetchJson<CollectionDossierAnswer>(`/api/atlas/provenance/collections/${slug.split("/").map(encodeURIComponent).join("/")}?${qs(opts)}`, signal),
+  sales: (opts: { q?: string; city?: string; year_from?: number; year_to?: number; nazi_era?: boolean; offset?: number; limit?: number } = {}, signal?: AbortSignal) =>
+    fetchJson<SalesListAnswer>(`/api/atlas/provenance/sales?${qs(opts)}`, signal),
+  sale: (slug: string, opts: { offset?: number; limit?: number } = {}, signal?: AbortSignal) =>
+    fetchJson<SaleDossierAnswer>(`/api/atlas/provenance/sales/${slug.split("/").map(encodeURIComponent).join("/")}?${qs(opts)}`, signal),
+  entity: (type: "person" | "organization", slug: string, opts: { offset?: number; limit?: number } = {}, signal?: AbortSignal) =>
+    fetchJson<EntityDossierAnswer>(`/api/atlas/provenance/entities/${type}/${slug.split("/").map(encodeURIComponent).join("/")}?${qs(opts)}`, signal),
   visualSearchByRecord: (recordId: string, limit = 18, signal?: AbortSignal) =>
     fetchJson<VisualSearchAnswer>(`/api/atlas/provenance/visual-search/by-record/${recordId.split("/").map(encodeURIComponent).join("/")}?limit=${limit}&verify=true`, signal),
   frameworks: (opts: { q?: string; jurisdiction?: string } = {}, signal?: AbortSignal) =>
