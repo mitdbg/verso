@@ -43,7 +43,7 @@ function thumbOf(r: OntologyRecordSummary): string {
 
 export function EntityPage({ type, slug }: { type: "person" | "organization"; slug: string }) {
   const [page, setPage] = useState(1);
-  const [tab, setTab] = useState<"records" | "events" | "structure">("records");
+  const [tab, setTab] = useState<"records" | "events" | "structure" | null>(null);
   const limit = 50;
   const offset = (page - 1) * limit;
 
@@ -52,6 +52,11 @@ export function EntityPage({ type, slug }: { type: "person" | "organization"; sl
     s => works.entity(type, slug, { offset, limit }, s),
   );
   const data = load.data;
+
+  useEffect(() => {
+    setTab(null);
+    setPage(1);
+  }, [type, slug]);
 
   useEffect(() => {
     document.title = data ? `${data.entity.name} · Verso` : `${type === "person" ? "Person" : "Organization"} · Verso`;
@@ -66,6 +71,8 @@ export function EntityPage({ type, slug }: { type: "person" | "organization"; sl
   const from = total ? offset + 1 : 0;
   const to = Math.min(offset + limit, total);
   const structureCount = (data?.collections.length ?? 0) + (data?.sales.length ?? 0) + (data?.archival_units.length ?? 0) + (data?.associates.length ?? 0);
+  const activeTab: "records" | "events" | "structure" =
+    tab ?? (data && data.records.total === 0 ? (structureCount > 0 ? "structure" : data.events.total > 0 ? "events" : "records") : "records");
 
   return (
     <div className="pv">
@@ -175,8 +182,8 @@ export function EntityPage({ type, slug }: { type: "person" | "organization"; sl
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={tab === "records"}
-                  className={`pv-filter-tab${tab === "records" ? " is-on" : ""}`}
+                  aria-selected={activeTab === "records"}
+                  className={`pv-filter-tab${activeTab === "records" ? " is-on" : ""}`}
                   onClick={() => setTab("records")}
                 >
                   <span>{data.records.role === "attributed" ? "Attributed Records" : "Held Records"}</span>
@@ -186,8 +193,8 @@ export function EntityPage({ type, slug }: { type: "person" | "organization"; sl
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={tab === "events"}
-                    className={`pv-filter-tab${tab === "events" ? " is-on" : ""}`}
+                    aria-selected={activeTab === "events"}
+                    className={`pv-filter-tab${activeTab === "events" ? " is-on" : ""}`}
                     onClick={() => setTab("events")}
                   >
                     <span>Event Claims</span>
@@ -198,8 +205,8 @@ export function EntityPage({ type, slug }: { type: "person" | "organization"; sl
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={tab === "structure"}
-                    className={`pv-filter-tab${tab === "structure" ? " is-on" : ""}`}
+                    aria-selected={activeTab === "structure"}
+                    className={`pv-filter-tab${activeTab === "structure" ? " is-on" : ""}`}
                     onClick={() => setTab("structure")}
                   >
                     <span>Collections, Sales &amp; Links</span>
@@ -208,7 +215,7 @@ export function EntityPage({ type, slug }: { type: "person" | "organization"; sl
                 )}
               </nav>
 
-              {tab === "records" && (
+              {activeTab === "records" && (
                 <section className="pv-dossier-sec">
                   {data.records.items.length === 0 ? (
                     <Empty
@@ -238,7 +245,15 @@ export function EntityPage({ type, slug }: { type: "person" | "organization"; sl
                                 <tr key={r.id}>
                                   <td>
                                     <div className="pv-ont-rec-cell">
-                                      {thumb && <img className="pv-ont-thumb" src={thumb} alt="" loading="lazy" />}
+                                      {thumb && (
+                                        <img
+                                          className="pv-ont-thumb"
+                                          src={thumb}
+                                          alt=""
+                                          loading="lazy"
+                                          onError={e => { e.currentTarget.style.display = "none"; }}
+                                        />
+                                      )}
                                       <div>
                                         <a className="pv-strong" href={fileUrl(r.id)}>{r.title}</a>
                                         <small className="pv-mono-id">{r.ref || r.id}</small>
@@ -246,7 +261,7 @@ export function EntityPage({ type, slug }: { type: "person" | "organization"; sl
                                     </div>
                                   </td>
                                   {type === "organization" && <td>{r.artist || <span className="pv-none">—</span>}</td>}
-                                  <td className="pv-quiet">{r.source_name || r.kind.replace(/_/g, " ")}</td>
+                                  <td className="pv-quiet pv-ont-src-col">{r.source_name || r.kind.replace(/_/g, " ")}</td>
                                 </tr>
                               );
                             })}
@@ -265,7 +280,7 @@ export function EntityPage({ type, slug }: { type: "person" | "organization"; sl
                 </section>
               )}
 
-              {tab === "events" && (
+              {activeTab === "events" && (
                 <section className="pv-dossier-sec">
                   <div className="pv-scroll">
                     <table className="pv-plain">
@@ -305,7 +320,7 @@ export function EntityPage({ type, slug }: { type: "person" | "organization"; sl
                 </section>
               )}
 
-              {tab === "structure" && (
+              {activeTab === "structure" && (
                 <div className="pv-dossier-panel">
                   {data.collections.length > 0 && (
                     <section className="pv-dossier-sec">

@@ -325,7 +325,15 @@ export function CollectionPage({ slug }: { slug: string }) {
                               <tr key={r.id}>
                                 <td>
                                   <div className="pv-ont-rec-cell">
-                                    {thumb && <img className="pv-ont-thumb" src={thumb} alt="" loading="lazy" />}
+                                    {thumb && (
+                                      <img
+                                        className="pv-ont-thumb"
+                                        src={thumb}
+                                        alt=""
+                                        loading="lazy"
+                                        onError={e => { e.currentTarget.style.display = "none"; }}
+                                      />
+                                    )}
                                     <div>
                                       <a className="pv-strong" href={fileUrl(r.id)}>{r.title}</a>
                                       <small className="pv-mono-id">{r.ref || r.id}</small>
@@ -333,7 +341,7 @@ export function CollectionPage({ slug }: { slug: string }) {
                                   </div>
                                 </td>
                                 <td>{r.artist || <span className="pv-none">—</span>}</td>
-                                <td className="pv-quiet">{r.source_name || r.kind.replace(/_/g, " ")}</td>
+                                <td className="pv-quiet pv-ont-src-col">{r.source_name || r.kind.replace(/_/g, " ")}</td>
                               </tr>
                             );
                           })}

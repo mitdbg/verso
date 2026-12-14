@@ -3829,3 +3829,8 @@ a.pv-ont-tag:hover {
   text-align: right;
   white-space: nowrap;
 }
+.pv-ont-src-col {
+  min-width: 170px;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
