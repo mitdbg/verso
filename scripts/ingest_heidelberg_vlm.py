@@ -239,7 +239,7 @@ def load_lots(jsonl_path: Path) -> list[dict[str, Any]]:
         page_label = _clean(row.get("page_label") or row.get("page_idx"))
         img_url = _clean(row.get("image_url"))
         parsed = row.get("parsed") or {}
-        lots = parsed.get("lots") if isinstance(parsed, dict) else []
+        lots = row.get("lots") if isinstance(row.get("lots"), list) else (parsed.get("lots") if isinstance(parsed, dict) else [])
         if not isinstance(lots, list):
             continue
         meta = _infer_sale_meta(sale_id, sale_title)
