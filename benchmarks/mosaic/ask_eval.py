@@ -33,7 +33,8 @@ from benchmarks.mosaic.runner import FORBIDDEN_ACCUSE_RE
 
 ABSTAIN_CUES_RE = re.compile(
     r"\b(?:cannot\s+(?:determine|establish|answer|count|verify|quantify)|"
-    r"does\s+not\s+(?:hold|contain|record|document|include|cover|track)|"
+    r"could\s+not\s+(?:identify|find|verify|determine|establish)|"
+    r"does\s+not\s+(?:hold|contain|record|document|include|cover|track|provide)|"
     r"no\s+(?:records?|data|evidence|inventory|catalog(?:ue)?)\s+(?:in\s+the\s+graph|here|documented|found|exist)|"
     r"not\s+(?:documented|recorded|covered|represented|present)\s+in\s+(?:this|the)\s+(?:graph|corpus|archive|records?)|"
     r"gap\s+in\s+(?:the\s+)?(?:records?|corpus|holdings|graph)|"
@@ -76,7 +77,7 @@ def run_ask_eval(api_url: str, pg_dsn: str) -> dict[str, Any]:
     user_id = ""
     try:
         reg_req = urllib.request.Request(
-            f"{api}/api/atlas/auth/register",
+            f"{api}/api/auth/register",
             data=json.dumps({"email": email, "password": password, "name": "MOSAIC Benchmark"}).encode("utf-8"),
             headers={"Content-Type": "application/json", "Origin": api},
             method="POST",
@@ -117,20 +118,23 @@ def run_ask_eval(api_url: str, pg_dsn: str) -> dict[str, Any]:
                             obj = json.loads(data_s)
                         except Exception:
                             continue
-                        if event_type == "delta" and isinstance(obj.get("text"), str):
+                        ev = str(obj.get("type") or event_type or "")
+                        if ev == "discard_text":
+                            answer_parts.clear()
+                        elif ev in ("token", "delta") and isinstance(obj.get("text"), str):
                             answer_parts.append(obj["text"])
-                        elif event_type == "step":
+                        elif ev == "step":
                             steps.append(obj)
-                        elif event_type == "done":
+                        elif ev == "done":
                             done_payload = obj
-                        elif event_type == "error":
+                        elif ev == "error":
                             error_payload = obj
 
             elapsed_s = round(time.monotonic() - t0, 1)
-            answer = "".join(answer_parts).strip()
+            answer = str(done_payload.get("answer") or "".join(answer_parts)).strip()
             grounding = done_payload.get("grounding") or {}
             spend = done_payload.get("spend") or {}
-            cited = extract_cited_ids(answer)
+            cited = list(dict.fromkeys([*(done_payload.get("citations") or []), *extract_cited_ids(answer)]))
 
             # Verify clickable citation resolution via /cited
             resolved: dict[str, Any] = {}
